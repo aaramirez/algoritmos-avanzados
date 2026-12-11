@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flujo en redes · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="flujo-en-redes">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 06 DE 11</span><h1>Flujo en redes</h1><p class="lede">Biblioteca Ejemplo guarda cada libro en dos servidores, pero no todos los servidores pueden guardar todos los libros: hay licencias, hay capacidad. ¿Caben todas las réplicas? Este capítulo convierte esa pregunta en un flujo que corre por una red, demuestra que el mayor flujo posible es igual al menor corte de la red, construye los algoritmos que lo calculan (Ford-Fulkerson, Edmonds-Karp, Dinic) y los usa para emparejar, asignar y abaratar.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Redes, capacidades y flujos</h2><div class="prose"><p>Biblioteca Ejemplo guarda cada libro en dos servidores para que una falla no lo deje inaccesible. Cinco libros (<code>L1</code> a <code>L5</code>) piden dos réplicas cada uno, cuatro servidores (<code>s1</code> a <code>s4</code>) tienen espacio para 3, 1, 3 y 4 réplicas, y las licencias limitan dónde puede vivir cada libro. ¿Caben las diez réplicas? Es una pregunta de ingeniería y a la vez un problema de tuberías: algo (réplicas) sale de un origen, pasa por canales con capacidad limitada y llega a un destino. Ese modelo se llama flujo en redes, y es uno de los más reusables de todo el curso.</p><p>Una <b>red de flujo</b> (<i>flow network</i>) es un grafo dirigido <span class="math">G = (V, E)</span> con una función de <b>capacidad</b> (<i>capacity</i>) <span class="math">c : E \to \mathbb{R}_{\ge 0}</span> y dos nodos especiales: la <b>fuente</b> (<i>source</i>) <span class="math">s</span>, de donde sale todo, y el <b>sumidero</b> (<i>sink</i>) <span class="math">t</span>, adonde todo llega. Un <b>flujo</b> (<i>flow</i>) es una función <span class="math">f : E \to \mathbb{R}_{\ge 0}</span> que cumple dos reglas:</p><ol class="steps"><li><span><b>Capacidad:</b> <span class="math">0 \le f(u,v) \le c(u,v)</span> en cada arista: por un canal no pasa más de lo que cabe.</span></li><li><span><b>Conservación</b> (<i>flow conservation</i>): en cada nodo <span class="math">v</span> distinto de <span class="math">s</span> y de <span class="math">t</span>, lo que entra es igual a lo que sale, <span class="math">\sum_{u} f(u,v) = \sum_{w} f(v,w)</span>: los nodos intermedios no almacenan ni inventan nada.</span></li></ol><p>El <b>valor</b> del flujo, <span class="math">|f|</span>, es lo neto que sale de la fuente: <span class="math">|f| = \sum_{v} f(s,v) - \sum_{u} f(u,s)</span>. El problema del <b>flujo máximo</b> (<i>maximum flow</i>) pide el flujo de mayor valor.</p></div><div class="analogia"><b>Imagínalo así</b><p>Una red de tuberías de agua. La fuente es el depósito, el sumidero es la ciudad, y cada tubo tiene un diámetro máximo (su capacidad). En cada empalme, el agua que entra es la que sale: no se acumula ni se pierde. Para saber cuánta agua llega a la ciudad como máximo no basta mirar los tubos más angostos uno por uno: hay que ver cuáles forman, juntos, la garganta de toda la red.</p></div><div class="prose"><p>La figura muestra una red de seis nodos con un flujo de valor 19. Mira el nodo <code>d</code>: entran 6 (desde <code>a</code>) y 9 (desde <code>b</code>), salen 10 (hacia <code>t</code>) y 5 (hacia <code>c</code>). Seis más nueve son quince; diez más cinco son quince.</p></div><figure class="fig fig-esquema" id="06-diagrama-1"><div class="lienzo"><svg viewBox="0 0 780 430" style="min-width:780px" role="img" aria-label="Una red de flujo con seis nodos, de la fuente s al sumidero t, con el flujo y la capacidad de cada arista escritos como flujo sobre capacidad. Las aristas llenas, como s a a con 10 sobre 10, van en naranja. En el nodo d entran 6 más 9, es decir 15, y salen 10 más 5, es decir 15: se conserva. El valor del flujo es 19, lo que sale de s: 10 más 9." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f61-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f61-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f61-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f61-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">UNA RED, CON SU FLUJO ESCRITO COMO FLUJO / CAPACIDAD</text>
+<line x1="74.3492" y1="160.884" x2="213.963" y2="72.1884" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f61-w)"/>
+<text x="127" y="108" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10/10</text>
+<line x1="74.3492" y1="179.116" x2="213.963" y2="267.812" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f61-n)"/>
+<text x="127" y="240" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">9/10</text>
+<line x1="230" y1="79" x2="230" y2="259" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f61-n)"/>
+<text x="252" y="174" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">0/2</text>
+<line x1="247" y1="62" x2="481" y2="62" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f61-w)"/>
+<text x="365" y="52" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4/4</text>
+<line x1="243.275" y1="72.6198" x2="485.163" y2="266.131" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f61-n)"/>
+<text x="337" y="166" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6/8</text>
+<line x1="247" y1="278" x2="481" y2="278" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f61-w)"/>
+<text x="365" y="298" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">9/9</text>
+<line x1="514.958" y1="70.0775" x2="683.282" y2="160.972" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f61-n)"/>
+<text x="622" y="108" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">9/10</text>
+<line x1="500" y1="261" x2="500" y2="81" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f61-n)"/>
+<text x="522" y="174" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">5/6</text>
+<line x1="514.958" y1="269.922" x2="683.282" y2="179.028" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f61-w)"/>
+<text x="622" y="240" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10/10</text>
+<circle cx="60" cy="170" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="60" y="174.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="230" cy="62" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="230" y="66.5" class="t t-b" text-anchor="middle">a</text>
+<circle cx="230" cy="278" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="230" y="282.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="500" cy="62" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="500" y="66.5" class="t t-b" text-anchor="middle">c</text>
+<circle cx="500" cy="278" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="500" y="282.5" class="t t-b" text-anchor="middle">d</text>
+<circle cx="700" cy="170" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="700" y="174.5" class="t t-b" text-anchor="middle">t</text>
+<rect x="20" y="330" width="250" height="86" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="32" y="350" class="t t-s t-mono" text-anchor="start">Conservación en d: entra 6 + 9 = 15;</text>
+<text x="32" y="368" class="t t-s t-mono" text-anchor="start">sale 10 + 5 = 15.</text>
+<text x="32" y="392" class="t t-s t-mono" text-anchor="start">Valor del flujo |f| = 10 + 9 = 19</text>
+<text x="32" y="408" class="t t-s t-m" text-anchor="start">(lo que sale de s)</text>
+<text x="300" y="372" class="t t-s t-m" text-anchor="start">naranja: arista llena (flujo = capacidad)   azul: con holgura</text>
+</svg></div><figcaption><b>Una red con su flujo.</b> Cada arista lleva escrito flujo / capacidad. Las aristas llenas (flujo igual a capacidad) van en naranja. La conservación se cumple en cada nodo intermedio: en <code>d</code> entran 15 y salen 15. El valor del flujo es lo que sale de <code>s</code>: 10 + 9 = 19.</figcaption></figure><div class="prose"><p>Dos detalles de modelado. Si hay varias fuentes o varios sumideros, se agrega una <b>superfuente</b> (<i>super-source</i>) conectada a todas las fuentes con capacidad infinita (y lo mismo con un supersumidero, <i>super-sink</i>): sigue siendo una red con una fuente y un sumidero. Y si dos nodos tienen aristas en ambos sentidos, se acepta, pero al escribir la red residual conviene tratarlas como aristas distintas. Cómo se modelan problemas de transporte con costos y demandas (el uso empresarial del flujo) está en <a href="https://aaramirez.github.io/investigacion-de-operaciones/08-flujos-y-rutas.html" target="_blank" rel="noopener">Investigación de operaciones, capítulo 8</a>; aquí interesa el algoritmo y su análisis.</p><p>Un hecho se usará varias veces. Un <b>corte</b> (<i>cut</i>) es una partición <span class="math">V = S \cup T</span> de los nodos con <span class="math">s \in S</span> y <span class="math">t \in T</span>; su <b>capacidad</b> es la de las aristas que van de <span class="math">S</span> a <span class="math">T</span>, <span class="math">c(S,T) = \sum_{u \in S,\, v \in T} c(u,v)</span>. Todo lo que sale de la fuente tiene que cruzar el corte, así que el valor de cualquier flujo es el flujo neto que cruza cualquier corte:</p></div><div class="enunciado enunciado-teorema" id="a6-neto"><p class="enunciado-t"><b>Teorema 6.1</b> <span class="nombre">(el flujo neto a través de un corte es el valor del flujo)</span></p><p>Para todo flujo <span class="math">f</span> y todo corte <span class="math">(S,T)</span>: <span class="math">|f| = f(S,T) - f(T,S)</span>, donde <span class="math">f(S,T) = \sum_{u \in S,\, v \in T} f(u,v)</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a6-neto">Teorema 6.1</a></summary><p>Suma la conservación sobre todos los nodos <span class="math">v \in S \setminus \{s\}</span>: para cada uno, (salida) <span class="math">-</span> (entrada) <span class="math">= 0</span>. La suma de (salida <span class="math">-</span> entrada) sobre todos los nodos de <span class="math">S</span> es <span class="math">|f|</span>, porque el único nodo que no vale 0 es <span class="math">s</span>. Por otro lado, esa misma suma se puede reorganizar por aristas: una arista con los dos extremos en <span class="math">S</span> suma <span class="math">+f</span> en el nodo de donde sale y <span class="math">-f</span> en el nodo adonde llega, y se cancela. Solo sobreviven las aristas que cruzan el corte: las que salen de <span class="math">S</span> suman <span class="math">+f</span> y las que entran, <span class="math">-f</span>. Entonces <span class="math">|f| = f(S,T) - f(T,S)</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Como <span class="math">0 \le f \le c</span>, de ahí sale la <b>dualidad débil</b> del flujo: <span class="math">|f| = f(S,T) - f(T,S) \le f(S,T) \le c(S,T)</span>. Ningún flujo puede superar la capacidad de ningún corte. Si se encuentra un flujo y un corte del mismo valor, los dos son óptimos. La tercera sección demuestra que siempre existen.</p></div></section>
+<section><h2>La red residual y los caminos de aumento: Ford-Fulkerson</h2><div class="prose"><p>¿Cómo se construye un flujo grande? La idea ingenua es voraz: buscar un camino de <span class="math">s</span> a <span class="math">t</span> con capacidad libre y empujar por él todo lo que quepa, y repetir. Falla: puede quedar atascado en un flujo que no es máximo, porque una decisión anterior bloqueó un camino mejor. En la red del capítulo, empujar primero por <span class="math">s \to a \to b \to d \to c \to t</span> gasta capacidad que luego haría falta en otras partes.</p><p>La corrección es dejar que el algoritmo <b>deshaga</b> decisiones. La <b>red residual</b> (<i>residual network</i>) <span class="math">G_f</span> de un flujo <span class="math">f</span> dice dónde todavía se puede mover algo. Para cada arista <span class="math">(u,v)</span> con capacidad <span class="math">c</span> y flujo <span class="math">f</span>:</p><ul><li>una arista <b>hacia adelante</b> <span class="math">(u,v)</span> con capacidad residual <span class="math">c - f</span>: lo que aún cabe;</li><li>una arista <b>de vuelta</b> <span class="math">(v,u)</span> con capacidad residual <span class="math">f</span>: lo que se puede devolver. Empujar por ella es deshacer flujo.</li></ul><p>Un <b>camino de aumento</b> (<i>augmenting path</i>) es un camino de <span class="math">s</span> a <span class="math">t</span> en <span class="math">G_f</span>. Su <b>cuello de botella</b> (<i>bottleneck</i>) es la menor capacidad residual del camino, y se empuja esa cantidad: se suma en las aristas hacia adelante y se resta en las de vuelta. El algoritmo de <b>Ford-Fulkerson</b> (Ford y Fulkerson, 1956) es:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">flujo f = 0 en todas las aristas</span>
+<span class="ln">mientras exista un camino P de s a t en la red residual G_f:</span>
+<span class="ln">    b = menor capacidad residual de P          (el cuello de botella)</span>
+<span class="ln">    para cada arista de P:  si es de ida, f += b;  si es de vuelta, f -= b</span>
+<span class="ln">devolver f</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>La figura muestra el mecanismo en una red mínima de cuatro nodos. A la izquierda, un primer camino <span class="math">s \to a \to b \to t</span> empuja una unidad por la arista central. En la red residual (centro) aparece la arista de vuelta <span class="math">b \to a</span> de capacidad 1, y el camino <span class="math">s \to b \to a \to t</span> la usa: la unidad de la arista central se devuelve y se reparte mejor. A la derecha está el flujo final, de valor 6, con la arista central en cero.</p></div><figure class="fig fig-flujo" id="06-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:900px" role="img" aria-label="Tres cuadros de una red con cuatro nodos, s, a, b y t. Primero, el flujo tras el camino s a b t que empuja una unidad por la arista central a a b. Segundo, su red residual: aparece una arista de vuelta de b hacia a con capacidad 1, y por ella pasa un nuevo camino de aumento, s b a t, que deshace esa unidad. Tercero, el flujo final de valor 6, con la arista central en cero." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f62-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f62-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f62-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f62-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="10" y="24" class="t t-xs t-b t-m" text-anchor="start">1. FLUJO TRAS s–a–b–t (|f| = 1)</text>
+<line x1="50.8505" y1="163.871" x2="135.638" y2="90.4388" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f62-n)"/>
+<text x="78" y="122.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1/3</text>
+<line x1="50.8505" y1="186.129" x2="135.638" y2="259.561" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f62-m)"/>
+<text x="78" y="235.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">0/3</text>
+<line x1="150" y1="95" x2="150" y2="253" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f62-w)"/>
+<text x="166" y="179" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1/1</text>
+<line x1="162.85" y1="89.1295" x2="247.638" y2="162.561" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f62-m)"/>
+<text x="222" y="122.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">0/3</text>
+<line x1="162.85" y1="260.871" x2="247.638" y2="187.439" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f62-n)"/>
+<text x="222" y="235.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1/3</text>
+<circle cx="38" cy="175" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="38" y="179.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="150" cy="78" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="150" y="82.5" class="t t-b" text-anchor="middle">a</text>
+<circle cx="150" cy="272" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="150" y="276.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="262" cy="175" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="262" y="179.5" class="t t-b" text-anchor="middle">t</text>
+<text x="310" y="24" class="t t-xs t-b t-m" text-anchor="start">2. RED RESIDUAL: s–b–a–t USA LA VUELTA</text>
+<line x1="350.85" y1="163.871" x2="435.638" y2="90.4388" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f62-n)"/>
+<text x="378" y="122.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<path d="M437.15 89.1295 Q367.813 96.2635 352.362 162.561" fill="none" style="stroke:var(--muted);stroke-width:1.6" stroke-dasharray="5 4" marker-end="url(#f62-m)"/>
+<text x="362.907" y="115.382" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1</text>
+<line x1="350.85" y1="186.129" x2="435.638" y2="259.561" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f62-w)"/>
+<text x="378" y="235.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3</text>
+<line x1="450" y1="255" x2="450" y2="97" style="stroke:var(--warm);stroke-width:2.4" stroke-dasharray="5 4" marker-end="url(#f62-w)"/>
+<text x="450" y="179" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1 (deshace)</text>
+<line x1="462.85" y1="89.1295" x2="547.638" y2="162.561" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f62-w)"/>
+<text x="522" y="122.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3</text>
+<line x1="462.85" y1="260.871" x2="547.638" y2="187.439" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f62-n)"/>
+<text x="522" y="235.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<path d="M549.15 186.129 Q479.813 193.264 464.362 259.561" fill="none" style="stroke:var(--muted);stroke-width:1.6" stroke-dasharray="5 4" marker-end="url(#f62-m)"/>
+<text x="474.907" y="212.382" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1</text>
+<circle cx="338" cy="175" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="338" y="179.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="450" cy="78" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="450" y="82.5" class="t t-b" text-anchor="middle">a</text>
+<circle cx="450" cy="272" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="450" y="276.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="562" cy="175" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="562" y="179.5" class="t t-b" text-anchor="middle">t</text>
+<text x="610" y="24" class="t t-xs t-b t-m" text-anchor="start">3. FLUJO FINAL (|f| = 3 + 3 = 6)</text>
+<line x1="650.85" y1="163.871" x2="735.638" y2="90.4388" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f62-w)"/>
+<text x="678" y="122.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3/3</text>
+<line x1="650.85" y1="186.129" x2="735.638" y2="259.561" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f62-w)"/>
+<text x="678" y="235.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3/3</text>
+<line x1="750" y1="95" x2="750" y2="253" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f62-m)"/>
+<text x="766" y="179" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">0/1</text>
+<line x1="762.85" y1="89.1295" x2="847.638" y2="162.561" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f62-w)"/>
+<text x="822" y="122.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3/3</text>
+<line x1="762.85" y1="260.871" x2="847.638" y2="187.439" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f62-w)"/>
+<text x="822" y="235.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3/3</text>
+<circle cx="638" cy="175" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="638" y="179.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="750" cy="78" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="750" y="82.5" class="t t-b" text-anchor="middle">a</text>
+<circle cx="750" cy="272" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="750" y="276.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="862" cy="175" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="862" y="179.5" class="t t-b" text-anchor="middle">t</text>
+<text x="450" y="345" class="t t-s t-m" text-anchor="middle">la unidad de a a b se deshizo: lo que no sirve se devuelve por la arista de vuelta</text>
+</svg></div><figcaption><b>La red residual y las aristas de vuelta.</b> Primero un flujo de valor 1 por <code>s–a–b–t</code>. Segundo, su red residual: las aristas naranja son el camino de aumento <code>s–b–a–t</code>, que usa la vuelta <code>b→a</code> para deshacer la unidad de la arista central. Tercero, el flujo final de valor 6. Lo que se empujó mal se corrige sin empezar de nuevo.</figcaption></figure><div class="lab" id="06-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Ford-Fulkerson paso a paso: elige el camino de aumento, mira la red residual y el corte mínimo al final</h3></div><p class="hint">El laboratorio muestra la red del capítulo con su flujo a la izquierda y su red residual a la derecha (las aristas de vuelta, punteadas). Con «Paso» el algoritmo empuja un camino; con «Yo elijo» escoges tú, de la lista de todos los caminos de aumento, y con las otras estrategias lo elige el programa. Al terminar, los nodos que aún se alcanzan desde <code>s</code> (naranja) son el lado de la fuente del corte mínimo, y su capacidad es igual al flujo. Cambia a «El caso malo» y a la estrategia de cuello más estrecho, y sube M: el número de pasos crece con M, no con el tamaño de la red.</p><style>
+[id="06-lab-1"] .a6l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="06-lab-1"] .a6l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="06-lab-1"] .a6l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
+[id="06-lab-1"] svg.a6l1-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="06-lab-1"] .a6l1-opc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px 14px}
+[id="06-lab-1"] .a6l1-opc label{display:grid;gap:4px;font:600 .82rem var(--f-display);color:var(--muted)}
+</style>
+<div class="a6l1-opc">
+  <label>Red
+    <select id="a6l1-red">
+      <option value="cap" selected>La red del capítulo (flujo máximo 19)</option>
+      <option value="malo">El caso malo: diamante con arista central 1</option>
+    </select>
+  </label>
+  <label>Estrategia para elegir el camino de aumento
+    <select id="a6l1-est">
+      <option value="bfs" selected>El más corto (Edmonds-Karp)</option>
+      <option value="ancho">El de cuello más ancho</option>
+      <option value="estrecho">El de cuello más estrecho (mala suerte)</option>
+      <option value="manual">Yo elijo de la lista</option>
+    </select>
+  </label>
+  <label id="a6l1-lm">Capacidad M de las aristas grandes: <output id="a6l1-mo">6</output>
+    <input type="range" id="a6l1-m" min="2" max="30" step="1" value="6">
+  </label>
+  <label id="a6l1-lc">Camino elegido (con su cuello de botella)
+    <select id="a6l1-cam"></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Control del algoritmo">
+  <button type="button" class="primary" id="a6l1-paso">Paso</button>
+  <button type="button" id="a6l1-play" aria-pressed="false">Iniciar</button>
+  <button type="button" id="a6l1-rs">Reiniciar</button>
+</div>
+<div class="a6l1-pan">
+  <div class="a6l1-caja"><span class="a6l1-rot">La red con su flujo (flujo / capacidad)</span>
+    <svg class="a6l1-svg" id="a6l1-s1" viewBox="0 0 520 300" role="img" aria-label="Red con el flujo actual de cada arista"></svg></div>
+  <div class="a6l1-caja"><span class="a6l1-rot">La red residual: lo que todavía se puede empujar (continua) o devolver (punteada)</span>
+    <svg class="a6l1-svg" id="a6l1-s2" viewBox="0 0 520 300" role="img" aria-label="Red residual con el camino de aumento propuesto"></svg></div>
+</div>
+<div class="readout texto" id="a6l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Naranja continuo en la red residual: el camino que el siguiente paso usaría. Una arista punteada es la «vuelta» de una arista con flujo: usarla deshace flujo. Al final, los nodos que todavía se alcanzan desde la fuente forman el lado S del corte mínimo (en naranja).</p></div><div class="prose"><p>¿Cuánto cuesta? Si las capacidades son enteras, cada camino de aumento sube el flujo al menos en 1 y el flujo máximo <span class="math">|f^*|</span> es finito, así que hay a lo más <span class="math">|f^*|</span> aumentos. Cada uno cuesta <span class="math">O(E)</span> (una búsqueda en el grafo residual), de modo que el total es <span class="math">O(E \cdot |f^*|)</span>. Es <b>pseudopolinomial</b> (<i>pseudo-polynomial</i>): depende del <i>valor</i> de las capacidades, no solo de cuántos números hay. Con capacidades irracionales es peor: Ford y Fulkerson mostraron un ejemplo en que, con una mala elección de caminos, el algoritmo ni siquiera converge al flujo máximo. De la integridad sale algo útil: <b>si todas las capacidades son enteras, hay un flujo máximo con valores enteros</b> (cada aumento suma o resta un entero). Esa propiedad es la que hace que el flujo resuelva problemas de asignación, donde no se puede enviar «media réplica».</p></div></section>
+<section><h2>El teorema de flujo máximo y corte mínimo, con la demostración</h2><div class="prose"><p>El algoritmo se detiene cuando no queda camino de aumento. ¿Por qué ese flujo es el máximo? Porque el momento en que se detiene produce un corte que lo certifica.</p></div><div class="enunciado enunciado-teorema" id="a6-maxflow"><p class="enunciado-t"><b>Teorema 6.2</b> <span class="nombre">(flujo máximo = corte mínimo (Ford y Fulkerson, 1956))</span></p><p>Para una red de flujo, estas tres afirmaciones son equivalentes: (1) <span class="math">f</span> es un flujo máximo; (2) la red residual <span class="math">G_f</span> no tiene camino de aumento; (3) <span class="math">|f| = c(S,T)</span> para algún corte <span class="math">(S,T)</span>. En particular, el valor del flujo máximo es igual a la capacidad del corte mínimo.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a6-maxflow">Teorema 6.2</a></summary><p><b>(1) ⇒ (2).</b> Si hubiera un camino de aumento, empujar su cuello de botella daría un flujo de mayor valor; entonces <span class="math">f</span> no sería máximo.</p><p><b>(2) ⇒ (3).</b> Sea <span class="math">S</span> el conjunto de nodos alcanzables desde <span class="math">s</span> en <span class="math">G_f</span> y <span class="math">T = V \setminus S</span>. Como no hay camino de aumento, <span class="math">t \in T</span> y <span class="math">(S,T)</span> es un corte. Toda arista <span class="math">(u,v)</span> con <span class="math">u \in S</span> y <span class="math">v \in T</span> está llena, <span class="math">f(u,v) = c(u,v)</span>: si no, <span class="math">v</span> sería alcanzable por la arista hacia adelante. Toda arista <span class="math">(v,u)</span> con <span class="math">v \in T</span> y <span class="math">u \in S</span> está vacía, <span class="math">f(v,u) = 0</span>: si no, <span class="math">v</span> sería alcanzable por su arista de vuelta. Por el teorema del flujo neto, <span class="math">|f| = f(S,T) - f(T,S) = c(S,T) - 0</span>.</p><p><b>(3) ⇒ (1).</b> Por la dualidad débil, todo flujo <span class="math">f'</span> cumple <span class="math">|f'| \le c(S,T) = |f|</span>. Entonces <span class="math">f</span> es máximo.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>La demostración no solo prueba un teorema: es un algoritmo para encontrar el corte. Al terminar Ford-Fulkerson, los nodos alcanzables desde <span class="math">s</span> en la red residual son el lado <span class="math">S</span> de un corte mínimo. La figura lo muestra sobre la red del capítulo: <span class="math">S = \{s, b\}</span>; las dos aristas que lo cruzan, <span class="math">s \to a</span> (10) y <span class="math">b \to d</span> (9), están llenas, y la única arista que va de <span class="math">T</span> a <span class="math">S</span>, <span class="math">a \to b</span>, lleva flujo 0. La capacidad del corte, 19, es igual al valor del flujo.</p></div><figure class="fig fig-esquema" id="06-diagrama-3"><div class="lienzo"><svg viewBox="0 0 780 400" style="min-width:780px" role="img" aria-label="La misma red con un corte S y T. El lado S de la fuente contiene s y b; el lado T contiene a, c, d y t. Las aristas que cruzan de S a T son s a a, con 10 sobre 10, y b a d, con 9 sobre 9: ambas llenas, con capacidad total 19. La única arista de T a S, de a a b, lleva flujo 0. Por eso el valor del flujo, 19, es igual a la capacidad del corte: es máximo y el corte es mínimo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f63-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f63-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f63-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f63-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL CORTE MÍNIMO CERTIFICA EL FLUJO MÁXIMO: 19 = 10 + 9</text>
+<rect x="22" y="112" width="284" height="214" rx="26" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6;stroke-dasharray:6 4;opacity:.75"/>
+<text x="36" y="134" class="t t-b" text-anchor="start" style="fill:var(--warm)">S</text>
+<text x="746" y="134" class="t t-b" text-anchor="end" style="fill:var(--accent)">T</text>
+<line x1="74.3492" y1="160.884" x2="213.963" y2="72.1884" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f63-w)"/>
+<text x="127" y="108" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10/10</text>
+<line x1="74.3492" y1="179.116" x2="213.963" y2="267.812" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f63-n)"/>
+<text x="127" y="240" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">9/10</text>
+<line x1="230" y1="79" x2="230" y2="259" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f63-m)"/>
+<text x="252" y="174" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">0/2</text>
+<line x1="247" y1="62" x2="481" y2="62" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f63-n)"/>
+<text x="365" y="52" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4/4</text>
+<line x1="243.275" y1="72.6198" x2="485.163" y2="266.131" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f63-n)"/>
+<text x="337" y="166" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6/8</text>
+<line x1="247" y1="278" x2="481" y2="278" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f63-w)"/>
+<text x="365" y="298" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">9/9</text>
+<line x1="514.958" y1="70.0775" x2="683.282" y2="160.972" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f63-n)"/>
+<text x="622" y="108" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">9/10</text>
+<line x1="500" y1="261" x2="500" y2="81" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f63-n)"/>
+<text x="522" y="174" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">5/6</text>
+<line x1="514.958" y1="269.922" x2="683.282" y2="179.028" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f63-n)"/>
+<text x="622" y="240" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10/10</text>
+<circle cx="60" cy="170" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="60" y="174.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="230" cy="62" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="230" y="66.5" class="t t-b" text-anchor="middle">a</text>
+<circle cx="230" cy="278" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="230" y="282.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="500" cy="62" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="500" y="66.5" class="t t-b" text-anchor="middle">c</text>
+<circle cx="500" cy="278" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="500" y="282.5" class="t t-b" text-anchor="middle">d</text>
+<circle cx="700" cy="170" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="700" y="174.5" class="t t-b" text-anchor="middle">t</text>
+<rect x="330" y="338" width="430" height="50" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="342" y="358" class="t t-s t-mono" text-anchor="start">de S a T: s→a 10 + b→d 9 = 19 (ambas llenas)</text>
+<text x="342" y="377" class="t t-s t-mono" text-anchor="start">de T a S: a→b lleva 0 (vacía). Capacidad del corte = 19 = |f|</text>
+</svg></div><figcaption><b>El corte que certifica.</b> El lado <span class="math">S = \{s, b\}</span> (naranja) es lo que se alcanza desde la fuente en la red residual final. Sus aristas salientes están llenas y la entrante está vacía, así que el flujo 19 es igual a la capacidad del corte, y ningún flujo puede ser mayor.</figcaption></figure><div class="prose"><p>Dos consecuencias. La primera: el algoritmo entrega, junto con el flujo, un <b>certificado</b> de que no se puede más, que cualquiera verifica sin repetir el cálculo. La segunda: el teorema es el modelo de todo lo que sigue en el curso, una cota inferior calculable que coincide con el óptimo. Cuando la cota y el valor coinciden, termina la discusión. El <a href="07-programacion-lineal-como-herramienta.html">capítulo 7</a> lo reescribe como un par de programas lineales duales; el <a href="08-algoritmos-de-aproximacion.html">capítulo 8</a> lo usa cuando no coinciden.</p></div></section>
+<section><h2>Edmonds-Karp y Dinic: cotas polinomiales</h2><div class="prose"><p>El tiempo de Ford-Fulkerson depende de qué camino se elija. La figura muestra el peor caso: una red de cuatro nodos con capacidades de 1.000 y una arista central de 1. Si cada camino de aumento pasa por la arista central, alternando <span class="math">s \to a \to b \to t</span> y <span class="math">s \to b \to a \to t</span>, cada uno empuja una sola unidad y hacen falta 2.000 pasos para un flujo de 2.000. Con los caminos <span class="math">s \to a \to t</span> y <span class="math">s \to b \to t</span> bastan dos.</p></div><figure class="fig fig-comparacion" id="06-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:900px" role="img" aria-label="El peor caso de Ford-Fulkerson cuando el camino se elige mal. Una red de cuatro nodos tiene aristas de capacidad 1.000 y una arista central a a b de capacidad 1. Si cada camino de aumento pasa por la arista central, alternando s a b t y s b a t, cada uno empuja una sola unidad y hacen falta 2.000 caminos. Con el camino más corto, Edmonds-Karp usa solo dos caminos, s a t y s b t, de 1.000 unidades cada uno." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f64-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f64-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f64-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f64-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">ESCOGER MAL EL CAMINO CUESTA LA CAPACIDAD, NO EL TAMAÑO DE LA RED</text>
+<line x1="73.7089" y1="179.947" x2="194.678" y2="91.2359" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f64-n)"/>
+<text x="109" y="131" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1.000</text>
+<line x1="73.7089" y1="200.053" x2="194.678" y2="288.764" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f64-n)"/>
+<text x="109" y="257" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1.000</text>
+<line x1="210" y1="97" x2="210" y2="281" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f64-w)"/>
+<text x="228" y="194" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1</text>
+<line x1="223.709" y1="90.0532" x2="344.678" y2="178.764" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f64-n)"/>
+<text x="311" y="131" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1.000</text>
+<line x1="223.709" y1="289.947" x2="344.678" y2="201.236" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f64-n)"/>
+<text x="311" y="257" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1.000</text>
+<circle cx="60" cy="190" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="60" y="194.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="210" cy="80" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="210" y="84.5" class="t t-b" text-anchor="middle">a</text>
+<circle cx="210" cy="300" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="210" y="304.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="360" cy="190" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="360" y="194.5" class="t t-b" text-anchor="middle">t</text>
+<rect x="470" y="44" width="410" height="150" rx="8" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="484" y="66" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Camino cualquiera, mala suerte</text>
+<text x="484" y="88" class="t t-s t-mono" text-anchor="start">paso 1:  s–a–b–t   empuja 1</text>
+<text x="484" y="106" class="t t-s t-mono" text-anchor="start">paso 2:  s–b–a–t   empuja 1 (usa la vuelta b→a)</text>
+<text x="484" y="124" class="t t-s t-mono" text-anchor="start">paso 3:  s–a–b–t   empuja 1</text>
+<text x="484" y="142" class="t t-s t-mono" text-anchor="start">paso 4:  s–b–a–t   empuja 1</text>
+<text x="484" y="160" class="t t-s t-mono" text-anchor="start">…</text>
+<text x="484" y="182" class="t t-s t-b" text-anchor="start">2.000 pasos para un flujo de 2.000</text>
+<rect x="470" y="214" width="410" height="110" rx="8" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="484" y="236" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">El más corto primero (Edmonds-Karp)</text>
+<text x="484" y="258" class="t t-s t-mono" text-anchor="start">paso 1:  s–a–t   empuja 1.000</text>
+<text x="484" y="276" class="t t-s t-mono" text-anchor="start">paso 2:  s–b–t   empuja 1.000</text>
+<text x="484" y="298" class="t t-s t-b" text-anchor="start">2 pasos, sin importar la capacidad</text>
+<text x="20" y="358" class="t t-s t-m" text-anchor="start">Si las capacidades fueran irracionales, el método con mala suerte puede ni siquiera terminar.</text>
+</svg></div><figcaption><b>El costo de elegir mal.</b> Con mala suerte, cada camino pasa por la arista central y empuja una unidad: 2.000 pasos. Con el camino más corto en número de aristas, solo dos pasos de 1.000. El primer número depende de la capacidad; el segundo, no.</figcaption></figure><div class="prose"><p><b>Edmonds-Karp</b> (Edmonds y Karp, 1972) agrega una sola regla: en cada paso se elige el camino de aumento <b>con menos aristas</b>, que se encuentra con una <b>BFS</b> (<i>breadth-first search</i>, búsqueda en anchura). Con esa regla el número de aumentos ya no depende de las capacidades.</p></div><div class="enunciado enunciado-teorema" id="a6-ek"><p class="enunciado-t"><b>Teorema 6.3</b> <span class="nombre">(Edmonds-Karp hace <span class="math">O(VE)</span> aumentos y corre en <span class="math">O(VE^2)</span>)</span></p><p>Si cada camino de aumento es uno de menor número de aristas, el algoritmo hace a lo más <span class="math">VE</span> aumentos, y como cada uno cuesta <span class="math">O(E)</span>, el tiempo total es <span class="math">O(VE^2)</span>, con cualquier capacidad real.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a6-ek">Teorema 6.3</a></summary><p>Sea <span class="math">\delta_f(s,v)</span> la distancia (en número de aristas) de <span class="math">s</span> a <span class="math">v</span> en <span class="math">G_f</span>.</p><p><b>Lema: las distancias nunca bajan.</b> Si se hace un aumento por un camino más corto de <span class="math">f</span> a <span class="math">f'</span>, entonces <span class="math">\delta_{f'}(s,v) \ge \delta_f(s,v)</span> para todo <span class="math">v</span>. Supón que no y toma el nodo <span class="math">v</span> de menor <span class="math">\delta_{f'}(s,v)</span> que viola el lema, y sea <span class="math">(u,v)</span> la última arista de un camino más corto de <span class="math">s</span> a <span class="math">v</span> en <span class="math">G_{f'}</span>. Como <span class="math">u</span> está una unidad más cerca de <span class="math">s</span> y no viola el lema, <span class="math">\delta_f(s,u) \le \delta_{f'}(s,u)</span>. Si <span class="math">(u,v)</span> estuviera en <span class="math">G_f</span>, tendríamos <span class="math">\delta_f(s,v) \le \delta_f(s,u) + 1 \le \delta_{f'}(s,u) + 1 = \delta_{f'}(s,v)</span>, una contradicción con la violación. Entonces <span class="math">(u,v)</span> no estaba en <span class="math">G_f</span> y apareció en <span class="math">G_{f'}</span>: el aumento empujó flujo por <span class="math">(v,u)</span>, que está en el camino más corto de <span class="math">f</span>. Por tanto <span class="math">\delta_f(s,v) = \delta_f(s,u) - 1 \le \delta_{f'}(s,u) - 1 = \delta_{f'}(s,v) - 2</span>, otra contradicción.</p><p><b>Cada arista es crítica pocas veces.</b> En un aumento, una arista es <b>crítica</b> si es la de menor capacidad residual del camino: desaparece de la red residual. Sea <span class="math">(u,v)</span> crítica en <span class="math">G_f</span>: <span class="math">\delta_f(s,v) = \delta_f(s,u) + 1</span>. Para que vuelva a ser crítica, primero debe reaparecer, y eso ocurre solo si un aumento posterior empuja por <span class="math">(v,u)</span>; en ese momento, <span class="math">\delta_{f'}(s,u) = \delta_{f'}(s,v) + 1</span>. Por el lema, <span class="math">\delta_{f'}(s,v) \ge \delta_f(s,v)</span>, así que <span class="math">\delta_{f'}(s,u) = \delta_{f'}(s,v) + 1 \ge \delta_f(s,v) + 1 = \delta_f(s,u) + 2</span>. Cada vez que la arista es crítica, la distancia de <span class="math">s</span> a <span class="math">u</span> sube al menos 2, y no puede pasar de <span class="math">V - 2</span>. Luego la arista es crítica a lo más <span class="math">V/2</span> veces.</p><p><b>Total.</b> La red residual tiene a lo más <span class="math">2E</span> aristas (cada arista original y su vuelta), cada una crítica a lo más <span class="math">V/2</span> veces, y cada aumento tiene al menos una arista crítica: a lo más <span class="math">VE</span> aumentos. Cada aumento cuesta <span class="math">O(E)</span>: el total es <span class="math">O(VE^2)</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p><b>Dinic</b> (Dinic, 1970) hace más trabajo por búsqueda. En cada <b>fase</b>, una BFS desde <span class="math">s</span> asigna a cada nodo su nivel (la distancia) y se queda con el <b>grafo de niveles</b> (<i>level graph</i>): solo las aristas residuales que suben exactamente un nivel. Dentro de él se busca un <b>flujo bloqueante</b> (<i>blocking flow</i>): uno al que no se le puede agregar ningún camino de <span class="math">s</span> a <span class="math">t</span> del grafo de niveles, y se hace con una <b>DFS</b> (<i>depth-first search</i>, búsqueda en profundidad) que descarta las aristas ya agotadas, en <span class="math">O(VE)</span>. Después de cada fase, la distancia de <span class="math">s</span> a <span class="math">t</span> en la red residual crece al menos en uno, así que hay a lo más <span class="math">V - 1</span> fases. El total es <span class="math">O(V^2 E)</span>. Es mejor en el peor caso y mucho más rápido en la práctica, porque cada fase empuja muchos caminos a la vez. En redes con capacidades unitarias baja a <span class="math">O(E \cdot \min(V^{2/3}, E^{1/2}))</span>. La figura lo muestra sobre la red del capítulo: partiendo de flujo cero, la primera fase mide 3 niveles y empuja 14 de golpe; la segunda mide 4 y empuja los 5 que faltan.</p></div><figure class="fig fig-flujo" id="06-diagrama-7"><div class="lienzo"><svg viewBox="0 0 900 590" style="min-width:820px" role="img" aria-label="Dinic sobre la red del capítulo, en dos fases. Fase 1: la búsqueda en anchura da los niveles 0 a 3 (s; a y b; c y d; t) y el grafo de niveles conserva solo las aristas que suben un nivel; las aristas a a b y d a c quedan fuera porque unen nodos del mismo nivel. El flujo bloqueante reúne tres caminos, s a c t con 4, s a a d t con 6 y s b d t con 4, para un total de 14. Fase 2: en la red residual la distancia de s a t crece a 4 y el grafo de niveles es la cadena s, b, d, c, t, con capacidades residuales 6, 5, 6 y 6; el flujo bloqueante es 5 y el total llega a 19. En una tercera búsqueda t ya no se alcanza desde s, así que 19 es el máximo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f67-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f67-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f67-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f67-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">DINIC: NIVELES POR BFS Y UN FLUJO BLOQUEANTE EN CADA FASE</text>
+<text x="20" y="52" class="t t-s t-b" text-anchor="start">FASE 1: distancia de s a t = 3</text>
+<text x="90" y="66" class="t t-xs t-m" text-anchor="middle">nivel 0</text>
+<text x="300" y="66" class="t t-xs t-m" text-anchor="middle">nivel 1</text>
+<text x="520" y="66" class="t t-xs t-m" text-anchor="middle">nivel 2</text>
+<text x="730" y="66" class="t t-xs t-m" text-anchor="middle">nivel 3</text>
+<line x1="300.0" y1="119.0" x2="300.0" y2="199.0" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 4" marker-end="url(#f67-m)"/>
+<text x="284.0" y="163.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<line x1="520.0" y1="201.0" x2="520.0" y2="121.0" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 4" marker-end="url(#f67-m)"/>
+<text x="536.0" y="165.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6</text>
+<line x1="108.3" y1="154.8" x2="279.8" y2="105.8" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f67-w)"/>
+<text x="184.0" y="124.3" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10/10</text>
+<line x1="108.3" y1="165.2" x2="279.8" y2="214.2" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f67-n)"/>
+<text x="184.0" y="205.7" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4/10</text>
+<line x1="319.0" y1="100.0" x2="499.0" y2="100.0" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f67-w)"/>
+<text x="409.0" y="92.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4/4</text>
+<line x1="316.7" y1="109.1" x2="501.6" y2="209.9" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f67-n)"/>
+<text x="379.1" y="145.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6/8</text>
+<line x1="319.0" y1="220.0" x2="499.0" y2="220.0" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f67-n)"/>
+<text x="409.0" y="238.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4/9</text>
+<line x1="538.3" y1="105.2" x2="709.8" y2="154.2" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f67-n)"/>
+<text x="634.0" y="121.7" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4/10</text>
+<line x1="538.3" y1="214.8" x2="709.8" y2="165.8" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f67-w)"/>
+<text x="634.0" y="208.3" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10/10</text>
+<circle cx="90" cy="160" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="90" y="164.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="300" cy="100" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="300" y="104.5" class="t t-b" text-anchor="middle">a</text>
+<circle cx="300" cy="220" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="300" y="224.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="520" cy="100" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="520" y="104.5" class="t t-b" text-anchor="middle">c</text>
+<circle cx="520" cy="220" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="520" y="224.5" class="t t-b" text-anchor="middle">d</text>
+<circle cx="730" cy="160" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="730" y="164.5" class="t t-b" text-anchor="middle">t</text>
+<text x="404" y="262" class="t t-xs t-m" text-anchor="middle">a–b y d–c unen nodos del mismo nivel: quedan fuera</text>
+<text x="20" y="276" class="t t-s" text-anchor="start">Flujo bloqueante, por búsqueda en profundidad: s–a–c–t empuja 4, s–a–d–t empuja 6, s–b–d–t empuja 4. Total de la fase: 14.</text>
+<text x="20" y="292" class="t t-s t-m" text-anchor="start">Naranja: arista llena. Ya no hay camino de s a t dentro del grafo de niveles, aunque la red aún admite más flujo.</text>
+<text x="20" y="342" class="t t-s t-b" text-anchor="start">FASE 2: en la red residual la distancia crece a 4</text>
+<text x="90" y="372" class="t t-xs t-m" text-anchor="middle">nivel 0</text>
+<text x="275" y="372" class="t t-xs t-m" text-anchor="middle">nivel 1</text>
+<text x="460" y="372" class="t t-xs t-m" text-anchor="middle">nivel 2</text>
+<text x="645" y="372" class="t t-xs t-m" text-anchor="middle">nivel 3</text>
+<text x="820" y="372" class="t t-xs t-m" text-anchor="middle">nivel 4</text>
+<line x1="109.0" y1="440.0" x2="254.0" y2="440.0" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f67-n)"/>
+<text x="181.5" y="432.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6</text>
+<line x1="294.0" y1="440.0" x2="439.0" y2="440.0" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f67-w)"/>
+<text x="366.5" y="432.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">5</text>
+<line x1="479.0" y1="440.0" x2="624.0" y2="440.0" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f67-n)"/>
+<text x="551.5" y="432.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6</text>
+<line x1="664.0" y1="440.0" x2="799.0" y2="440.0" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f67-n)"/>
+<text x="731.5" y="432.0" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6</text>
+<circle cx="90" cy="440" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="90" y="444.5" class="t t-b" text-anchor="middle">s</text>
+<circle cx="275" cy="440" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="275" y="444.5" class="t t-b" text-anchor="middle">b</text>
+<circle cx="460" cy="440" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="460" y="444.5" class="t t-b" text-anchor="middle">d</text>
+<circle cx="645" cy="440" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="645" y="444.5" class="t t-b" text-anchor="middle">c</text>
+<circle cx="820" cy="440" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="820" y="444.5" class="t t-b" text-anchor="middle">t</text>
+<text x="450" y="488" class="t t-s" text-anchor="middle">Cada arista muestra su capacidad residual. El cuello de botella es b–d (5): el flujo bloqueante empuja 5.</text>
+<text x="450" y="506" class="t t-s" text-anchor="middle">Total: 14 + 5 = 19. El nodo a (nivel 3, por la vuelta d→a) no lleva a t y queda fuera del grafo de niveles.</text>
+<text x="450" y="538" class="t t-s t-b" text-anchor="middle">Fase 3: ya no se alcanza t desde s, y 19 es el máximo. La distancia subió 3, 4, ∞: a lo más V − 1 fases.</text>
+</svg></div><figcaption><b>Dinic en dos fases.</b> Arriba, la red del capítulo con flujo 0: la BFS da los niveles, el grafo de niveles descarta las aristas entre nodos del mismo nivel (grises, punteadas) y el flujo bloqueante empuja 4 + 6 + 4 = 14 (cada arista, flujo/capacidad; naranja si queda llena). Abajo, la red residual: la distancia sube a 4, el grafo de niveles es una cadena y el flujo bloqueante empuja 5, hasta 19. Una tercera BFS ya no llega a <code>t</code>.</figcaption></figure><div class="prose"><p>Hoy el problema está casi cerrado en teoría: en 2022, Chen, Kyng, Liu, Peng, Probst Gutenberg y Sachdeva dieron un algoritmo de tiempo casi lineal, <span class="math">E^{1+o(1)}</span>, para el flujo máximo y el de costo mínimo, con métodos de optimización continua. En la práctica se usa Dinic o variantes de empuje y reetiquetado (<i>push-relabel</i>), que nacen de una idea distinta.</p></div></section>
+<section><h2>Emparejamiento bipartito y Hopcroft-Karp</h2><div class="prose"><p>Un grafo es <b>bipartito</b> (<i>bipartite</i>) si sus nodos se dividen en dos grupos y todas las aristas van de un grupo al otro. Un <b>emparejamiento</b> (<i>matching</i>) es un conjunto de aristas sin nodos en común. Cuatro libros y cuatro servidores, donde cada libro admite ciertos servidores y cada servidor guarda una réplica: el emparejamiento máximo dice cuántos libros se pueden ubicar.</p><p>La reducción a flujo es inmediata. Se agrega una fuente conectada a todos los libros y un sumidero al que llegan todos los servidores, con capacidad 1 en todas las aristas. Un flujo entero es un emparejamiento, porque cada libro tiene a lo más una unidad de entrada y cada servidor, a lo más una de salida; y el flujo máximo es el emparejamiento máximo. La integridad del flujo da la garantía de que no aparecen «medios libros».</p><p>En términos del grafo original, un camino de aumento tiene forma conocida. Un <b>camino alternante</b> (<i>alternating path</i>) alterna aristas fuera y dentro del emparejamiento; si empieza y termina en nodos libres, es un <b>camino de aumento</b>, y al invertirlo el emparejamiento crece en uno. En la figura, el emparejamiento voraz deja libres a <code>L2</code> y <code>s4</code>, y el camino <span class="math">L_2, s_1, L_1, s_2, L_3, s_3, L_4, s_4</span> lo aumenta de 3 a 4.</p></div><figure class="fig fig-esquema" id="06-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:900px" role="img" aria-label="Emparejamiento bipartito como flujo. Cuatro libros, L1 a L4, y cuatro servidores, s1 a s4. El emparejamiento voraz L1 con s1, L3 con s2 y L4 con s3 deja libres L2 y s4. El camino de aumento alterna aristas fuera y dentro del emparejamiento: L2, s1, L1, s2, L3, s3, L4, s4. Al invertirlo, el emparejamiento crece de 3 a 4: L2 con s1, L1 con s2, L3 con s3 y L4 con s4. A la derecha, la reducción: una fuente con aristas de capacidad 1 hacia los libros, y los servidores con aristas de capacidad 1 al sumidero." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f65-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f65-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f65-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f65-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">EL CAMINO DE AUMENTO ALTERNA: FUERA, DENTRO, FUERA…</text>
+<line x1="107" y1="70" x2="313" y2="70" style="stroke:var(--accent);stroke-width:4"/>
+<line x1="106.32" y1="74.76" x2="313.68" y2="135.24" style="stroke:var(--warm);stroke-width:2.2" stroke-dasharray="5 4"/>
+<line x1="106.32" y1="135.24" x2="313.68" y2="74.76" style="stroke:var(--warm);stroke-width:2.2" stroke-dasharray="5 4"/>
+<line x1="106.32" y1="205.24" x2="313.68" y2="144.76" style="stroke:var(--accent);stroke-width:4"/>
+<line x1="107" y1="210" x2="313" y2="210" style="stroke:var(--warm);stroke-width:2.2" stroke-dasharray="5 4"/>
+<line x1="106.32" y1="275.24" x2="313.68" y2="214.76" style="stroke:var(--accent);stroke-width:4"/>
+<line x1="107" y1="280" x2="313" y2="280" style="stroke:var(--warm);stroke-width:2.2" stroke-dasharray="5 4"/>
+<circle cx="90" cy="70" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="90" y="74.5" class="t t-b" text-anchor="middle">L1</text>
+<circle cx="90" cy="140" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="90" y="144.5" class="t t-b" text-anchor="middle">L2</text>
+<circle cx="90" cy="210" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="90" y="214.5" class="t t-b" text-anchor="middle">L3</text>
+<circle cx="90" cy="280" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="90" y="284.5" class="t t-b" text-anchor="middle">L4</text>
+<circle cx="330" cy="70" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="330" y="74.5" class="t t-b" text-anchor="middle">s1</text>
+<circle cx="330" cy="140" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="330" y="144.5" class="t t-b" text-anchor="middle">s2</text>
+<circle cx="330" cy="210" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="330" y="214.5" class="t t-b" text-anchor="middle">s3</text>
+<circle cx="330" cy="280" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="330" y="284.5" class="t t-b" text-anchor="middle">s4</text>
+<text x="90" y="322" class="t t-s t-m" text-anchor="middle">libros</text>
+<text x="330" y="322" class="t t-s t-m" text-anchor="middle">servidores</text>
+<text x="210" y="350" class="t t-s t-m" text-anchor="middle">grueso azul: emparejamiento actual · naranja punteado: camino de aumento</text>
+<text x="210" y="370" class="t t-s t-m" text-anchor="middle">libre = L2 y s4 (naranja): el camino va de uno al otro</text>
+<text x="470" y="24" class="t t-xs t-b t-m" text-anchor="start">LA REDUCCIÓN A FLUJO (TODAS LAS CAPACIDADES 1)</text>
+<line x1="501.724" y1="162.69" x2="579.655" y2="80.8621" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="780.85" y1="80.3571" x2="867.703" y2="163.262" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="506.046" y1="169.384" x2="575.842" y2="144.955" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="784.294" y1="144.548" x2="863.8" y2="169.846" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="506.046" y1="180.616" x2="575.842" y2="205.045" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="784.294" y1="205.452" x2="863.8" y2="180.154" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="501.724" y1="187.31" x2="579.655" y2="269.138" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="780.85" y1="269.643" x2="867.703" y2="186.738" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="605" y1="70" x2="755" y2="70" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="603.98" y1="75.4367" x2="756.02" y2="134.563" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="603.98" y1="134.563" x2="756.02" y2="75.4367" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="603.98" y1="204.563" x2="756.02" y2="145.437" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="605" y1="210" x2="755" y2="210" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="603.98" y1="274.563" x2="756.02" y2="215.437" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<line x1="605" y1="280" x2="755" y2="280" style="stroke:var(--muted);stroke-width:1.2" marker-end="url(#f65-m)"/>
+<circle cx="590" cy="70" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="590" y="74.5" class="t t-b" text-anchor="middle">L1</text>
+<circle cx="770" cy="70" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="770" y="74.5" class="t t-b" text-anchor="middle">s1</text>
+<circle cx="590" cy="140" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="590" y="144.5" class="t t-b" text-anchor="middle">L2</text>
+<circle cx="770" cy="140" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="770" y="144.5" class="t t-b" text-anchor="middle">s2</text>
+<circle cx="590" cy="210" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="590" y="214.5" class="t t-b" text-anchor="middle">L3</text>
+<circle cx="770" cy="210" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="770" y="214.5" class="t t-b" text-anchor="middle">s3</text>
+<circle cx="590" cy="280" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="590" y="284.5" class="t t-b" text-anchor="middle">L4</text>
+<circle cx="770" cy="280" r="15" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="770" y="284.5" class="t t-b" text-anchor="middle">s4</text>
+<circle cx="490" cy="175" r="17" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="490" y="179.5" class="t t-b" text-anchor="middle">f</text>
+<circle cx="880" cy="175" r="17" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="880" y="179.5" class="t t-b" text-anchor="middle">t</text>
+<text x="680" y="350" class="t t-s t-m" text-anchor="middle">flujo entero máximo = emparejamiento máximo</text>
+</svg></div><figcaption><b>Emparejamiento como flujo.</b> A la izquierda, el emparejamiento (azul grueso) y un camino de aumento (naranja punteado) que alterna fuera y dentro, de <code>L2</code> a <code>s4</code>. A la derecha, la red de flujo equivalente con todas las capacidades en 1.</figcaption></figure><div class="prose"><p>Aplicar Ford-Fulkerson con capacidades unitarias da <span class="math">O(VE)</span>: a lo más <span class="math">V</span> aumentos de costo <span class="math">O(E)</span>. <b>Hopcroft-Karp</b> (Hopcroft y Karp, 1973) baja a <span class="math">O(E\sqrt{V})</span> con la idea de Dinic: en cada fase, una BFS desde todos los nodos libres de la izquierda arma niveles, y una DFS encuentra un conjunto maximal de caminos de aumento <b>más cortos y disjuntos</b>, que se aplican todos juntos. La cota sale de dos hechos:</p><ol class="steps"><li><span>La longitud del camino de aumento más corto crece al menos en 1 en cada fase (igual que la distancia en Dinic).</span></li><li><span>Si el emparejamiento actual <span class="math">M</span> tiene <span class="math">k</span> aristas menos que el máximo <span class="math">M^*</span>, la diferencia simétrica <span class="math">M \oplus M^*</span> contiene <span class="math">k</span> caminos de aumento disjuntos en nodos; como entre todos tienen a lo más <span class="math">V</span> nodos, alguno tiene longitud a lo más <span class="math">V/k</span>.</span></li></ol><p>Después de <span class="math">\sqrt{V}</span> fases, el camino más corto mide más de <span class="math">\sqrt{V}</span>, así que <span class="math">k &lt; \sqrt{V}</span> y faltan a lo más <span class="math">\sqrt{V}</span> aumentos, uno por fase. Son <span class="math">O(\sqrt{V})</span> fases de <span class="math">O(E)</span> cada una. Así se asignan, en miles, usuarios a servidores, tareas a trabajadores o páginas a bloques de memoria.</p></div></section>
+<section><h2>Reducciones a flujo: asignar réplicas de libros a servidores con capacidad</h2><div class="prose"><p>Ahora el problema de la biblioteca. Cinco libros piden 2 réplicas cada uno (10 en total); los servidores <code>s1</code> a <code>s4</code> tienen capacidad 3, 1, 3 y 4 (11 en total); las licencias dicen que <code>L1</code> y <code>L2</code> solo pueden ir en <code>s1</code> o <code>s2</code>, <code>L3</code> en <code>s1</code>, <code>s2</code> o <code>s3</code>, y <code>L4</code> y <code>L5</code> en <code>s3</code> o <code>s4</code>; y un libro no puede tener dos réplicas en el mismo servidor. La red tiene cuatro capas:</p><ul><li>fuente → cada libro, con capacidad igual a las réplicas que pide (2);</li><li>libro → servidor, con capacidad 1 si la licencia lo permite (una réplica por servidor);</li><li>servidor → sumidero, con la capacidad del servidor.</li></ul><p>Un flujo entero de valor 10 es una asignación completa. La capacidad total de los servidores es 11, mayor que 10, así que cualquiera esperaría que cupieran. El algoritmo dice otra cosa: el flujo máximo es <b>9</b>.</p></div><figure class="fig fig-esquema" id="06-diagrama-6"><div class="lienzo"><svg viewBox="0 0 860 440" style="min-width:860px" role="img" aria-label="La red de réplicas de Biblioteca Ejemplo. De la fuente salen aristas hacia los libros L1 a L5, de capacidad 2, las réplicas que cada uno pide. De cada libro salen aristas de capacidad 1 hacia los servidores donde su licencia lo permite. De los servidores s1, s2, s3 y s4 salen aristas hacia el sumidero con capacidad 3, 1, 3 y 4. El flujo máximo es 9 de 10. El corte mínimo deja del lado de la fuente a la fuente, L1, L2 y s2, y cuesta 9: dos aristas de uno de L1 y L2 hacia s1, la de s2 al sumidero, y las tres de la fuente a L3, L4 y L5." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f66-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f66-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f66-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f66-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LA RED DE RÉPLICAS: FLUJO MÁXIMO 9 DE 10, CORTE MÍNIMO 9</text>
+<rect x="26" y="40" width="300" height="214" rx="22" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4;stroke-dasharray:6 4;opacity:.0"/>
+<line x1="63.5223" y1="209.697" x2="246.478" y2="70.3027" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f66-n)"/>
+<text x="147" y="135" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<line x1="276.888" y1="61.9486" x2="503.112" y2="88.0514" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f66-w)"/>
+<line x1="275.435" y1="67.124" x2="504.565" y2="172.876" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="65.8863" y1="213.948" x2="244.114" y2="146.052" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f66-n)"/>
+<text x="147" y="175" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<line x1="276.694" y1="136.79" x2="503.306" y2="93.2104" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f66-w)"/>
+<line x1="276.802" y1="142.585" x2="503.198" y2="177.415" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="67" y1="220" x2="243" y2="220" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f66-w)"/>
+<text x="147" y="233" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<line x1="275.205" y1="212.397" x2="504.795" y2="97.6026" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="276.802" y1="217.415" x2="503.198" y2="182.585" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="276.694" y1="223.21" x2="503.306" y2="266.79" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="65.8863" y1="226.052" x2="244.114" y2="293.948" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f66-w)"/>
+<text x="147" y="273" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<line x1="276.888" y1="298.051" x2="503.112" y2="271.949" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="276.565" y1="303.823" x2="503.435" y2="356.177" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="63.5223" y1="230.303" x2="246.478" y2="369.697" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f66-w)"/>
+<text x="147" y="313" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<line x1="275.656" y1="373.376" x2="504.344" y2="276.624" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="276.95" y1="378.696" x2="503.05" y2="361.304" style="stroke:var(--muted);stroke-width:1.1" marker-end="url(#f66-m)"/>
+<line x1="535.513" y1="96.954" x2="794.487" y2="213.046" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f66-n)"/>
+<text x="691" y="149" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3</text>
+<line x1="536.841" y1="182.323" x2="793.159" y2="217.677" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f66-w)"/>
+<text x="691" y="194" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">1</text>
+<line x1="536.753" y1="267.112" x2="793.247" y2="222.888" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f66-n)"/>
+<text x="691" y="261" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">3</text>
+<line x1="535.309" y1="352.609" x2="794.691" y2="227.391" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f66-n)"/>
+<text x="691" y="306" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4</text>
+<circle cx="260" cy="60" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="260" y="64.5" class="t t-b" text-anchor="middle">L1</text>
+<circle cx="260" cy="140" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="260" y="144.5" class="t t-b" text-anchor="middle">L2</text>
+<circle cx="260" cy="220" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="260" y="224.5" class="t t-b" text-anchor="middle">L3</text>
+<circle cx="260" cy="300" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="260" y="304.5" class="t t-b" text-anchor="middle">L4</text>
+<circle cx="260" cy="380" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="260" y="384.5" class="t t-b" text-anchor="middle">L5</text>
+<circle cx="520" cy="90" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="520" y="94.5" class="t t-b" text-anchor="middle">s1</text>
+<circle cx="520" cy="180" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="520" y="184.5" class="t t-b" text-anchor="middle">s2</text>
+<circle cx="520" cy="270" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="520" y="274.5" class="t t-b" text-anchor="middle">s3</text>
+<circle cx="520" cy="360" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="520" y="364.5" class="t t-b" text-anchor="middle">s4</text>
+<circle cx="50" cy="220" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="50" y="224.5" class="t t-b" text-anchor="middle">F</text>
+<circle cx="810" cy="220" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="810" y="224.5" class="t t-b" text-anchor="middle">T</text>
+<text x="50" y="258" class="t t-s t-m" text-anchor="middle">fuente</text>
+<text x="810" y="258" class="t t-s t-m" text-anchor="middle">sumidero</text>
+<rect x="500" y="392" width="350" height="38" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="512" y="408" class="t t-s t-mono" text-anchor="start">lado de la fuente: F, L1, L2, s2 (naranja)</text>
+<text x="512" y="422" class="t t-s t-mono" text-anchor="start">aristas naranja cortadas: 1 + 1 + 1 + 3 × 2 = 9</text>
+</svg></div><figcaption><b>La red de réplicas.</b> Los números de la izquierda son las réplicas que pide cada libro; los de la derecha, la capacidad de cada servidor. El corte mínimo (naranja) deja del lado de la fuente a <span class="math">F</span>, <code>L1</code>, <code>L2</code> y <code>s2</code>, y cuesta 9. Ahí está el cuello de botella.</figcaption></figure><div class="prose"><p>¿Por qué 9? El corte mínimo lo explica, y en un lenguaje que se puede decir a un ingeniero. <code>L1</code> y <code>L2</code> solo pueden ir en <code>s1</code> y <code>s2</code>, y cada uno pone a lo más una réplica en cada servidor; así que entre los dos, <code>s1</code> recibe a lo más 2 y <code>s2</code> recibe a lo más 1 (su capacidad es 1). Cuatro réplicas piden esos dos libros, y solo caben 3. Las otras 6 de <code>L3</code>, <code>L4</code> y <code>L5</code> caben. Total: 9.</p><p>Por eso licenciar a <code>L3</code> en <code>s4</code> <b>no</b> ayuda: no toca el cuello de botella. Lo que arregla es una de dos cosas, ambas del lado del corte: dar capacidad 2 a <code>s2</code>, o dar licencia a <code>L1</code> en <code>s4</code>. En ambos casos el flujo máximo pasa a 10.</p></div><div class="lab" id="06-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Asigna réplicas a servidores como un problema de flujo y mira qué restricción forma el cuello de botella</h3></div><p class="hint">La red de réplicas con los valores del capítulo: flujo máximo 9 de 10. Cambia las capacidades con los deslizadores y las licencias pulsando las celdas, y mira el flujo y el corte (naranja) recalcularse. El botón de sugerencias prueba uno por uno los cambios mínimos (una capacidad más, una licencia más) y dice cuáles suben el flujo: solo los que atraviesan el corte mínimo.</p><style>
+[id="06-lab-2"] .a6l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="06-lab-2"] .a6l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="06-lab-2"] .a6l2-pan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;align-items:start}
+@media (max-width:760px){[id="06-lab-2"] .a6l2-pan{grid-template-columns:minmax(0,1fr)}}
+[id="06-lab-2"] svg.a6l2-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="06-lab-2"] table.a6l2-t{border-collapse:collapse;font:500 .8rem var(--f-mono);width:100%}
+[id="06-lab-2"] .a6l2-t th,[id="06-lab-2"] .a6l2-t td{border:1px solid var(--line);padding:3px 4px;text-align:center}
+[id="06-lab-2"] .a6l2-t th{font:600 .72rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="06-lab-2"] .a6l2-t button{padding:2px 8px;min-width:2.2rem;font:600 .78rem var(--f-mono)}
+[id="06-lab-2"] .a6l2-t input[type=range]{width:100%;min-width:3.5rem;accent-color:var(--accent)}
+[id="06-lab-2"] .a6l2-t td.rec{font-weight:700}
+</style>
+<div class="a6l2-pan">
+  <div class="a6l2-caja"><span class="a6l2-rot">Licencias (pulsa una celda) y capacidad de cada servidor</span>
+    <table class="a6l2-t" id="a6l2-tab" aria-label="Licencias de cada libro en cada servidor y capacidad de los servidores"></table>
+    <div class="btns" style="margin-top:8px" role="group" aria-label="Acciones">
+      <button type="button" class="primary" id="a6l2-sug">¿Qué cambio sube el flujo?</button>
+      <button type="button" id="a6l2-rs">Reiniciar</button>
+    </div>
+  </div>
+  <div class="a6l2-caja"><span class="a6l2-rot">La red de réplicas: grosor = flujo; naranja = el corte mínimo</span>
+    <svg class="a6l2-svg" id="a6l2-svg" viewBox="0 0 640 380" role="img" aria-label="Red de réplicas con el flujo máximo y el corte mínimo"></svg></div>
+</div>
+<div class="readout texto" id="a6l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada libro pide 2 réplicas y cada servidor recibe a lo más una réplica por libro. El flujo máximo es el mayor número de réplicas que se pueden colocar; el lado de la fuente del corte mínimo (naranja) señala la restricción que forma el cuello de botella. El botón de sugerencias prueba, uno por uno, subir en 1 la capacidad de un servidor o conceder una licencia nueva.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Resuelve la asignación de réplicas con <code>networkx</code> y comprueba el corte mínimo</h3></div><p>Vas a calcular el flujo máximo de la red de réplicas y el corte mínimo, y a probar tres arreglos. Necesitas Python 3 y la carpeta <code>avanzados</code> con <code>biblioteca.py</code> del capítulo 1; si todavía no la tienes, créala primero y copia ahí <code>biblioteca.py</code>. Después crea el entorno virtual e instala <code>networkx</code>:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>mkdir $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>py -m venv .venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install networkx</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>mkdir -p ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -m venv .venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install networkx</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>replicas.py</code> junto a <code>biblioteca.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""replicas.py: asignar réplicas de libros a servidores como un problema de flujo máximo (capítulo 6).</span>
+<span class="ln"></span>
+<span class="ln">Biblioteca Ejemplo: cinco libros L1-L5 piden 2 réplicas cada uno (10 en total) y cuatro servidores</span>
+<span class="ln">s1-s4 tienen capacidad 3, 1, 3 y 4 (11 en total). Cada libro solo puede ir a los servidores que su</span>
+<span class="ln">licencia permite, y a lo más una réplica por servidor.</span>
+<span class="ln"></span>
+<span class="ln">Uso: python replicas.py        (necesita networkx y biblioteca.py en la misma carpeta)</span>
+<span class="ln">"""</span>
+<span class="ln">import networkx as nx</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import azar</span>
+<span class="ln"></span>
+<span class="ln">PIDE = {"L1": 2, "L2": 2, "L3": 2, "L4": 2, "L5": 2}</span>
+<span class="ln">CAPACIDAD = {"s1": 3, "s2": 1, "s3": 3, "s4": 4}</span>
+<span class="ln">LICENCIA = {"L1": ["s1", "s2"], "L2": ["s1", "s2"], "L3": ["s1", "s2", "s3"],</span>
+<span class="ln">            "L4": ["s3", "s4"], "L5": ["s3", "s4"]}</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def construir_red(pide, capacidad, licencia):</span>
+<span class="ln">    """fuente -&gt; libro (réplicas pedidas) -&gt; servidor (1: a lo más una réplica) -&gt; sumidero (capacidad)."""</span>
+<span class="ln">    red = nx.DiGraph()</span>
+<span class="ln">    for libro, k in pide.items():</span>
+<span class="ln">        red.add_edge("fuente", libro, capacity=k)</span>
+<span class="ln">    for libro, servidores in licencia.items():</span>
+<span class="ln">        for s in servidores:</span>
+<span class="ln">            red.add_edge(libro, s, capacity=1)</span>
+<span class="ln">    for s, c in capacidad.items():</span>
+<span class="ln">        red.add_edge(s, "sumidero", capacity=c)</span>
+<span class="ln">    return red</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def resolver(red):</span>
+<span class="ln">    """Devuelve (valor, flujo, lado de la fuente del corte mínimo más cercano a la fuente)."""</span>
+<span class="ln">    valor, flujo = nx.maximum_flow(red, "fuente", "sumidero")</span>
+<span class="ln">    # Red residual: se avanza por las aristas con capacidad libre y se retrocede por las que llevan flujo.</span>
+<span class="ln">    alcanzado, pila = {"fuente"}, ["fuente"]</span>
+<span class="ln">    while pila:</span>
+<span class="ln">        u = pila.pop()</span>
+<span class="ln">        for v, datos in red[u].items():</span>
+<span class="ln">            if v not in alcanzado and datos["capacity"] - flujo[u][v] &gt; 0:</span>
+<span class="ln">                alcanzado.add(v)</span>
+<span class="ln">                pila.append(v)</span>
+<span class="ln">        for w in red.predecessors(u):</span>
+<span class="ln">            if w not in alcanzado and flujo[w][u] &gt; 0:</span>
+<span class="ln">                alcanzado.add(w)</span>
+<span class="ln">                pila.append(w)</span>
+<span class="ln">    return valor, flujo, alcanzado</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def informe(titulo, pide, capacidad, licencia):</span>
+<span class="ln">    red = construir_red(pide, capacidad, licencia)</span>
+<span class="ln">    valor, flujo, lado = resolver(red)</span>
+<span class="ln">    print(f"{titulo}: flujo máximo {valor} de {sum(pide.values())}")</span>
+<span class="ln">    for libro in pide:</span>
+<span class="ln">        print(f"  {libro} -&gt; {[s for s in licencia[libro] if flujo[libro][s]]}")</span>
+<span class="ln">    cortadas = [(u, v, red[u][v]["capacity"]) for u in lado for v in red[u] if v not in lado]</span>
+<span class="ln">    print("  lado de la fuente del corte mínimo:", sorted(lado))</span>
+<span class="ln">    print("  aristas cortadas:", cortadas, "suma =", sum(c for _, _, c in cortadas))</span>
+<span class="ln">    return valor</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def voraz(pide, capacidad, licencia, orden):</span>
+<span class="ln">    """Asigna réplica por réplica al primer servidor con lugar y sin repetir libro; no deshace nada."""</span>
+<span class="ln">    libre = dict(capacidad)</span>
+<span class="ln">    puesto = 0</span>
+<span class="ln">    for libro in orden:</span>
+<span class="ln">        usados = set()</span>
+<span class="ln">        for _ in range(pide[libro]):</span>
+<span class="ln">            for s in licencia[libro]:</span>
+<span class="ln">                if libre[s] &gt; 0 and s not in usados:</span>
+<span class="ln">                    libre[s] -= 1</span>
+<span class="ln">                    usados.add(s)</span>
+<span class="ln">                    puesto += 1</span>
+<span class="ln">                    break</span>
+<span class="ln">    return puesto</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">if __name__ == "__main__":</span>
+<span class="ln">    informe("Red de la biblioteca", PIDE, CAPACIDAD, LICENCIA)</span>
+<span class="ln">    informe("Ampliando s2 a capacidad 2", PIDE, {**CAPACIDAD, "s2": 2}, LICENCIA)</span>
+<span class="ln">    informe("Licenciando L3 también en s4 (no basta)", PIDE, CAPACIDAD, {**LICENCIA, "L3": ["s1", "s2", "s3", "s4"]})</span>
+<span class="ln">    informe("Licenciando L1 también en s4", PIDE, CAPACIDAD, {**LICENCIA, "L1": ["s1", "s2", "s4"]})</span>
+<span class="ln"></span>
+<span class="ln">    # El voraz contra el flujo en 1.000 instancias al azar (semilla 42): cada libro pide 1 o 2 réplicas,</span>
+<span class="ln">    # cada servidor tiene capacidad 1 a 3 y cada licencia cubre a cada servidor con probabilidad 1/2.</span>
+<span class="ln">    r = azar(42)</span>
+<span class="ln">    perdidas = 0</span>
+<span class="ln">    for _ in range(1000):</span>
+<span class="ln">        pide = {f"L{i}": 1 + int(r() * 2) for i in range(1, 7)}</span>
+<span class="ln">        cap = {f"s{j}": 1 + int(r() * 3) for j in range(1, 5)}</span>
+<span class="ln">        lic = {l: [s for s in cap if r() &lt; 0.5] or ["s1"] for l in pide}</span>
+<span class="ln">        pide = {l: min(k, len(lic[l])) for l, k in pide.items()}</span>
+<span class="ln">        optimo = resolver(construir_red(pide, cap, lic))[0]</span>
+<span class="ln">        if voraz(pide, cap, lic, list(pide)) &lt; optimo:</span>
+<span class="ln">            perdidas += 1</span>
+<span class="ln">    print(f"El voraz quedó por debajo del flujo máximo en {perdidas} de 1000 instancias")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 96 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>python replicas.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 replicas.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> la primera línea dice «flujo máximo 9 de 10», y el lado de la fuente del corte mínimo es <code>['L1', 'L2', 'fuente', 's2']</code>: las aristas cortadas (<code>L1→s1</code>, <code>L2→s1</code>, <code>s2→sumidero</code> y las tres de la fuente a <code>L3</code>, <code>L4</code> y <code>L5</code>) suman 9, igual que el flujo. Al ampliar <code>s2</code> a 2 el flujo sube a 10 y el corte queda reducido a la fuente; al licenciar a <code>L1</code> en <code>s4</code> también sube a 10, pero licenciar a <code>L3</code> en <code>s4</code> <b>no cambia nada</b> (sigue en 9 y con el mismo corte): ese cambio no toca el cuello de botella. La última línea compara el flujo con un algoritmo voraz que coloca réplica por réplica sin deshacer nada: en 1.000 instancias al azar con semilla 42, el voraz queda por debajo del óptimo en 396. Esa es la diferencia que hace la red residual.</p></div><div class="prose"><p>El mismo patrón sirve para muchos problemas que no parecen de redes. <b>Caminos disjuntos</b> (<i>edge-disjoint paths</i>): cuántos recorridos independientes hay entre dos sedes es el flujo máximo con capacidades 1, y el teorema de Menger es el flujo-corte en ese caso. <b>Asignación con restricciones</b>: turnos, aulas, tareas con capacidad. <b>Segmentación de imágenes</b>: cada píxel es un nodo, el corte mínimo separa primer plano y fondo. Cada vez, el trabajo es el mismo: ver qué es la fuente, qué es el sumidero y qué es la capacidad.</p></div></section>
+<section><h2>Flujo de costo mínimo</h2><div class="prose"><p>Hasta aquí interesaba cuánto flujo cabe, no cuánto cuesta. En el <b>flujo de costo mínimo</b> (<i>minimum-cost flow</i>) cada arista tiene además un costo por unidad, <span class="math">a(u,v)</span>, y se pide enviar un valor dado <span class="math">d</span> con el menor costo total <span class="math">\sum a(e) f(e)</span>. Es el problema de las réplicas si, además de que quepan, interesa ubicarlas en los servidores más cercanos a los lectores.</p><p>La red residual se extiende con costos: una arista hacia adelante cuesta <span class="math">a</span>, y la de vuelta (que deshace flujo) cuesta <span class="math">-a</span>. Un flujo de valor <span class="math">d</span> es de costo mínimo si y solo si su red residual <b>no tiene ciclos de costo negativo</b> (<i>negative cycle</i>): un ciclo así, empujado, mantiene el valor y baja el costo. Eso da dos algoritmos: cancelar ciclos negativos hasta que no queden, o el de <b>caminos mínimos sucesivos</b> (<i>successive shortest paths</i>): aumentar siempre por el camino de menor costo en la red residual, que mantiene la propiedad de que no hay ciclos negativos.</p><p>Un ejemplo mínimo. Dos libros y dos servidores, cada servidor con espacio para una réplica, con la latencia en milisegundos de cada par: <code>L1→s1</code> 4, <code>L1→s2</code> 6, <code>L2→s1</code> 5, <code>L2→s2</code> 9. Primer camino más barato: <code>L1→s1</code>, costo 4. En el segundo paso, <code>L2→s2</code> directo cuesta 9, pero hay otro camino en la red residual: <code>L2→s1</code> (5), la vuelta <code>s1→L1</code> (−4, deshace lo anterior) y <code>L1→s2</code> (6), con costo total <span class="math">5 - 4 + 6 = 7</span>. Gana el de 7. El resultado es <code>L1→s2</code> y <code>L2→s1</code>, de costo <span class="math">6 + 5 = 11</span>, mejor que el <span class="math">4 + 9 = 13</span> de dejar el primer paso intacto. La arista de vuelta con costo negativo es lo que permite arrepentirse sin perder lo ganado. Con costos no negativos y un potencial por nodo, cada camino se encuentra con Dijkstra; el tiempo es <span class="math">O(d \cdot E \log V)</span> para <span class="math">d</span> unidades de flujo.</p></div><div class="caso"><b>Un caso real</b><p>Una plataforma de contenidos con miles de archivos que replicar en decenas de centros de datos, con límites de espacio, de licencia y de ancho de banda entre sedes, puede modelar cada decisión como un flujo de costo mínimo: las aristas son los enlaces con su capacidad, el costo es la distancia o la latencia, y se recalcula cada vez que un centro cambia. Bibliotecas de uso común, como las herramientas de optimización de Google (<i>Operations Research Tools</i>, OR-Tools), NetworkX o la <i>Boost Graph Library</i>, traen el flujo máximo y el de costo mínimo. Los mismos algoritmos, con cortes mínimos, segmentan imágenes en visión por computador (Boykov y Kolmogorov, 2004).</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Muchos problemas de asignación son un flujo máximo disfrazado, y el corte mínimo certifica que no se puede más. Un camino de aumento mejora un flujo parcial, y la red residual permite deshacer lo que ya no conviene; cuando no queda ninguno, los nodos alcanzables desde la fuente forman un corte que cuesta exactamente lo que vale el flujo. Si las capacidades son enteras, el flujo es entero. Elegir el camino de aumento por su número de aristas (Edmonds-Karp) o por niveles (Dinic) convierte un método que dependía de las capacidades en uno polinomial.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué el valor de un flujo no puede superar la capacidad de ningún corte?</summary><p>Porque el valor es el flujo neto que cruza el corte, <span class="math">f(S,T) - f(T,S)</span>, que es a lo más <span class="math">f(S,T) \le c(S,T)</span>: lo que sale de la fuente tiene que cruzar.</p></details><details><summary>¿Qué representa una arista de vuelta en la red residual y qué pasa cuando un camino de aumento la usa?</summary><p>Representa flujo ya enviado, con capacidad igual a ese flujo. Empujar por ella resta flujo de la arista original: deshace una decisión anterior.</p></details><details><summary>Un camino de aumento tiene aristas residuales de capacidades 4, 7 y 2. ¿Cuánto sube el flujo y qué arista desaparece de la red residual?</summary><p>Sube 2, el cuello de botella. La arista de capacidad residual 2 queda llena y desaparece de la red residual (aparece o crece su vuelta).</p></details><details><summary>En la red de réplicas, ¿por qué dar capacidad 2 a <code>s2</code> sube el flujo y licenciar a <code>L3</code> en <code>s4</code> no?</summary><p>Porque la primera cruza el corte mínimo (<code>s2→sumidero</code> está cortada) y sube su capacidad; la segunda agrega una arista que no atraviesa el corte, así que el corte sigue costando 9.</p></details><details><summary>Explica por qué Edmonds-Karp no depende del tamaño de las capacidades.</summary><p>Porque su cota cuenta aumentos por aristas críticas: cada arista es crítica a lo más <span class="math">V/2</span> veces porque su distancia a la fuente sube al menos 2 cada vez, y la distancia está acotada por <span class="math">V</span>, sin importar cuánto valgan las capacidades.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es el algoritmo de <b>empuje y reetiquetado</b> (<i>push-relabel</i>) de Goldberg y Tarjan y en qué se diferencia de buscar caminos de aumento?<small>Pista: busca «Goldberg Tarjan preflow push-relabel».</small></li><li>¿Qué dice el <b>teorema de Hall</b> sobre cuándo un grafo bipartito tiene un emparejamiento que cubre un lado completo?<small>Pista: busca «Hall's marriage theorem» y «condición de Hall».</small></li><li>¿En qué consiste el <b>algoritmo húngaro</b> para el problema de asignación con costos y cuándo conviene sobre un flujo de costo mínimo general?<small>Pista: busca «Kuhn Munkres Hungarian algorithm».</small></li><li>¿Qué es un <b>flujo multiproducto</b> (<i>multicommodity flow</i>) y por qué ya no es tan fácil como el flujo de un solo producto?<small>Pista: busca «multicommodity flow integer complexity».</small></li><li>¿Cómo se maneja un flujo con <b>cotas inferiores</b> de capacidad (una arista que debe llevar al menos cierta cantidad)?<small>Pista: busca «flow with lower bounds circulation».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://aaramirez.github.io/investigacion-de-operaciones/08-flujos-y-rutas.html" target="_blank" rel="noopener">Investigación de operaciones: flujos y rutas <small>el modelado de redes de transporte y el flujo máximo básico</small></a><a class="vid" href="https://jeffe.cs.illinois.edu/teaching/algorithms/" target="_blank" rel="noopener">Jeff Erickson, Algorithms (capítulos de flujo máximo) <small>libro gratuito, con la demostración de Edmonds-Karp, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Max-flow_min-cut_theorem" target="_blank" rel="noopener">Max-flow min-cut theorem (Wikipedia) <small>enunciado y variantes del teorema, en inglés</small></a><a class="vid" href="https://networkx.org/documentation/stable/reference/algorithms/flow.html" target="_blank" rel="noopener">Flow algorithms en NetworkX <small>la documentación de las funciones de flujo usadas en la práctica, en inglés</small></a><a class="vid" href="https://developers.google.com/optimization/flow" target="_blank" rel="noopener">Network flows con OR-Tools <small>flujo máximo y de costo mínimo en una biblioteca de uso industrial, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="06-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e;}
+var COL={n:'var(--accent)',w:'var(--warm)',m:'var(--muted)',g:'var(--good)'};
+function red(tipo,M){
+  if(tipo==='malo')return{nodos:{s:[50,150],a:[230,48],b:[230,252],t:[430,150]},
+    aristas:[['s','a',M],['s','b',M],['a','b',1],['a','t',M],['b','t',M]]};
+  return{nodos:{s:[40,150],a:[160,48],b:[160,252],c:[340,48],d:[340,252],t:[480,150]},
+    aristas:[['s','a',10],['s','b',10],['a','b',2],['a','c',4],['a','d',8],['b','d',9],['c','t',10],['d','c',6],['d','t',10]]};
+}
+var R,F,paso,jugando,ultimo,previa;
+function nueva(){
+  var tipo=$('#a6l1-red').value,M=+$('#a6l1-m').value;
+  R=red(tipo,M);F=R.aristas.map(function(){return 0;});paso=0;parar();
+  $('#a6l1-lm').style.display=tipo==='malo'?'':'none';
+  repinta();
+}
+function arcos(){
+  var a=[];
+  R.aristas.forEach(function(e,i){
+    if(e[2]-F[i]>0)a.push({u:e[0],v:e[1],c:e[2]-F[i],e:i,d:1});
+    if(F[i]>0)a.push({u:e[1],v:e[0],c:F[i],e:i,d:-1});
+  });
+  return a;
+}
+function caminos(){
+  var A=arcos(),out=[];
+  (function rec(u,vis,cam){
+    if(out.length>400)return;
+    if(u==='t'){out.push(cam.slice());return;}
+    A.forEach(function(x){if(x.u===u&&vis.indexOf(x.v)<0){vis.push(x.v);cam.push(x);rec(x.v,vis,cam);cam.pop();vis.pop();}});
+  })('s',['s'],[]);
+  return out;
+}
+function cuello(c){return Math.min.apply(null,c.map(function(x){return x.c;}));}
+function nom(c){return 's'+c.map(function(x){return (x.d<0?'←':'')+x.v;}).join('-').replace(/-/g,' ');}
+function nombre(c){var s='s';c.forEach(function(x){s+=(x.d<0?' ⇠ ':' → ')+x.v;});return s;}
+function eligeAuto(todos,est){
+  if(!todos.length)return null;
+  var mejor=null;
+  todos.forEach(function(c){
+    if(!mejor){mejor=c;return;}
+    if(est==='bfs'){if(c.length<mejor.length||(c.length===mejor.length&&cuello(c)>cuello(mejor)&&false))mejor=c;}
+    else if(est==='ancho'){if(cuello(c)>cuello(mejor)||(cuello(c)===cuello(mejor)&&c.length<mejor.length))mejor=c;}
+    else if(est==='estrecho'){if(cuello(c)<cuello(mejor)||(cuello(c)===cuello(mejor)&&c.length>mejor.length))mejor=c;}
+  });
+  return mejor;
+}
+function previaDe(todos){
+  var est=$('#a6l1-est').value;
+  if(est==='manual'){var i=+$('#a6l1-cam').value;return todos[i]||null;}
+  return eligeAuto(todos,est);
+}
+function valor(){var v=0;R.aristas.forEach(function(e,i){if(e[0]==='s')v+=F[i];});return v;}
+function alcanzables(){
+  var S={s:1},A=arcos(),cambio=true;
+  while(cambio){cambio=false;A.forEach(function(x){if(S[x.u]&&!S[x.v]){S[x.v]=1;cambio=true;}});}
+  return S;
+}
+function arco(svg,idp,p,q,bend,color,ancho,dash,txt,txtcol){
+  var dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=uy,ny=-ux,r=17;
+  var ax=p[0]+ux*r,ay=p[1]+uy*r,bx=q[0]-ux*(r+3),by=q[1]-uy*(r+3);
+  var mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,cx=mx+nx*bend*2,cy=my+ny*bend*2;
+  var d=bend?'M'+ax+' '+ay+' Q'+cx+' '+cy+' '+bx+' '+by:'M'+ax+' '+ay+' L'+bx+' '+by;
+  var a={d:d,fill:'none',stroke:COL[color],'stroke-width':ancho,'marker-end':'url(#'+idp+color+')'};
+  if(dash)a['stroke-dasharray']='5 4';
+  svg.appendChild(el('path',a));
+  if(txt!==undefined){
+    var s=bend>=0?1:-1,off=bend?Math.abs(bend)+9:10;
+    var lx=mx+nx*(bend?(bend+(bend>0?9:-9)):off)*(bend?1:1),ly=my+ny*(bend?(bend+(bend>0?9:-9)):off);
+    svg.appendChild(el('text',{x:lx,y:ly+4,'text-anchor':'middle','font-size':12,'font-family':'var(--f-mono)','font-weight':700,fill:txtcol||'var(--ink)',style:'paint-order:stroke;stroke:var(--card);stroke-width:4px'},txt));
+  }
+}
+function defs(svg,idp){
+  var d=el('defs',{});
+  ['n','w','m','g'].forEach(function(k){
+    var m=el('marker',{id:idp+k,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'});
+    m.appendChild(el('path',{d:'M0 0L10 5L0 10z',fill:COL[k]}));d.appendChild(m);
+  });
+  svg.appendChild(d);
+}
+function nodos(svg,S){
+  for(var n in R.nodos){var p=R.nodos[n],enS=S&&S[n];
+    svg.appendChild(el('circle',{cx:p[0],cy:p[1],r:16,fill:enS?'var(--warm-soft)':'var(--accent-soft)',stroke:enS?'var(--warm)':'var(--accent)','stroke-width':1.8}));
+    svg.appendChild(el('text',{x:p[0],y:p[1]+5,'text-anchor':'middle','font-size':14,'font-weight':700,'font-family':'var(--f-display)',fill:'var(--ink)'},n));}
+}
+function repinta(){
+  var s1=$('#a6l1-s1'),s2=$('#a6l1-s2');s1.textContent='';s2.textContent='';defs(s1,'a6l1a');defs(s2,'a6l1b');
+  var todos=caminos(),hecho=todos.length===0;
+  // lista manual
+  var sel=$('#a6l1-cam'),antes=sel.value;sel.textContent='';
+  todos.slice().sort(function(a,b){return a.length-b.length||cuello(b)-cuello(a);}).forEach(function(c,i){});
+  var orden=todos.map(function(c,i){return i;});
+  orden.sort(function(a,b){return todos[a].length-todos[b].length||cuello(todos[b])-cuello(todos[a]);});
+  orden.forEach(function(i){var o=document.createElement('option');o.value=i;o.textContent=nombre(todos[i])+'  (cuello '+cuello(todos[i])+')';sel.appendChild(o);});
+  if(antes&&sel.querySelector('option[value="'+antes+'"]'))sel.value=antes;
+  var manual=$('#a6l1-est').value==='manual';
+  $('#a6l1-lc').style.display=manual?'':'none';
+  previa=hecho?null:previaDe(todos);
+  var S=hecho?alcanzables():null;
+  // panel 1: flujo
+  R.aristas.forEach(function(e,i){
+    var llena=F[i]===e[2];
+    arco(s1,'a6l1a',R.nodos[e[0]],R.nodos[e[1]],0,llena?'w':'n',llena?2.6:1.8,false,F[i]+'/'+e[2],llena?'var(--warm)':'var(--ink)');
+  });
+  nodos(s1,S);
+  // panel 2: residual
+  var enPrevia={};if(previa)previa.forEach(function(x){enPrevia[x.e+'|'+x.d]=1;});
+  R.aristas.forEach(function(e,i){
+    var cf=e[2]-F[i],cb=F[i],p=R.nodos[e[0]],q=R.nodos[e[1]];
+    var dobles=cf>0&&cb>0;
+    if(cf>0){var pv=enPrevia[i+'|1'];arco(s2,'a6l1b',p,q,dobles?-16:0,pv?'w':'n',pv?3.6:1.6,false,String(cf),pv?'var(--warm)':'var(--ink)');}
+    if(cb>0){var pv2=enPrevia[i+'|-1'];arco(s2,'a6l1b',q,p,dobles?-16:0,pv2?'w':'m',pv2?3.6:1.4,true,String(cb),pv2?'var(--warm)':'var(--muted)');}
+  });
+  nodos(s2,S);
+  var out=$('#a6l1-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var v=valor(),t;
+  if(hecho){
+    var cap=0,lado=[];for(var n in S)lado.push(n);
+    R.aristas.forEach(function(e){if(S[e[0]]&&!S[e[1]])cap+=e[2];});
+    t='Terminó en '+paso+' pasos: flujo máximo '+v+'. No queda ningún camino de s a t en la red residual. Los nodos que todavía se alcanzan desde s, {'+lado.sort().join(', ')+'}, forman el lado S del corte; las aristas que lo cruzan suman '+cap+' = '+v+', el flujo: el corte certifica que no se puede más.';
+  }else if(paso===0){
+    t='Flujo 0. Hay '+todos.length+' caminos de aumento posibles. Con esta estrategia el siguiente sería '+nombre(previa)+', con cuello de botella '+cuello(previa)+'. Pulsa «Paso» o «Iniciar».';
+  }else{
+    t='Paso '+paso+': flujo '+v+'. El siguiente camino sería '+nombre(previa)+' (cuello '+cuello(previa)+'), de '+todos.length+' posibles.'+(previa.some(function(x){return x.d<0;})?' Usa una arista de vuelta: deshace flujo anterior.':'');
+  }
+  sp.textContent=t;
+  $('#a6l1-paso').disabled=hecho;
+}
+function avanza(){
+  var todos=caminos();if(!todos.length){parar();return;}
+  var c=previa||previaDe(todos);if(!c){parar();return;}
+  var b=cuello(c);c.forEach(function(x){F[x.e]+=x.d*b;});paso++;repinta();
+  if(!caminos().length)parar();
+}
+function parar(){jugando=false;var b=$('#a6l1-play');b.textContent='Iniciar';b.setAttribute('aria-pressed','false');}
+$('#a6l1-paso').addEventListener('click',function(){parar();avanza();});
+$('#a6l1-play').addEventListener('click',function(){
+  if(jugando){parar();return;}
+  if(!caminos().length)return;
+  if($('#a6l1-est').value==='manual'){$('#a6l1-est').value='bfs';repinta();}
+  this.textContent='Pausa';this.setAttribute('aria-pressed','true');jugando=true;ultimo=performance.now();
+  (function bucle(t){if(!jugando)return;if(t-ultimo>(+$('#a6l1-m').value>12&&$('#a6l1-red').value==='malo'?120:600)){ultimo=t;avanza();}if(jugando)requestAnimationFrame(bucle);})(ultimo);
+});
+$('#a6l1-rs').addEventListener('click',nueva);
+$('#a6l1-red').addEventListener('change',nueva);
+$('#a6l1-m').addEventListener('input',function(){$('#a6l1-mo').textContent=this.value;nueva();});
+$('#a6l1-est').addEventListener('change',function(){parar();repinta();});
+$('#a6l1-cam').addEventListener('change',repinta);
+nueva();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="06-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e;}
+var LIBROS=['L1','L2','L3','L4','L5'],SERV=['s1','s2','s3','s4'];
+var INI={cap:{s1:3,s2:1,s3:3,s4:4},lic:{L1:['s1','s2'],L2:['s1','s2'],L3:['s1','s2','s3'],L4:['s3','s4'],L5:['s3','s4']}};
+var cap,lic,PIDE=2;
+function copia(){cap=JSON.parse(JSON.stringify(INI.cap));lic=JSON.parse(JSON.stringify(INI.lic));}
+function construir(c,l){
+  var m=new Map(),add=function(a,b,k){m.set(a+'>'+b,k);if(!m.has(b+'>'+a))m.set(b+'>'+a,0);};
+  LIBROS.forEach(function(x){add('fuente',x,PIDE);});
+  LIBROS.forEach(function(x){l[x].forEach(function(s){add(x,s,1);});});
+  SERV.forEach(function(s){add(s,'sumidero',c[s]);});
+  return m;
+}
+function flujoMaximo(cap0,f,t){
+  var cap=new Map(cap0),vec=new Map();
+  cap.forEach(function(_,k){var p=k.split('>');if(!vec.has(p[0]))vec.set(p[0],[]);vec.get(p[0]).push(p[1]);});
+  var total=0;
+  for(;;){
+    var prev=new Map([[f,null]]),cola=[f];
+    while(cola.length&&!prev.has(t)){var u=cola.shift();(vec.get(u)||[]).forEach(function(v){if(!prev.has(v)&&cap.get(u+'>'+v)>0){prev.set(v,u);cola.push(v);}});}
+    if(!prev.has(t))break;
+    var c=Infinity,v=t;while(prev.get(v)!==null){c=Math.min(c,cap.get(prev.get(v)+'>'+v));v=prev.get(v);}
+    v=t;while(prev.get(v)!==null){var u2=prev.get(v);cap.set(u2+'>'+v,cap.get(u2+'>'+v)-c);cap.set(v+'>'+u2,cap.get(v+'>'+u2)+c);v=u2;}
+    total+=c;
+  }
+  var S=new Set([f]),cola2=[f];
+  while(cola2.length){var u3=cola2.shift();(vec.get(u3)||[]).forEach(function(v2){if(!S.has(v2)&&cap.get(u3+'>'+v2)>0){S.add(v2);cola2.push(v2);}});}
+  var flujo=new Map();cap0.forEach(function(k0,k){if(k0>0)flujo.set(k,k0-cap.get(k));});
+  return{total:total,lado:S,flujo:flujo};
+}
+function resolver(c,l){return flujoMaximo(construir(c,l),'fuente','sumidero');}
+var POS={fuente:[40,190],sumidero:[600,190]};
+LIBROS.forEach(function(x,i){POS[x]=[200,40+i*75];});
+SERV.forEach(function(s,i){POS[s]=[420,55+i*90];});
+function marca(svg){
+  var d=el('defs',{});
+  [['n','var(--accent)'],['w','var(--warm)'],['m','var(--muted)']].forEach(function(p){
+    var m=el('marker',{id:'a6l2-'+p[0],viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto-start-reverse'});
+    m.appendChild(el('path',{d:'M0 0L10 5L0 10z',fill:p[1]}));d.appendChild(m);});
+  svg.appendChild(d);
+}
+function arista(svg,a,b,k,flu,corte,txt){
+  var p=POS[a],q=POS[b],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,r=17;
+  var col=corte?'w':(flu>0?'n':'m');
+  svg.appendChild(el('line',{x1:p[0]+ux*r,y1:p[1]+uy*r,x2:q[0]-ux*(r+2),y2:q[1]-uy*(r+2),stroke:'var(--'+(col==='n'?'accent':col==='w'?'warm':'muted')+')','stroke-width':flu>0?1.5+flu*1.6:1,'stroke-opacity':flu>0||corte?1:.55,'marker-end':'url(#a6l2-'+col+')'}));
+  if(txt!==undefined){svg.appendChild(el('text',{x:(p[0]+q[0])/2,y:(p[1]+q[1])/2-6,'text-anchor':'middle','font-size':11,'font-family':'var(--f-mono)',fill:'var(--ink)',style:'paint-order:stroke;stroke:var(--card);stroke-width:4px'},txt));}
+}
+function pinta(){
+  var r=resolver(cap,lic),svg=$('#a6l2-svg');svg.textContent='';marca(svg);
+  var S=r.lado,m=construir(cap,lic);
+  var cruza=function(a,b){return S.has(a)&&!S.has(b)&&m.get(a+'>'+b)>0&&(r.flujo.get(a+'>'+b)||0)===m.get(a+'>'+b);};
+  LIBROS.forEach(function(x){arista(svg,'fuente',x,0,r.flujo.get('fuente>'+x)||0,cruza('fuente',x),PIDE+'');
+    lic[x].forEach(function(s){arista(svg,x,s,0,r.flujo.get(x+'>'+s)||0,cruza(x,s));});});
+  SERV.forEach(function(s){arista(svg,s,'sumidero',0,r.flujo.get(s+'>sumidero')||0,cruza(s,'sumidero'),(r.flujo.get(s+'>sumidero')||0)+'/'+cap[s]);});
+  Object.keys(POS).forEach(function(n){var p=POS[n],enS=S.has(n),w=(n==='fuente'||n==='sumidero')?19:16;
+    svg.appendChild(el('circle',{cx:p[0],cy:p[1],r:w,fill:enS?'var(--warm-soft)':'var(--accent-soft)',stroke:enS?'var(--warm)':'var(--accent)','stroke-width':1.8}));
+    svg.appendChild(el('text',{x:p[0],y:p[1]+4,'text-anchor':'middle','font-size':n.length>3?10:13,'font-weight':700,'font-family':'var(--f-display)',fill:'var(--ink)'},n==='fuente'?'F':n==='sumidero'?'T':n));});
+  // lectura
+  var out=$('#a6l2-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var total=PIDE*LIBROS.length,falt=[],cutc=0,cutl=[];
+  LIBROS.forEach(function(x){var g=r.flujo.get('fuente>'+x)||0;if(g<PIDE)falt.push(x+' recibe '+g+' de '+PIDE);});
+  m.forEach(function(k,key){var p=key.split('>');if(S.has(p[0])&&!S.has(p[1])&&k>0){cutc+=k;cutl.push(p[0]+'→'+p[1]+' ('+k+')');}});
+  var capTot=0;SERV.forEach(function(s){capTot+=cap[s];});
+  if(r.total===total)sp.textContent='Flujo máximo '+r.total+' de '+total+': las '+total+' réplicas caben. No hay corte menor que '+total+': el corte mínimo es el de la fuente (todas las aristas libro). Capacidad total de los servidores: '+capTot+'.';
+  else sp.textContent='Flujo máximo '+r.total+' de '+total+'. Faltan '+(total-r.total)+' réplicas ('+falt.join('; ')+'). El corte mínimo, del lado de la fuente {'+Array.from(S).filter(function(n){return n!=='fuente';}).sort().join(', ')+'}, cuesta '+cutc+' = '+r.total+': '+cutl.join(', ')+'. Ahí está el cuello de botella; la capacidad total de los servidores ('+capTot+') no es la restricción.';
+  // tabla
+  var tb=$('#a6l2-tab');tb.textContent='';
+  var h=document.createElement('tr');['','s1','s2','s3','s4'].forEach(function(x){var th=document.createElement('th');th.textContent=x;h.appendChild(th);});tb.appendChild(h);
+  LIBROS.forEach(function(x){var tr=document.createElement('tr'),th=document.createElement('th');th.textContent=x;tr.appendChild(th);
+    SERV.forEach(function(s){var td=document.createElement('td'),b=document.createElement('button'),on=lic[x].indexOf(s)>=0;
+      b.type='button';b.textContent=on?'sí':'·';b.setAttribute('aria-pressed',on?'true':'false');b.setAttribute('aria-label','Licencia de '+x+' en '+s);
+      b.addEventListener('click',function(){var i=lic[x].indexOf(s);if(i>=0)lic[x].splice(i,1);else lic[x].push(s);pinta();});
+      td.appendChild(b);tr.appendChild(td);});tb.appendChild(tr);});
+  var tr2=document.createElement('tr'),t0=document.createElement('th');t0.textContent='cap.';tr2.appendChild(t0);
+  SERV.forEach(function(s){var td=document.createElement('td'),inp=document.createElement('input'),o=document.createElement('div');
+    inp.type='range';inp.min=0;inp.max=6;inp.step=1;inp.value=cap[s];inp.setAttribute('aria-label','Capacidad de '+s);o.className='rec';o.textContent=cap[s];
+    inp.addEventListener('input',function(){cap[s]=+inp.value;pinta();});
+    td.appendChild(inp);td.appendChild(o);tr2.appendChild(td);});
+  tb.appendChild(tr2);
+}
+$('#a6l2-rs').addEventListener('click',function(){copia();pinta();});
+$('#a6l2-sug').addEventListener('click',function(){
+  var base=resolver(cap,lic).total,res=[];
+  SERV.forEach(function(s){var c2=JSON.parse(JSON.stringify(cap));c2[s]++;var v=resolver(c2,lic).total;if(v>base)res.push('subir s'+s.slice(1)+' a '+c2[s]+' (flujo '+v+')');});
+  LIBROS.forEach(function(x){SERV.forEach(function(s){if(lic[x].indexOf(s)<0){var l2=JSON.parse(JSON.stringify(lic));l2[x].push(s);var v=resolver(cap,l2).total;if(v>base)res.push('licenciar '+x+' en '+s+' (flujo '+v+')');}});});
+  var sp=$('#a6l2-out').querySelector('span');
+  sp.textContent=(res.length?'Cambios de un solo paso que suben el flujo de '+base+': '+res.join('; ')+'.':'Ningún cambio único de un paso sube el flujo de '+base+' (o ya está completo). Prueba con dos a la vez.')+' Solo ayuda lo que cruza el corte mínimo.';
+});
+copia();pinta();
+})();
+</script>
+</body>
+</html>

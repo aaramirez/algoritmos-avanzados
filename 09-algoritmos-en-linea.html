@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Algoritmos en línea · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="algoritmos-en-linea">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 09 DE 11</span><h1>Algoritmos en línea y análisis competitivo</h1><p class="lede">La biblioteca guarda en una memoria rápida solo unos pocos títulos, y cada vez que llega una consulta por uno que no está tiene que decidir cuál sacar, sin saber qué van a pedir los lectores después. Este capítulo mide ese «sin saber»: compara cada decisión con la que tomaría alguien que sí conociera el futuro, demuestra que LRU y FIFO nunca pierden por más de un factor k, que ninguna política determinista lo hace mejor, y que tirar una moneda baja el factor a O(log k).</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>El modelo en línea y el factor competitivo</h2><div class="prose"><p>Hasta aquí el curso analizó algoritmos que reciben su entrada completa: un arreglo, un grafo, un texto. Pero hay decisiones que no esperan. La biblioteca tiene unos 75.000 títulos en disco y una caché que guarda solo unos pocos en memoria rápida; cuando llega una consulta por un título que no está, hay que traerlo, y si la caché está llena hay que sacar otro. Esa decisión se toma <b>ahora</b>, con lo que ya pasó, sin saber qué se pedirá después.</p></div><div class="analogia"><b>Imagínalo así</b><p>Armar la mochila de una excursión de la que no conoces el itinerario. Cada vez que el guía anuncia un desvío tienes que decidir qué dejar en el refugio, y la decisión es definitiva: no puedes esperar al final del viaje para ver qué se necesitó. Después, con el viaje terminado, es fácil decir qué mochila habría sido la ideal. La pregunta de este capítulo es cuánto peor es tu mochila improvisada que esa mochila hecha con el diario completo en la mano.</p></div><div class="prose"><p>Un <b>algoritmo en línea</b> (<i>online algorithm</i>) recibe su entrada pieza por pieza y debe responder a cada pieza antes de ver la siguiente, sin poder deshacer lo hecho. Su contrario, el <b>algoritmo fuera de línea</b> (<i>offline algorithm</i>), conoce toda la secuencia de antemano. El <b>óptimo fuera de línea</b> (<i>offline optimum</i>, escrito OPT) es el costo del mejor algoritmo que sabe todo el futuro; ningún algoritmo en línea puede ganarle.</p><p>Para medir qué tan caro sale no saber, Sleator y Tarjan propusieron en 1985 comparar el costo del algoritmo con el de OPT <b>sobre cada secuencia posible</b>, sin promediar:</p></div><div class="enunciado enunciado-teorema" id="def-competitivo"><p class="enunciado-t"><b>Teorema 9.1</b> <span class="nombre">(factor competitivo (definición))</span></p><p>Un algoritmo en línea <span class="math">A</span> es <b><span class="math">c</span>-competitivo</b> (<i><span class="math">c</span>-competitive</i>) si existe una constante <span class="math">b</span> tal que, para toda secuencia de pedidos <span class="math">\sigma</span>,</p><div class="math-display">A(\sigma) \le c \cdot \mathrm{OPT}(\sigma) + b.</div><p>El menor <span class="math">c</span> con esa propiedad es su <b>factor competitivo</b> (<i>competitive ratio</i>).</p></div><div class="prose"><p>Tres cosas conviene leer en esa definición. Primero, la desigualdad vale para <b>todas</b> las secuencias, también para la peor: se puede imaginar que un <b>adversario</b> (<i>adversary</i>) conoce el algoritmo y arma la secuencia que más lo castiga. Segundo, no se compara con una cota abstracta sino con OPT sobre <b>la misma secuencia</b>: una secuencia difícil para todos no penaliza al algoritmo. Tercero, la constante aditiva <span class="math">b</span> evita que el arranque (la caché vacía) arruine el factor. Un algoritmo 1-competitivo no existe casi nunca; lo interesante es qué <span class="math">c</span> se puede lograr y si es el mejor posible.</p><p>Es la idea del <a href="01-analisis-amortizado.html">capítulo 1</a> llevada a otra pregunta: allá se sumaba el costo de una secuencia que se conocía para repartirlo; aquí la secuencia la escoge alguien contra nosotros y se compara con el mejor reparto posible.</p></div><figure class="fig fig-comparacion" id="09-diagrama-1"><div class="lienzo"><svg viewBox="0 0 760 410" style="min-width:700px" role="img" aria-label="Costo del alquiler de servidores según los días que dura la necesidad. Alquilar cuesta 10 USD al día y comprar 300 USD. El óptimo fuera de línea paga 10 por día hasta el día 30 y después se queda en 300. Quien alquila 29 días y compra el día 30 paga 590 cuando la necesidad llega al día 30 o más, el 1,967 del óptimo. Quien alquila siempre sube sin límite." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f91-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f91-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f91-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f91-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">ALQUILAR O COMPRAR UN SERVIDOR: COSTO SEGÚN LOS DÍAS QUE SE NECESITA</text>
+<line x1="90" y1="340" x2="700" y2="340" style="stroke:var(--muted);stroke-width:0.5"/>
+<text x="82" y="344" class="t t-s t-m" text-anchor="end">0</text>
+<line x1="90" y1="293.333" x2="700" y2="293.333" style="stroke:var(--muted);stroke-width:0.5"/>
+<text x="82" y="297.333" class="t t-s t-m" text-anchor="end">100</text>
+<line x1="90" y1="246.667" x2="700" y2="246.667" style="stroke:var(--muted);stroke-width:0.5"/>
+<text x="82" y="250.667" class="t t-s t-m" text-anchor="end">200</text>
+<line x1="90" y1="200" x2="700" y2="200" style="stroke:var(--muted);stroke-width:0.5"/>
+<text x="82" y="204" class="t t-s t-m" text-anchor="end">300</text>
+<line x1="90" y1="153.333" x2="700" y2="153.333" style="stroke:var(--muted);stroke-width:0.5"/>
+<text x="82" y="157.333" class="t t-s t-m" text-anchor="end">400</text>
+<line x1="90" y1="106.667" x2="700" y2="106.667" style="stroke:var(--muted);stroke-width:0.5"/>
+<text x="82" y="110.667" class="t t-s t-m" text-anchor="end">500</text>
+<line x1="90" y1="60" x2="700" y2="60" style="stroke:var(--muted);stroke-width:0.5"/>
+<text x="82" y="64" class="t t-s t-m" text-anchor="end">600</text>
+<text x="90" y="358" class="t t-s t-m" text-anchor="middle">0</text>
+<text x="191.667" y="358" class="t t-s t-m" text-anchor="middle">10</text>
+<text x="293.333" y="358" class="t t-s t-m" text-anchor="middle">20</text>
+<text x="395" y="358" class="t t-s t-m" text-anchor="middle">30</text>
+<text x="496.667" y="358" class="t t-s t-m" text-anchor="middle">40</text>
+<text x="598.333" y="358" class="t t-s t-m" text-anchor="middle">50</text>
+<text x="700" y="358" class="t t-s t-m" text-anchor="middle">60</text>
+<line x1="90" y1="340" x2="700" y2="340" style="stroke:var(--ink);stroke-width:1.4"/>
+<line x1="90" y1="340" x2="90" y2="52" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="700" y="376" class="t t-s t-m" text-anchor="end">días que dura la necesidad (d)</text>
+<text x="82" y="44" class="t t-s t-m" text-anchor="end">costo (USD)</text>
+<line x1="395" y1="340" x2="395" y2="64.6667" style="stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4"/>
+<path d="M90.0 340.0 L700.0 60.0" style="fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:5 4"/>
+<text x="537.333" y="120.667" class="t t-s t-m" text-anchor="end">siempre alquilar</text>
+<path d="M90.0 340.0 L395.0 200.0 L700.0 200.0" style="fill:none;stroke:var(--accent);stroke-width:3.2"/>
+<path d="M90.0 340.0 L384.8333333333333 204.66666666666666 L395.0 64.66666666666669 L700.0 64.66666666666669" style="fill:none;stroke:var(--warm);stroke-width:3.2"/>
+<circle cx="395" cy="200" r="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<circle cx="395" cy="64.6667" r="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="407" y="222" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">óptimo: 300</text>
+<text x="407" y="52.6667" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">alquilar 29 días y comprar el día 30: 590</text>
+<rect x="435.667" y="238.667" width="258" height="44" rx="7" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.6"/>
+<text x="564.667" y="256.667" class="t t-b" text-anchor="middle">peor razón: 590 / 300 = 1,967</text>
+<text x="564.667" y="273.667" class="t t-s t-m" text-anchor="middle">es 2 − 1/B con B = 30 días</text>
+<text x="242.5" y="240" class="t t-s t-m" text-anchor="middle">hasta el día 29 las dos curvas coinciden</text>
+</svg></div><figcaption><b>Alquilar o comprar un servidor.</b> Eje horizontal: cuántos días dura la necesidad, que no se sabe de antemano. En azul, el óptimo fuera de línea; en naranja, la regla «alquilar 29 días y comprar el día 30». Hasta el día 29 coinciden; si la necesidad dura justo 30 días, la regla paga 590 USD contra 300 del óptimo: la peor razón, 1,967. La recta punteada es alquilar siempre, que no tiene cota.</figcaption></figure></section>
+<section><h2>El problema del alquiler de esquís: comprar o seguir alquilando</h2><div class="prose"><p>El caso más simple del modelo da su nombre a todo el estilo. Alquilar esquís cuesta una cantidad por día; comprarlos, un precio fijo que equivale a <span class="math">B</span> días de alquiler. No sabes cuántos días vas a esquiar: puede que mañana te lesiones, puede que te guste y vuelvas veinte años. En la biblioteca es así: llega un pico de consultas (una campaña, la época de exámenes) y hace falta un servidor más. <b>Alquilarlo cuesta 10 USD al día; comprarlo, 300 USD</b>, así que <span class="math">B</span> = 30 días. ¿Cuándo comprar?</p><p>Si la necesidad dura <span class="math">d</span> días, OPT paga <span class="math">\min(10d,\ 300)</span>: alquila si <span class="math">d &lt; 30</span>, compra el primer día si <span class="math">d \ge 30</span>. Un algoritmo en línea no sabe <span class="math">d</span>. Alquilar siempre no es competitivo (si <span class="math">d</span> crece, el costo no tiene tope contra los 300 de OPT); comprar el primer día tampoco (si la necesidad dura un día, paga 300 contra 10). Una regla de equilibrio es <b>alquilar hasta el día <span class="math">B-1</span> y comprar el día <span class="math">B</span></b>.</p></div><div class="enunciado enunciado-teorema" id="esquis-det"><p class="enunciado-t"><b>Teorema 9.2</b> <span class="nombre">(alquiler de esquís determinista)</span></p><p>Comprar el día <span class="math">B</span> es <span class="math">(2 - 1/B)</span>-competitivo, y ningún algoritmo determinista logra un factor menor.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#esquis-det">Teorema 9.2</a></summary><p>Mide el costo en unidades de un día de alquiler, así que comprar cuesta <span class="math">B</span>. Con la regla del día <span class="math">B</span>:</p><ul><li>Si <span class="math">d &lt; B</span>, el algoritmo solo alquiló: paga <span class="math">d = \mathrm{OPT}</span>, razón 1.</li><li>Si <span class="math">d \ge B</span>, alquiló <span class="math">B-1</span> días y compró: paga <span class="math">(B-1) + B = 2B - 1</span>, mientras que <span class="math">\mathrm{OPT} = B</span>. La razón es <span class="math">(2B-1)/B = 2 - 1/B</span>.</li></ul><p>Con los 10 y 300 de la biblioteca: <span class="math">29 \cdot 10 + 300 = 590</span> contra 300, es decir 1,967.</p><p><b>Cota inferior.</b> Un algoritmo determinista queda descrito por el día <span class="math">j</span> en que compra. El adversario elige <span class="math">d = j</span>: la necesidad se acaba justo el día en que compró. Si <span class="math">j \le B</span>, el algoritmo paga <span class="math">(j-1) + B</span> y OPT paga <span class="math">j</span>, razón <span class="math">1 + (B-1)/j \ge 1 + (B-1)/B = 2 - 1/B</span> (el mínimo está en <span class="math">j = B</span>). Si <span class="math">j &gt; B</span>, paga <span class="math">(j-1)+B \ge 2B</span> y OPT paga <span class="math">B</span>: razón al menos 2. En ambos casos, al menos <span class="math">2 - 1/B</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>¿Y si el algoritmo tira una moneda? Compra el día <span class="math">i</span> con una probabilidad <span class="math">p_i</span> que crece geométricamente: <span class="math">p_i \propto (1 - 1/B)^{B-i}</span> para <span class="math">i = 1, \dots, B</span>. Esa distribución hace que <b>todas</b> las duraciones <span class="math">d \le B</span> le cuesten al adversario lo mismo en valor esperado, y la razón es</p><div class="math-display">\frac{1}{1 - (1 - 1/B)^B} \;\xrightarrow{B \to \infty}\; \frac{e}{e-1} \approx 1{,}582,</div><p>que para <span class="math">B = 30</span> vale 1,567 (Karlin, Manasse, McGeoch y Owicki, publicado en 1994; el problema lo bautizaron Karlin, Manasse, Rudolph y Sleator en 1988). El azar baja el factor de 1,967 a 1,567. Es una primera muestra de lo que el <a href="02-algoritmos-aleatorizados.html">capítulo 2</a> anunciaba: el adversario ve el algoritmo pero no las monedas.</p></div></section>
+<section><h2>Paginación: LRU y FIFO son <i>k</i>-competitivos (Sleator y Tarjan, 1985) y el óptimo fuera de línea de Bélády</h2><div class="prose"><p>La caché de la biblioteca es el problema de <b>paginación</b> (<i>paging</i>). Hay una memoria lenta con todos los títulos y una caché con espacio para <span class="math">k</span>. Llega una secuencia de pedidos; si el título está en la caché es un <b>acierto</b> (<i>hit</i>) y no cuesta nada; si no, es un <b>fallo</b> (<i>miss</i>): se trae a la caché y, si estaba llena, hay que <b>elegir una víctima</b> (<i>victim</i>) para sacar. El costo es el número de fallos. Todo el problema está en elegir la víctima.</p><p>La mecánica de las políticas (cómo se implementan en un sistema operativo, el bit de referencia, la anomalía de Bélády) está en <a href="https://aaramirez.github.io/sistemas-operativos/10-paginacion-bajo-demanda.html" target="_blank" rel="noopener">Paginación bajo demanda</a>, de Sistemas operativos; la caché de hardware, en <a href="https://aaramirez.github.io/arquitectura-del-computador/12-la-cache.html" target="_blank" rel="noopener">La caché</a>. Aquí solo hace falta recordar las tres reglas:</p><ul><li><b>LRU</b> (<i>least recently used</i>, el menos usado hace más tiempo): saca el título cuyo último pedido es el más antiguo.</li><li><b>FIFO</b> (<i>first in, first out</i>, el primero en entrar): saca el título que lleva más tiempo en la caché, aunque lo hayan pedido ayer.</li><li><b>Bélády</b> (OPT): saca el título cuyo <b>próximo pedido está más lejos</b>, o que no se pedirá más. Necesita el futuro.</li></ul><p>Los siete títulos de los ejemplos son A a G, y la secuencia fija del curso tiene 20 consultas: <code>A B C D A B E A B C D E F A G A B C D E</code>. Con <span class="math">k</span> = 4 los fallos son 15 para LRU, 17 para FIFO y 10 para Bélády. La figura los muestra uno por uno.</p></div><figure class="fig fig-comparacion" id="09-diagrama-2"><div class="lienzo"><svg viewBox="0 0 940 330" style="min-width:900px" role="img" aria-label="La caché de la biblioteca con capacidad 4 y la secuencia de 20 consultas A B C D A B E A B C D E F A G A B C D E. Para cada política se muestra, en cada consulta, si fue acierto o fallo y qué título sacó. LRU falla 15 veces, FIFO 17, Bélády 10 y el marcado aleatorizado con semilla 42, 14." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f92-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f92-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f92-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f92-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">LA CACHÉ COMO LÍNEA DE TIEMPO (k = 4): CADA FALLO ES UNA CASILLA NARANJA CON EL TÍTULO QUE SALE</text>
+<text x="147" y="62" class="t t-b t-mono" text-anchor="middle">A</text>
+<text x="147" y="46" class="t t-xs t-m" text-anchor="middle">1</text>
+<text x="181" y="62" class="t t-b t-mono" text-anchor="middle">B</text>
+<text x="181" y="46" class="t t-xs t-m" text-anchor="middle">2</text>
+<text x="215" y="62" class="t t-b t-mono" text-anchor="middle">C</text>
+<text x="215" y="46" class="t t-xs t-m" text-anchor="middle">3</text>
+<text x="249" y="62" class="t t-b t-mono" text-anchor="middle">D</text>
+<text x="249" y="46" class="t t-xs t-m" text-anchor="middle">4</text>
+<text x="283" y="62" class="t t-b t-mono" text-anchor="middle">A</text>
+<text x="283" y="46" class="t t-xs t-m" text-anchor="middle">5</text>
+<text x="317" y="62" class="t t-b t-mono" text-anchor="middle">B</text>
+<text x="317" y="46" class="t t-xs t-m" text-anchor="middle">6</text>
+<text x="351" y="62" class="t t-b t-mono" text-anchor="middle">E</text>
+<text x="351" y="46" class="t t-xs t-m" text-anchor="middle">7</text>
+<text x="385" y="62" class="t t-b t-mono" text-anchor="middle">A</text>
+<text x="385" y="46" class="t t-xs t-m" text-anchor="middle">8</text>
+<text x="419" y="62" class="t t-b t-mono" text-anchor="middle">B</text>
+<text x="419" y="46" class="t t-xs t-m" text-anchor="middle">9</text>
+<text x="453" y="62" class="t t-b t-mono" text-anchor="middle">C</text>
+<text x="453" y="46" class="t t-xs t-m" text-anchor="middle">10</text>
+<text x="487" y="62" class="t t-b t-mono" text-anchor="middle">D</text>
+<text x="487" y="46" class="t t-xs t-m" text-anchor="middle">11</text>
+<text x="521" y="62" class="t t-b t-mono" text-anchor="middle">E</text>
+<text x="521" y="46" class="t t-xs t-m" text-anchor="middle">12</text>
+<text x="555" y="62" class="t t-b t-mono" text-anchor="middle">F</text>
+<text x="555" y="46" class="t t-xs t-m" text-anchor="middle">13</text>
+<text x="589" y="62" class="t t-b t-mono" text-anchor="middle">A</text>
+<text x="589" y="46" class="t t-xs t-m" text-anchor="middle">14</text>
+<text x="623" y="62" class="t t-b t-mono" text-anchor="middle">G</text>
+<text x="623" y="46" class="t t-xs t-m" text-anchor="middle">15</text>
+<text x="657" y="62" class="t t-b t-mono" text-anchor="middle">A</text>
+<text x="657" y="46" class="t t-xs t-m" text-anchor="middle">16</text>
+<text x="691" y="62" class="t t-b t-mono" text-anchor="middle">B</text>
+<text x="691" y="46" class="t t-xs t-m" text-anchor="middle">17</text>
+<text x="725" y="62" class="t t-b t-mono" text-anchor="middle">C</text>
+<text x="725" y="46" class="t t-xs t-m" text-anchor="middle">18</text>
+<text x="759" y="62" class="t t-b t-mono" text-anchor="middle">D</text>
+<text x="759" y="46" class="t t-xs t-m" text-anchor="middle">19</text>
+<text x="793" y="62" class="t t-b t-mono" text-anchor="middle">E</text>
+<text x="793" y="46" class="t t-xs t-m" text-anchor="middle">20</text>
+<text x="116" y="62" class="t t-s t-m" text-anchor="end">consulta</text>
+<text x="116" y="105" class="t t-b" text-anchor="end">LRU</text>
+<rect x="132" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="147" y="103" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="166" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="181" y="103" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="200" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="215" y="103" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="234" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="249" y="103" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="268" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="283" y="103" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="302" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="317" y="103" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="336" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="351" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="351" y="112" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="370" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="385" y="103" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="404" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="419" y="103" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="438" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="453" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="453" y="112" class="t t-s t-b t-mono" text-anchor="middle">−D</text>
+<rect x="472" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="487" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="487" y="112" class="t t-s t-b t-mono" text-anchor="middle">−E</text>
+<rect x="506" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="521" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="521" y="112" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<rect x="540" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="555" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="555" y="112" class="t t-s t-b t-mono" text-anchor="middle">−B</text>
+<rect x="574" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="589" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="589" y="112" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="608" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="623" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="623" y="112" class="t t-s t-b t-mono" text-anchor="middle">−D</text>
+<rect x="642" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="657" y="103" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="676" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="691" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="691" y="112" class="t t-s t-b t-mono" text-anchor="middle">−E</text>
+<rect x="710" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="725" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="725" y="112" class="t t-s t-b t-mono" text-anchor="middle">−F</text>
+<rect x="744" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="759" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="759" y="112" class="t t-s t-b t-mono" text-anchor="middle">−G</text>
+<rect x="778" y="78" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="793" y="97" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="793" y="112" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<text x="826" y="105" class="t t-b" text-anchor="start" style="fill:var(--ink)">15 fallos</text>
+<text x="116" y="157" class="t t-b" text-anchor="end">FIFO</text>
+<rect x="132" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="147" y="155" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="166" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="181" y="155" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="200" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="215" y="155" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="234" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="249" y="155" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="268" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="283" y="155" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="302" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="317" y="155" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="336" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="351" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="351" y="164" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<rect x="370" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="385" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="385" y="164" class="t t-s t-b t-mono" text-anchor="middle">−B</text>
+<rect x="404" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="419" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="419" y="164" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="438" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="453" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="453" y="164" class="t t-s t-b t-mono" text-anchor="middle">−D</text>
+<rect x="472" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="487" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="487" y="164" class="t t-s t-b t-mono" text-anchor="middle">−E</text>
+<rect x="506" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="521" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="521" y="164" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<rect x="540" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="555" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="555" y="164" class="t t-s t-b t-mono" text-anchor="middle">−B</text>
+<rect x="574" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="589" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="589" y="164" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="608" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="623" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="623" y="164" class="t t-s t-b t-mono" text-anchor="middle">−D</text>
+<rect x="642" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="657" y="155" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="676" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="691" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="691" y="164" class="t t-s t-b t-mono" text-anchor="middle">−E</text>
+<rect x="710" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="725" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="725" y="164" class="t t-s t-b t-mono" text-anchor="middle">−F</text>
+<rect x="744" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="759" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="759" y="164" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<rect x="778" y="130" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="793" y="149" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="793" y="164" class="t t-s t-b t-mono" text-anchor="middle">−G</text>
+<text x="826" y="157" class="t t-b" text-anchor="start" style="fill:var(--ink)">17 fallos</text>
+<text x="116" y="209" class="t t-b" text-anchor="end">Bélády (OPT)</text>
+<rect x="132" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="147" y="207" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="166" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="181" y="207" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="200" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="215" y="207" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="234" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="249" y="207" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="268" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="283" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="302" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="317" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="336" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="351" y="201" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="351" y="216" class="t t-s t-b t-mono" text-anchor="middle">−D</text>
+<rect x="370" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="385" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="404" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="419" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="438" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="453" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="472" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="487" y="201" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="487" y="216" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="506" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="521" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="540" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="555" y="201" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="555" y="216" class="t t-s t-b t-mono" text-anchor="middle">−E</text>
+<rect x="574" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="589" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="608" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="623" y="201" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="623" y="216" class="t t-s t-b t-mono" text-anchor="middle">−F</text>
+<rect x="642" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="657" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="676" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="691" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="710" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="725" y="201" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="725" y="216" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<rect x="744" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="759" y="207" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="778" y="182" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="793" y="201" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="793" y="216" class="t t-s t-b t-mono" text-anchor="middle">−B</text>
+<text x="826" y="209" class="t t-b" text-anchor="start" style="fill:var(--accent)">10 fallos</text>
+<text x="116" y="261" class="t t-b" text-anchor="end">Marcado</text>
+<rect x="132" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="147" y="259" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="166" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="181" y="259" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="200" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="215" y="259" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="234" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="249" y="259" class="t t-b t-mono" text-anchor="middle" style="fill:var(--warm)">+</text>
+<rect x="268" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="283" y="259" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="302" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="317" y="259" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="336" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="351" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="351" y="268" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="370" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="385" y="259" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="404" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="419" y="259" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="438" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="453" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="453" y="268" class="t t-s t-b t-mono" text-anchor="middle">−D</text>
+<rect x="472" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="487" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="487" y="268" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="506" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="521" y="259" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="540" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="555" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="555" y="268" class="t t-s t-b t-mono" text-anchor="middle">−B</text>
+<rect x="574" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="589" y="259" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="608" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="623" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="623" y="268" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<rect x="642" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="657" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="657" y="268" class="t t-s t-b t-mono" text-anchor="middle">−D</text>
+<rect x="676" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="691" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="691" y="268" class="t t-s t-b t-mono" text-anchor="middle">−E</text>
+<rect x="710" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="725" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="725" y="268" class="t t-s t-b t-mono" text-anchor="middle">−F</text>
+<rect x="744" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="759" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="759" y="268" class="t t-s t-b t-mono" text-anchor="middle">−C</text>
+<rect x="778" y="234" width="30" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="793" y="253" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="793" y="268" class="t t-s t-b t-mono" text-anchor="middle">−A</text>
+<text x="826" y="261" class="t t-b" text-anchor="start" style="fill:var(--ink)">14 fallos</text>
+<rect x="130" y="298" width="24" height="18" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="160" y="311" class="t t-s" text-anchor="start">acierto</text>
+<rect x="230" y="298" width="24" height="18" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2;opacity:0.55"/>
+<text x="260" y="311" class="t t-s" text-anchor="start">fallo con espacio libre (+)</text>
+<rect x="430" y="298" width="24" height="18" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="460" y="311" class="t t-s" text-anchor="start">fallo: sale el título −X</text>
+</svg></div><figcaption><b>La caché como línea de tiempo.</b> Cada columna es una consulta; cada fila, una política. Verde: acierto. Naranja claro con «+»: fallo en que todavía había espacio. Naranja con «−X»: fallo en que sale el título X. Bélády, que mira hacia adelante, evita salidas que los otros pagan después: 10 fallos contra 15, 17 y 14.</figcaption></figure><div class="prose"><p>La regla de Bélády (1966) es <b>óptima</b>, y la idea de la prueba es un intercambio: dado cualquier algoritmo fuera de línea <span class="math">A</span> que en un fallo saque un título <span class="math">x</span> cuyo próximo pedido no es el más lejano, se arma otro que saca el más lejano <span class="math">y</span> en ese momento, y en cada paso posterior imita a <span class="math">A</span> salvo para «arreglar» la diferencia, de modo que no tiene más fallos que <span class="math">A</span> (en el peor caso, el fallo que <span class="math">A</span> tendría por <span class="math">y</span> lo tiene el nuevo por <span class="math">x</span>, que se pide antes). Repetir el cambio en cada fallo lleva a Bélády sin subir el costo.</p><p>El resultado central es que, sin ver el futuro, LRU y FIFO se quedan a un factor <span class="math">k</span>.</p></div><div class="enunciado enunciado-teorema" id="lru-k"><p class="enunciado-t"><b>Teorema 9.3</b> <span class="nombre">(LRU y FIFO son k-competitivos (Sleator y Tarjan, 1985))</span></p><p>Con una caché de <span class="math">k</span> títulos, para toda secuencia <span class="math">\sigma</span>, <span class="math">\mathrm{LRU}(\sigma) \le k \cdot \mathrm{OPT}(\sigma) + k</span>, y lo mismo vale para FIFO.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#lru-k">Teorema 9.3</a></summary><p><b>Fases.</b> Parte <span class="math">\sigma</span> en fases: la fase 1 empieza en el primer pedido y es lo más larga posible con <b>a lo más <span class="math">k</span> títulos distintos</b>; la fase 2 empieza en el pedido siguiente, y así. Con la secuencia del curso y <span class="math">k = 3</span> salen siete fases (figura). Sea <span class="math">m</span> el número de fases.</p><p><b>LRU falla a lo más <span class="math">k</span> veces por fase.</b> En una fase hay a lo más <span class="math">k</span> títulos distintos. Una vez que LRU trae uno, ese título es más reciente que cualquiera que no se haya pedido en la fase; para sacarlo harían falta <span class="math">k</span> títulos distintos pedidos después de él, y en una fase solo hay <span class="math">k</span> en total, contando el mismo. Entonces dentro de la fase no se saca un título ya pedido en ella, y cada título distinto falla a lo más una vez. FIFO se comporta igual con el mismo argumento (un título que entró en la fase se queda mientras no entren <span class="math">k</span> más). Así <span class="math">\mathrm{LRU}(\sigma) \le k \cdot m</span>.</p><p><b>OPT falla al menos una vez por cada fase menos la última.</b> Mira la ventana que va <b>desde el segundo pedido de la fase <span class="math">i</span> hasta el primer pedido de la fase <span class="math">i+1</span></b>. Sea <span class="math">p</span> el título del primer pedido de la fase <span class="math">i</span>: después de pedirlo, está en la caché de OPT. En la ventana se piden los otros <span class="math">k-1</span> títulos distintos de la fase <span class="math">i</span> más el primero de la fase <span class="math">i+1</span>, que es distinto de todos ellos y de <span class="math">p</span>: son <span class="math">k</span> títulos distintos de <span class="math">p</span>. Junto con <span class="math">p</span> hay <span class="math">k+1</span> títulos distintos y la caché tiene solo <span class="math">k</span> lugares, así que OPT falla al menos una vez en la ventana. Las ventanas son disjuntas, luego <span class="math">\mathrm{OPT}(\sigma) \ge m - 1</span>.</p><p><b>Juntas.</b> <span class="math">\mathrm{LRU}(\sigma) \le k \cdot m \le k(\mathrm{OPT}(\sigma) + 1) = k \cdot \mathrm{OPT}(\sigma) + k</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><figure class="fig fig-esquema" id="09-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:860px" role="img" aria-label="Las veinte consultas de la biblioteca partidas en fases de a lo más k = 3 títulos distintos: ABC, DAB, EAB, CDE, FAGA, BCD y E. LRU falla 3, 3, 1, 3, 3, 3 y 1 veces por fase, nunca más de tres. El óptimo falla al menos una vez en cada ventana que va de la segunda consulta de una fase a la primera de la siguiente: 3, 1, 1, 2, 2 y 2. Eso da el factor k." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f93-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f93-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f93-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f93-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">LA DEMOSTRACIÓN POR FASES: CADA FASE TIENE A LO MÁS k TÍTULOS DISTINTOS (AQUÍ k = 3)</text>
+<rect x="31" y="50" width="121" height="78" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="91.5" y="70" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">fase 1</text>
+<text x="50.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<text x="91.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<text x="132.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">C</text>
+<rect x="154" y="50" width="121" height="78" rx="8" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="214.5" y="70" class="t t-xs t-b" text-anchor="middle" style="fill:var(--good)">fase 2</text>
+<text x="173.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">D</text>
+<text x="214.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<text x="255.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<rect x="277" y="50" width="121" height="78" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="337.5" y="70" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">fase 3</text>
+<text x="296.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">E</text>
+<text x="337.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<text x="378.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<rect x="400" y="50" width="121" height="78" rx="8" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="460.5" y="70" class="t t-xs t-b" text-anchor="middle" style="fill:var(--good)">fase 4</text>
+<text x="419.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">C</text>
+<text x="460.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">D</text>
+<text x="501.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">E</text>
+<rect x="523" y="50" width="162" height="78" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="604.0" y="70" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">fase 5</text>
+<text x="542.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">F</text>
+<text x="583.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<text x="624.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">G</text>
+<text x="665.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<rect x="687" y="50" width="121" height="78" rx="8" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="747.5" y="70" class="t t-xs t-b" text-anchor="middle" style="fill:var(--good)">fase 6</text>
+<text x="706.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<text x="747.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">C</text>
+<text x="788.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">D</text>
+<rect x="810" y="50" width="39" height="78" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="829.5" y="70" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">fase 7</text>
+<text x="829.5" y="104" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">E</text>
+<text x="30" y="160" class="t t-b" text-anchor="start">fallos de LRU en cada fase (a lo más k = 3):</text>
+<text x="30" y="258" class="t t-b" text-anchor="start">fallos del óptimo entre la 2.ª consulta de la fase y la 1.ª de la siguiente (al menos 1):</text>
+<rect x="34" y="172" width="115" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="91.5" y="198" class="t t-b" text-anchor="middle" style="font-size:16px">3</text>
+<rect x="157" y="172" width="115" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="214.5" y="198" class="t t-b" text-anchor="middle" style="font-size:16px">3</text>
+<rect x="280" y="172" width="115" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="337.5" y="198" class="t t-b" text-anchor="middle" style="font-size:16px">1</text>
+<rect x="403" y="172" width="115" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="460.5" y="198" class="t t-b" text-anchor="middle" style="font-size:16px">3</text>
+<rect x="526" y="172" width="156" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="604.0" y="198" class="t t-b" text-anchor="middle" style="font-size:16px">3</text>
+<rect x="690" y="172" width="115" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="747.5" y="198" class="t t-b" text-anchor="middle" style="font-size:16px">3</text>
+<rect x="813" y="172" width="33" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="829.5" y="198" class="t t-b" text-anchor="middle" style="font-size:16px">1</text>
+<rect x="74" y="270" width="117" height="40" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="132.5" y="296" class="t t-b" text-anchor="middle" style="font-size:16px">3</text>
+<rect x="197" y="270" width="117" height="40" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="255.5" y="296" class="t t-b" text-anchor="middle" style="font-size:16px">1</text>
+<rect x="320" y="270" width="117" height="40" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="378.5" y="296" class="t t-b" text-anchor="middle" style="font-size:16px">1</text>
+<rect x="443" y="270" width="117" height="40" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="501.5" y="296" class="t t-b" text-anchor="middle" style="font-size:16px">2</text>
+<rect x="566" y="270" width="158" height="40" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="645.0" y="296" class="t t-b" text-anchor="middle" style="font-size:16px">2</text>
+<rect x="730" y="270" width="117" height="40" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="788.5" y="296" class="t t-b" text-anchor="middle" style="font-size:16px">2</text>
+<text x="30" y="232" class="t t-s t-m" text-anchor="start">suma de LRU: 17 fallos (la cota es 3 por fase, 21)</text>
+<text x="30" y="330" class="t t-s t-m" text-anchor="start">suma del óptimo en esas ventanas: 11 de sus 12 fallos; con 6 ventanas hay al menos 6, así que LRU ≤ 3 · OPT + 3</text>
+</svg></div><figcaption><b>La demostración por fases.</b> Las 20 consultas partidas en fases lo más largas posible con a lo más <span class="math">k = 3</span> títulos distintos: A B C, D A B, E A B, C D E, F A G A, B C D y E (azul y verde alternados). Fila naranja: los fallos de LRU en cada fase (3, 3, 1, 3, 3, 3 y 1, en total 17), nunca más de 3. Fila verde: los fallos del óptimo en cada ventana «segundo pedido de la fase hasta el primero de la siguiente» (3, 1, 1, 2, 2 y 2); en cada una hay al menos uno.</figcaption></figure><div class="prose"><p>La cota es de peor caso. En la secuencia del curso LRU hizo 15 fallos contra 10 de OPT: razón 1,5, lejos de <span class="math">k</span> = 4. Para ver cómo se acerca a <span class="math">k</span> hace falta un adversario, y eso es lo que sigue. Antes, el laboratorio.</p></div><div class="lab" id="09-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La caché de la biblioteca: una secuencia de consultas contra LRU, FIFO, marcado aleatorizado y Bélády, con los fallos de cada uno</h3></div><p class="hint">Empieza con la secuencia de 20 consultas del curso y <span class="math">k</span> = 4: LRU 15, FIFO 17, Bélády 10 y marcado 14 con semilla 42. Mueve <span class="math">k</span> de 2 a 6 y mira cómo bajan todos los fallos, escribe tu propia secuencia con los títulos A a G, o pulsa «Cíclica» para pedir <span class="math">k</span> + 1 títulos en rueda. La tabla pone cada resultado junto a la garantía de la teoría: <span class="math">k \cdot \mathrm{OPT} + k</span> para LRU y FIFO, y <span class="math">2 H_k \cdot \mathrm{OPT}</span> en valor esperado para el marcado. «Otra semilla del marcado» cambia las monedas; el promedio de 300 semillas está en la lectura.</p><style>
+[id="09-lab-1"] .a9l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="09-lab-1"] .a9l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="09-lab-1"] .a9l1-sec{width:100%;font:600 .95rem var(--f-mono);padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);box-sizing:border-box;letter-spacing:.12em}
+[id="09-lab-1"] .a9l1-scroll{overflow-x:auto}
+[id="09-lab-1"] svg.a9l1-svg{display:block;min-width:640px;width:100%;height:auto}
+[id="09-lab-1"] .a9l1-tbl{border-collapse:collapse;font:500 .8rem var(--f-mono);width:100%}
+[id="09-lab-1"] .a9l1-tbl th,[id="09-lab-1"] .a9l1-tbl td{border:1px solid var(--line);padding:3px 7px;text-align:right}
+[id="09-lab-1"] .a9l1-tbl th{font:600 .68rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="09-lab-1"] .a9l1-tbl td:first-child,[id="09-lab-1"] .a9l1-tbl th:first-child{text-align:left}
+[id="09-lab-1"] .a9l1-tbl tr.o td{color:var(--accent);font-weight:700}
+</style>
+<label for="a9l1-sec" style="font:600 .82rem var(--f-display);color:var(--muted)">Secuencia de consultas (títulos A a G, hasta 40; se ignoran los demás caracteres)</label>
+<input class="a9l1-sec" id="a9l1-sec" type="text" maxlength="80" spellcheck="false" autocomplete="off" aria-label="Secuencia de consultas con los títulos A a G">
+<div class="ctls">
+  <div class="ctl"><label for="a9l1-k">Capacidad de la caché (k)</label><output id="a9l1-ko">4</output>
+    <input type="range" id="a9l1-k" min="2" max="6" step="1" value="4"></div>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="a9l1-curso">Secuencia del curso</button>
+  <button type="button" id="a9l1-cic">Cíclica A B C D E…</button>
+  <button type="button" id="a9l1-azar">Secuencia al azar</button>
+  <button type="button" id="a9l1-sem">Otra semilla del marcado</button>
+</div>
+<div class="a9l1-caja"><span class="a9l1-rot">La caché como línea de tiempo: ✓ acierto, ✗ fallo con el título que sale, + fallo con espacio libre</span>
+  <div class="a9l1-scroll"><svg class="a9l1-svg" id="a9l1-svg" viewBox="0 0 900 300" role="img" aria-label="Línea de tiempo de los fallos de LRU, FIFO, Bélády y el marcado aleatorizado sobre la secuencia"></svg></div></div>
+<div class="a9l1-caja"><span class="a9l1-rot">Fallos de cada política, la razón con el óptimo y la garantía de la teoría</span>
+  <table class="a9l1-tbl" id="a9l1-tbl" aria-label="Fallos, razón con el óptimo y cota teórica"></table></div>
+<div class="readout texto" id="a9l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Todas las políticas empiezan con la caché vacía, así que los primeros fallos (+) los pagan todas por igual. Bélády saca el título cuyo próximo pedido está más lejos (en empate, la letra menor); necesita conocer el futuro, así que solo sirve de vara de medir. El marcado sortea con <i>mulberry32</i> y la semilla que ves en la lectura. La cota de LRU y FIFO es <i>k</i>·OPT + <i>k</i> (la demostración del capítulo); la del marcado es 2·<i>H<sub>k</sub></i>·OPT en valor esperado.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Mide con Python el LRU de verdad: <code>functools.lru_cache(maxsize=4)</code> sobre una secuencia que tú eliges</h3></div><p>Vas a usar la caché LRU que trae la biblioteca estándar de Python. No hace falta instalar nada. Trabaja en la carpeta <code>avanzados</code>, que se creó en el capítulo 1 con un entorno virtual (si no la tienes, crea una carpeta nueva; este programa no importa nada del curso).</p><p>Guarda este programa como <code>lru.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""lru.py: cuenta los fallos de LRU con functools.lru_cache (capítulo 9)."""</span>
+<span class="ln">import sys</span>
+<span class="ln">from functools import lru_cache</span>
+<span class="ln"></span>
+<span class="ln">secuencia = sys.argv[1] if len(sys.argv) &gt; 1 else "ABCDABEABCDEFAGABCDE"</span>
+<span class="ln">capacidad = int(sys.argv[2]) if len(sys.argv) &gt; 2 else 4</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">@lru_cache(maxsize=capacidad)</span>
+<span class="ln">def pedir(titulo):</span>
+<span class="ln">    return titulo  # aquí iría la lectura lenta del libro</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">for titulo in secuencia:</span>
+<span class="ln">    pedir(titulo)</span>
+<span class="ln">print(pedir.cache_info())</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y córrelo con la secuencia del curso y con una tuya:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>cd $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>py lru.py</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>py lru.py ABCDEABCDEABCDE 4</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 lru.py</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 lru.py ABCDEABCDEABCDE 4</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> con la secuencia del curso y <span class="math">k</span> = 4 imprime <code>CacheInfo(hits=5, misses=15, maxsize=4, currsize=4)</code>: los 15 fallos (<i>misses</i>) son exactamente los de LRU en el laboratorio y en la figura. Con la secuencia cíclica de cinco títulos y <span class="math">k</span> = 4 no hay un solo acierto (<code>hits=0, misses=15</code>): cada título se pide justo cuando LRU acaba de sacarlo. Es la secuencia que usa el adversario de la siguiente sección. Pega la tuya en el laboratorio 1 con <span class="math">k</span> = 4 y comprueba que los fallos coinciden.</p></div></section>
+<section><h2>La cota inferior determinista y el adversario</h2><div class="prose"><p>¿Se puede hacer mejor que <span class="math">k</span> con una regla más lista que LRU? No, con ninguna política determinista.</p></div><div class="enunciado enunciado-teorema" id="cota-k"><p class="enunciado-t"><b>Teorema 9.4</b> <span class="nombre">(cota inferior determinista)</span></p><p>Ningún algoritmo de paginación determinista es <span class="math">c</span>-competitivo con <span class="math">c &lt; k</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#cota-k">Teorema 9.4</a></summary><p>Sea <span class="math">A</span> determinista, con una caché de <span class="math">k</span> títulos, y sean <span class="math">k+1</span> títulos en total. El adversario arma la secuencia pedido a pedido: <b>en cada paso pide el único título de los <span class="math">k+1</span> que no está en la caché de <span class="math">A</span></b>. Como <span class="math">A</span> es determinista, el adversario puede simular su caché. Entonces <span class="math">A</span> falla <b>en los <span class="math">n</span> pedidos</b>.</p><p>Ahora cuenta lo que hace OPT sobre la misma secuencia. Cuando falla, saca el título cuyo próximo pedido está más lejos. Si el título sacado se vuelve a pedir, para entonces ya se pidió cada uno de los otros <span class="math">k-1</span> títulos viejos de la caché (la regla escoge al más lejano, así que todos los demás vuelven antes que él). Son <span class="math">k-1</span> pedidos distintos y todos son aciertos, de modo que el próximo fallo ocurre <b>al menos <span class="math">k</span> pedidos después</b>; y el único título que falta de los <span class="math">k+1</span> es justamente el sacado, así que antes no puede haber otro fallo. Así OPT falla a lo más una vez cada <span class="math">k</span> pedidos, más los <span class="math">k</span> del llenado inicial: <span class="math">\mathrm{OPT}(\sigma) \le n/k + k</span>.</p><p>Si <span class="math">A</span> fuera <span class="math">c</span>-competitivo, <span class="math">n \le c(n/k + k) + b</span> para todo <span class="math">n</span>, es decir <span class="math">n(1 - c/k) \le ck + b</span>. Con <span class="math">c &lt; k</span> el lado izquierdo crece sin tope y la desigualdad falla para <span class="math">n</span> grande. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Con la caché de <span class="math">k = 3</span> y los títulos A a D, el adversario pide <code>A B C D A B C D…</code> contra LRU: la víctima de cada fallo es justo el título que se pedirá después. En 16 pedidos LRU falla 16 veces y OPT, 8; con 200 pedidos y <span class="math">k</span> = 4, 200 contra 53: razón 3,77, que se acerca a 4 al alargar la secuencia.</p></div><figure class="fig fig-esquema" id="09-diagrama-4"><div class="lienzo"><svg viewBox="0 0 880 330" style="min-width:740px" role="img" aria-label="El adversario contra LRU con k = 3 y cuatro títulos A, B, C y D: pide siempre el título que falta en la caché. En 16 consultas LRU falla las 16 veces. El óptimo, que sabe qué viene, falla 8 veces: tres al llenar y después una vez cada tres consultas como mucho. La razón se acerca a k = 3 al alargar la secuencia." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f94-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f94-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f94-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f94-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">EL ADVERSARIO PIDE SIEMPRE EL TÍTULO QUE FALTA (k = 3, CUATRO TÍTULOS)</text>
+<text x="108" y="56" class="t t-s t-m" text-anchor="end">consulta</text>
+<text x="140" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">A</text>
+<text x="180" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">B</text>
+<text x="220" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">C</text>
+<text x="260" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">D</text>
+<text x="300" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">A</text>
+<text x="340" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">B</text>
+<text x="380" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">C</text>
+<text x="420" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">D</text>
+<text x="460" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">A</text>
+<text x="500" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">B</text>
+<text x="540" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">C</text>
+<text x="580" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">D</text>
+<text x="620" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">A</text>
+<text x="660" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">B</text>
+<text x="700" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">C</text>
+<text x="740" y="56" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">D</text>
+<text x="108" y="124" class="t t-b" text-anchor="end">LRU</text>
+<rect x="122" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="140" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="140" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px"></text>
+<text x="140" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px"></text>
+<text x="140" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="162" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="180" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="180" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="180" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px"></text>
+<text x="180" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="202" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="220" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="220" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="220" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="220" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="242" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="260" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="260" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="260" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="260" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="282" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="300" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="300" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="300" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="300" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="322" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="340" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="340" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="340" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="340" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="362" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="380" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="380" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="380" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="380" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="402" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="420" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="420" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="420" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="420" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="442" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="460" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="460" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="460" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="460" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="482" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="500" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="500" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="500" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="500" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="522" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="540" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="540" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="540" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="540" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="562" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="580" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="580" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="580" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="580" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="602" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="620" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="620" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="620" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="620" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="642" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="660" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="660" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="660" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="660" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="682" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="700" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="700" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="700" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="700" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="722" y="72" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="740" y="92" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="740" y="114" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="740" y="136" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="740" y="158" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="108" y="242" class="t t-b" text-anchor="end">óptimo</text>
+<rect x="122" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="140" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="140" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px"></text>
+<text x="140" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px"></text>
+<text x="140" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="162" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="180" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="180" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="180" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px"></text>
+<text x="180" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="202" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="220" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="220" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="220" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="220" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="242" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="260" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="260" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="260" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="260" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="282" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="300" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="300" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="300" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="300" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="322" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="340" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="340" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="340" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="340" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="362" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="380" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="380" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="380" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="380" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="402" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="420" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="420" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="420" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="420" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="442" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="460" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="460" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="460" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="460" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="482" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="500" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="500" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="500" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="500" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="522" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="540" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="540" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="540" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="540" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="562" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="580" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="580" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="580" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="580" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="602" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="620" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="620" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="620" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="620" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<rect x="642" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="660" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="660" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="660" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="660" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="682" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2;opacity:0.9"/>
+<text x="700" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="700" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="700" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">A</text>
+<text x="700" y="276" class="t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<rect x="722" y="190" width="36" height="72" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="740" y="210" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">C</text>
+<text x="740" y="232" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">B</text>
+<text x="740" y="254" class="t t-s t-mono" text-anchor="middle" style="font-size:13px">D</text>
+<text x="740" y="276" class="t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="768" y="122" class="t t-b" text-anchor="start" style="fill:var(--warm)">16 fallos</text>
+<text x="768" y="240" class="t t-b" text-anchor="start" style="fill:var(--good)">8 fallos</text>
+<text x="20" y="316" class="t t-s t-m" text-anchor="start">16 / 8 = 2,0 en 16 consultas; con n consultas el óptimo falla a lo más n/k veces más los k del principio.</text>
+</svg></div><figcaption><b>El adversario.</b> Con <span class="math">k = 3</span> y cuatro títulos, siempre pide el que LRU no tiene. Arriba, el contenido de la caché de LRU después de cada pedido (todo ✗: 16 fallos). Abajo, el óptimo con el mismo flujo: hace un fallo y después gana al menos dos pedidos antes del siguiente. La razón es 16/8 y sube hacia <span class="math">k</span> = 3 al alargar.</figcaption></figure><div class="prose"><p>Esta secuencia no es exótica: pedir en rueda un conjunto de <span class="math">k+1</span> títulos es el <b>barrido</b> (<i>scan</i>) de un recorrido completo de un catálogo, y es el caso que más daña a LRU en los sistemas reales.</p></div><div class="lab" id="09-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Sé el adversario: arma la secuencia de consultas que más castiga a LRU y compárala con la cota k</h3></div><p class="hint">Elige la política (LRU, FIFO o el marcado) y la capacidad <span class="math">k</span> de 2 a 5. Los títulos de abajo son botones: pide uno y mira la caché. «Pide el que falta» hace de adversario: pide un título que la política no tiene, así que falla siempre; «× 20» lo repite veinte veces. La gráfica traza la razón fallos÷óptimo después de cada pedido, junto a la línea verde de la cota <span class="math">k</span>. Compara con pedir tú títulos al azar, o con «Ciclo A B C…» (la secuencia fija del párrafo anterior), y cambia a «Marcado aleatorizado»: «Pide el que falta» ve la caché y lo castiga igual, pero «Ciclo A B C…» no depende de sus monedas y deja al marcado con <span class="math">k</span> = 3 en una razón de 1,65 tras 200 pedidos.</p><style>
+[id="09-lab-2"] .a9l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="09-lab-2"] .a9l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="09-lab-2"] .a9l2-pan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;align-items:start}
+@media (max-width:700px){[id="09-lab-2"] .a9l2-pan{grid-template-columns:minmax(0,1fr)}}
+[id="09-lab-2"] .a9l2-slots{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+[id="09-lab-2"] .a9l2-slots span{font:700 1.05rem var(--f-mono);width:2.3rem;height:2.3rem;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;border:1.5px solid var(--good);background:var(--good-soft);color:var(--ink)}
+[id="09-lab-2"] .a9l2-slots span.v{border:1.5px dashed var(--line);background:var(--paper);color:var(--muted)}
+[id="09-lab-2"] .a9l2-slots span.n{border-color:var(--warm);background:var(--warm-soft)}
+[id="09-lab-2"] .a9l2-tit{display:flex;flex-wrap:wrap;gap:6px}
+[id="09-lab-2"] .a9l2-tit button{font:700 1rem var(--f-mono);min-width:2.4rem}
+[id="09-lab-2"] .a9l2-last{font:500 .78rem var(--f-mono);word-break:break-all;color:var(--muted)}
+[id="09-lab-2"] svg.a9l2-svg{width:100%;height:auto;display:block}
+</style>
+<div class="opciones">
+  <label>Política que el adversario ataca
+    <select id="a9l2-pol" aria-label="Política atacada">
+      <option value="LRU">LRU</option>
+      <option value="FIFO">FIFO</option>
+      <option value="MARCADO">Marcado aleatorizado</option>
+    </select></label>
+  <label>Capacidad de la caché (k)
+    <select id="a9l2-k" aria-label="Capacidad de la caché">
+      <option value="2">k = 2 (títulos A, B y C)</option>
+      <option value="3" selected>k = 3 (títulos A a D)</option>
+      <option value="4">k = 4 (títulos A a E)</option>
+      <option value="5">k = 5 (títulos A a F)</option>
+    </select></label>
+</div>
+<div class="a9l2-pan">
+  <div class="a9l2-caja"><span class="a9l2-rot">La caché de la biblioteca (k espacios) y tu próximo pedido</span>
+    <div class="a9l2-slots" id="a9l2-slots" aria-label="Contenido de la caché"></div>
+    <div class="a9l2-tit" id="a9l2-tit" role="group" aria-label="Pedir un título"></div>
+    <div class="btns" style="margin-top:8px" role="group" aria-label="Acciones del adversario">
+      <button type="button" class="primary" id="a9l2-adv">Pide el que falta</button>
+      <button type="button" id="a9l2-adv20">× 20</button>
+      <button type="button" id="a9l2-cic">Ciclo A B C…</button>
+      <button type="button" id="a9l2-rs">Reiniciar</button>
+    </div>
+    <div class="a9l2-last" id="a9l2-last" aria-label="Pedidos recientes" style="margin-top:8px"></div></div>
+  <div class="a9l2-caja"><span class="a9l2-rot">Fallos de la política ÷ fallos del óptimo, pedido tras pedido</span>
+    <svg class="a9l2-svg" id="a9l2-svg" viewBox="0 0 520 280" role="img" aria-label="Razón de fallos de la política contra el óptimo según el número de pedidos, con la cota k"></svg></div>
+</div>
+<div class="readout texto" id="a9l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El adversario conoce la política y la caché: pide siempre un título que no está. Con <i>k</i> + 1 títulos distintos hay siempre uno que falta. El óptimo (Bélády) se recalcula con toda la secuencia, que ya conoce. Contra el marcado, «el que falta» es un adversario que ve la caché, es decir, que ve las monedas: el análisis 2·<i>H<sub>k</sub></i> vale contra uno que fija la secuencia de antemano (prueba «Ciclo A B C…»).</p></div></section>
+<section><h2>Marcado aleatorizado: el factor O(log k)</h2><div class="prose"><p>Si el adversario predice cada decisión, la solución es quitarle esa capacidad: que la víctima se escoja <b>al azar</b>. El adversario de esta sección es el <b>adversario ciego</b> (<i>oblivious adversary</i>), el que fija la secuencia entera sin ver las monedas del algoritmo (la distinción está en el <a href="02-algoritmos-aleatorizados.html">capítulo 2</a>). Un adversario que viese las monedas simularía el algoritmo y repetiría la cota anterior.</p><p>El <b>algoritmo de marcado</b> (<i>marking algorithm</i>) divide el tiempo en fases, igual que la demostración de LRU. Cada título en la caché lleva una <b>marca</b> que dice «se pidió en esta fase»:</p><ol class="steps"><li><span>Al pedir un título (acierto o fallo), queda <b>marcado</b>.</span></li><li><span>Al fallar con la caché llena, la víctima es un título <b>sin marca</b>.</span></li><li><span>Si todos están marcados, empieza una <b>fase nueva</b>: se quitan todas las marcas.</span></li></ol><p>LRU es un algoritmo de marcado (el menos reciente nunca está marcado si hay alguno sin marca) y la prueba de arriba vale para cualquier algoritmo de marcado: todos son <span class="math">k</span>-competitivos. La versión de <b>Fiat, Karp, Luby, McGeoch, Sleator y Young (1991)</b> escoge la víctima <b>uniformemente al azar entre los sin marca</b>.</p></div><div class="enunciado enunciado-teorema" id="marcado-2hk"><p class="enunciado-t"><b>Teorema 9.5</b> <span class="nombre">(el marcado aleatorizado es 2H_k-competitivo (Fiat y otros, 1991))</span></p><p>Contra un adversario que no ve las monedas, el número esperado de fallos del marcado aleatorizado cumple <span class="math">\mathbb{E}[\mathrm{Marc}(\sigma)] \le 2 H_k \cdot \mathrm{OPT}(\sigma) + O(k)</span>, con <span class="math">H_k = 1 + \tfrac12 + \dots + \tfrac1k \approx \ln k + 0{,}577</span> el <b>número armónico</b> (<i>harmonic number</i>).</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#marcado-2hk">Teorema 9.5</a></summary><p>Una fase <span class="math">i</span> pide <span class="math">k</span> títulos distintos. Llama <b>nuevos</b> a los que no se pidieron en la fase <span class="math">i-1</span> y sea <span class="math">m_i</span> cuántos son; los otros <span class="math">k - m_i</span> son <b>viejos</b>. Al empezar la fase <span class="math">i</span>, la caché tiene exactamente los <span class="math">k</span> títulos de la fase anterior.</p><p><i>Fallos esperados en una fase.</i> Cada título nuevo falla en su primer pedido: <span class="math">m_i</span> fallos (y queda marcado, así que ya no sale en la fase). Para los viejos, mira el <b><span class="math">j</span>-ésimo viejo</b> que se pide por primera vez en la fase (<span class="math">j = 1, \dots, k - m_i</span>). En ese momento hay <span class="math">k - j + 1</span> viejos todavía sin pedir y, entre ellos, quienes no están en la caché son los que salieron como víctimas. Las víctimas de la fase salen siempre de los títulos sin marca, y esos son justamente los viejos aún no pedidos; los marcados no se tocan. Como cada víctima se escoge con la misma probabilidad entre los sin marca, <b>por simetría</b> el conjunto de viejos ausentes es un subconjunto uniforme del conjunto de los <span class="math">k-j+1</span> viejos pendientes, y hay ausentes tantos como títulos nuevos se han traído hasta ahora, a lo más <span class="math">m_i</span>. La probabilidad de que el que se pide ahora falte es a lo más <span class="math">m_i/(k-j+1)</span>. Sumando,</p><div class="math-display">\mathbb{E}[\text{fallos en la fase } i] \le m_i + \sum_{j=1}^{k-m_i} \frac{m_i}{k-j+1} = m_i\bigl(1 + H_k - H_{m_i}\bigr) \le m_i H_k,</div><p>porque <span class="math">H_{m_i} \ge 1</span>.</p><p><i>Lo que paga OPT.</i> Entre las fases <span class="math">i-1</span> e <span class="math">i</span> se piden <span class="math">k + m_i</span> títulos distintos y la caché de OPT cabe <span class="math">k</span>: debe fallar al menos <span class="math">m_i</span> veces. Así <span class="math">\mathrm{OPT}_{i-1} + \mathrm{OPT}_i \ge m_i</span>. Sumando sobre todas las fases, cada fase aparece a lo más dos veces: <span class="math">2\,\mathrm{OPT} \ge \sum_i m_i</span>.</p><p><i>Juntas.</i> <span class="math">\mathbb{E}[\mathrm{Marc}] \le H_k \sum_i m_i \le 2 H_k \cdot \mathrm{OPT}</span>, salvo el <span class="math">O(k)</span> de la primera fase. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><figure class="fig fig-esquema" id="09-diagrama-5"><div class="lienzo"><svg viewBox="0 0 940 340" style="min-width:820px" role="img" aria-label="El marcado aleatorizado con capacidad 4 sobre las primeras 12 consultas de la secuencia de la biblioteca. Cada título que se pide queda marcado; al fallar, se saca al azar uno de los no marcados. Cuando todos están marcados y llega un fallo, empieza una fase nueva y se borran todas las marcas." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f95-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f95-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f95-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f95-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">MARCADO ALEATORIZADO (k = 4): LOS MARCADOS (VERDE) NO SE TOCAN; SALE UN NO MARCADO AL AZAR</text>
+<text x="108" y="66" class="t t-s t-m" text-anchor="end">consulta</text>
+<text x="153" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">A</text>
+<rect x="122" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="153" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="122" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="122" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="122" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<text x="153" y="232" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fallo</text>
+<text x="219" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">B</text>
+<rect x="188" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="219" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="188" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="219" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="188" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="188" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<text x="219" y="232" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fallo</text>
+<text x="285" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">C</text>
+<rect x="254" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="285" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="254" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="285" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="254" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="285" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">C</text>
+<rect x="254" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<text x="285" y="232" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fallo</text>
+<text x="351" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">D</text>
+<rect x="320" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="351" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="320" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="351" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="320" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="351" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">C</text>
+<rect x="320" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="351" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<text x="351" y="232" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fallo</text>
+<text x="417" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">A</text>
+<rect x="386" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="417" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="386" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="417" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="386" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="417" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">C</text>
+<rect x="386" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="417" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<text x="417" y="232" class="t t-xs t-m" text-anchor="middle">acierto</text>
+<text x="483" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">B</text>
+<rect x="452" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="483" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="452" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="483" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="452" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="483" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">C</text>
+<rect x="452" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="483" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<text x="483" y="232" class="t t-xs t-m" text-anchor="middle">acierto</text>
+<text x="549" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">E</text>
+<line x1="516" y1="76" x2="516" y2="238" style="stroke:var(--warm);stroke-width:2;stroke-dasharray:5 4"/>
+<text x="516" y="252" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fase nueva</text>
+<rect x="518" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="549" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="518" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="549" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="518" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="549" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<rect x="518" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="549" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="549" y="232" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fallo −C</text>
+<text x="615" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">A</text>
+<rect x="584" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="615" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="584" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="615" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="584" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="615" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<rect x="584" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="615" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="615" y="232" class="t t-xs t-m" text-anchor="middle">acierto</text>
+<text x="681" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">B</text>
+<rect x="650" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="681" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="650" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="681" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="650" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="681" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<rect x="650" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="681" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="681" y="232" class="t t-xs t-m" text-anchor="middle">acierto</text>
+<text x="747" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">C</text>
+<rect x="716" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="747" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="716" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="747" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="716" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="747" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<rect x="716" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="747" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">C</text>
+<text x="747" y="232" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fallo −D</text>
+<text x="813" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">D</text>
+<line x1="780" y1="76" x2="780" y2="238" style="stroke:var(--warm);stroke-width:2;stroke-dasharray:5 4"/>
+<text x="780" y="252" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fase nueva</text>
+<rect x="782" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="813" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="782" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="813" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="782" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="813" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<rect x="782" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="813" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<text x="813" y="232" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">fallo −C</text>
+<text x="879" y="66" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">E</text>
+<rect x="848" y="80" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="879" y="101" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="848" y="114" width="62" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="879" y="135" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="848" y="148" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="879" y="169" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<rect x="848" y="182" width="62" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="879" y="203" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<text x="879" y="232" class="t t-xs t-m" text-anchor="middle">acierto</text>
+<rect x="120" y="290" width="26" height="20" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="154" y="305" class="t t-s" text-anchor="start">marcado en esta fase</text>
+<rect x="340" y="290" width="26" height="20" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="374" y="305" class="t t-s" text-anchor="start">sin marca: candidato a salir</text>
+<text x="640" y="305" class="t t-s t-m" text-anchor="start">semilla 42; las primeras 12 consultas</text>
+</svg></div><figcaption><b>Marcado aleatorizado, <span class="math">k = 4</span>.</b> Cada columna muestra la caché después del pedido. Verde: título marcado en la fase actual; blanco: sin marca, candidato a salir. En el pedido E todos los títulos de la caché estaban marcados: empieza una fase nueva y se borran las marcas. La víctima que se ve en cada fallo es un blanco escogido al azar (semilla 42).</figcaption></figure><div class="prose"><p>Con <span class="math">k = 4</span>, <span class="math">2 H_4 \approx 4{,}17</span>, solo un poco menos que <span class="math">k</span>. La ventaja es la forma: <span class="math">k</span> crece con la caché, <span class="math">2H_k</span> crece como <span class="math">\ln k</span>. Con <span class="math">k = 1.000</span> la diferencia es 1.000 contra unos 15. Y es casi lo mejor posible: Fiat y otros demostraron que <b>ningún algoritmo aleatorizado</b> de paginación logra menos de <span class="math">H_k</span> contra un adversario ciego, así que <span class="math">O(\log k)</span> es el orden correcto. En la secuencia del curso con <span class="math">k</span> = 4 el marcado hizo 14 fallos con la semilla 42 y unos 14,3 en promedio sobre muchas semillas, contra 10 de OPT: una razón de 1,4, muy por debajo de 4,17. El peor caso de la teoría es raro en una secuencia natural.</p></div></section>
+<section><h2>Actualización de listas con mover al frente</h2><div class="prose"><p>Otro problema de la misma familia: una <b>lista</b> de títulos sin orden, donde buscar uno cuesta su <b>posición</b> (cuántos hay que recorrer). Con pedidos que se repiten, conviene dejar adelante los populares. <b>Mover al frente</b> (<i>move-to-front</i>) hace lo más simple: al encontrar el título, se lo pasa a la cabeza.</p></div><figure class="fig fig-esquema" id="09-diagrama-6"><div class="lienzo"><svg viewBox="0 0 780 330" style="min-width:720px" role="img" aria-label="Mover al frente sobre una lista de cinco títulos. La lista empieza A B C D E. Pedir E cuesta 5 comparaciones y la lleva al frente: E A B C D. Pedir C cuesta 4 y da C E A B D. Pedir E otra vez cuesta 2 y la deja en el frente. Los títulos pedidos con frecuencia quedan cerca de la cabeza." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f96-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f96-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f96-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f96-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">MOVER AL FRENTE: EL TÍTULO PEDIDO SE PASA A LA CABEZA DE LA LISTA</text>
+<text x="30" y="82" class="t t-b" text-anchor="start">lista inicial</text>
+<rect x="250" y="54" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="278" y="82" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<line x1="306" y1="75" x2="320" y2="75" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="320" y="54" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="348" y="82" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<line x1="376" y1="75" x2="390" y2="75" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="390" y="54" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="418" y="82" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">C</text>
+<line x1="446" y1="75" x2="460" y2="75" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="460" y="54" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="488" y="82" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">D</text>
+<line x1="516" y1="75" x2="530" y2="75" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="530" y="54" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="558" y="82" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">E</text>
+<text x="608" y="80" class="t t-s t-m" text-anchor="start">cabeza → … → cola</text>
+<text x="30" y="144" class="t t-b" text-anchor="start">pide E (costo 5)</text>
+<rect x="250" y="116" width="56" height="42" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="278" y="144" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">E</text>
+<line x1="306" y1="137" x2="320" y2="137" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="320" y="116" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="348" y="144" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<line x1="376" y1="137" x2="390" y2="137" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="390" y="116" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="418" y="144" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<line x1="446" y1="137" x2="460" y2="137" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="460" y="116" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="488" y="144" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">C</text>
+<line x1="516" y1="137" x2="530" y2="137" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="530" y="116" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="558" y="144" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">D</text>
+<text x="30" y="206" class="t t-b" text-anchor="start">pide C (costo 4)</text>
+<rect x="250" y="178" width="56" height="42" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="278" y="206" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">C</text>
+<line x1="306" y1="199" x2="320" y2="199" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="320" y="178" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="348" y="206" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">E</text>
+<line x1="376" y1="199" x2="390" y2="199" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="390" y="178" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="418" y="206" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<line x1="446" y1="199" x2="460" y2="199" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="460" y="178" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="488" y="206" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<line x1="516" y1="199" x2="530" y2="199" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="530" y="178" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="558" y="206" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">D</text>
+<text x="30" y="268" class="t t-b" text-anchor="start">pide E (costo 2)</text>
+<rect x="250" y="240" width="56" height="42" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="278" y="268" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">E</text>
+<line x1="306" y1="261" x2="320" y2="261" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="320" y="240" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="348" y="268" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">C</text>
+<line x1="376" y1="261" x2="390" y2="261" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="390" y="240" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="418" y="268" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">A</text>
+<line x1="446" y1="261" x2="460" y2="261" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="460" y="240" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="488" y="268" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">B</text>
+<line x1="516" y1="261" x2="530" y2="261" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f96-m)"/>
+<rect x="530" y="240" width="56" height="42" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3"/>
+<text x="558" y="268" class="t t-b t-mono" text-anchor="middle" style="font-size:17px">D</text>
+<text x="30" y="318" class="t t-s t-m" text-anchor="start">Costo de un pedido = posición del título. Sleator y Tarjan: mover al frente es 2-competitivo contra cualquier otro algoritmo de lista.</text>
+</svg></div><figcaption><b>Mover al frente.</b> La lista A B C D E; pedir E cuesta 5 y deja E A B C D; pedir C cuesta 4; volver a pedir E cuesta 2. El título pedido sube a la cabeza y los que no se piden se hunden solos.</figcaption></figure><div class="enunciado enunciado-teorema" id="mtf-2"><p class="enunciado-t"><b>Teorema 9.6</b> <span class="nombre">(mover al frente es 2-competitivo (Sleator y Tarjan, 1985))</span></p><p>Para toda secuencia de pedidos, el costo de mover al frente es a lo más el doble del costo de cualquier algoritmo que mantenga la lista a su manera, incluso uno que conozca toda la secuencia.</p></div><div class="prose"><p>La demostración es la del <a href="01-analisis-amortizado.html">capítulo 1</a>: un potencial. Sea <span class="math">\Phi</span> el número de <b>inversiones</b> (<i>inversions</i>) entre la lista de mover al frente y la lista del otro algoritmo <span class="math">A</span>, es decir, parejas de títulos en orden distinto en ambas listas. Se pide el título <span class="math">x</span>. Sea <span class="math">a</span> el número de títulos antes de <span class="math">x</span> en las <b>dos</b> listas y <span class="math">b</span> el de títulos antes de <span class="math">x</span> solo en la de mover al frente. Si <span class="math">x</span> está en la posición <span class="math">a + b + 1</span> de mover al frente y en la <span class="math">\ge a + 1</span> de <span class="math">A</span>, entonces al moverlo al frente, los <span class="math">a</span> se vuelven inversiones nuevas (<span class="math">+a</span>) y los <span class="math">b</span> dejan de serlo (<span class="math">-b</span>). El costo amortizado es</p><div class="math-display">(a + b + 1) + (a - b) = 2a + 1 \le 2(\text{costo de } A) - 1.</div><p>En el modelo con intercambios pagados (cada intercambio de dos vecinos cuesta 1), los reordenamientos que haga <span class="math">A</span> por su cuenta suben <span class="math">\Phi</span> a lo más lo que cuestan. Sumando sobre la secuencia queda el factor 2. Aquí también el algoritmo no ve el futuro y no necesita ver nada más que el pedido actual: el potencial es solo una herramienta de la demostración.</p></div></section>
+<section><h2>Algoritmos con predicciones: cuando un modelo sugiere el futuro</h2><div class="prose"><p>Bélády necesita el futuro, y el futuro de una biblioteca no es completamente desconocido: hay patrones de consulta (los libros de una asignatura se piden en una semana) y un modelo de aprendizaje automático puede <b>predecir</b> cuándo se volverá a pedir cada título. Seguir ciegamente a la predicción es tentador: sacar el título que el modelo dice que tardará más en volver. Pero un modelo se equivoca, y una política que obedece a un predictor equivocado puede ser <b>arbitrariamente peor</b> que LRU, incluso con un error promedio bajo.</p><p>La idea de los <b>algoritmos con predicciones</b> (<i>learning-augmented algorithms</i>), que <b>Lykouris y Vassilvitskii</b> abrieron para la paginación en 2018, es juntar lo mejor de los dos mundos: usar la predicción <b>dentro del marcado</b>. Se respetan las fases y las marcas (así se hereda la garantía de peor caso, <span class="math">O(\log k)</span>) y la predicción solo decide <b>cuál de los títulos sin marca</b> sale. Se buscan tres propiedades:</p><ul><li><b>Consistencia</b> (<i>consistency</i>): con predicciones buenas, el factor baja a una constante pequeña, mucho menos que <span class="math">2 H_k</span>.</li><li><b>Robustez</b> (<i>robustness</i>): con predicciones malas, nunca peor que <span class="math">O(\log k)</span>, el del marcado sin ayuda.</li><li><b>Suavidad</b> (<i>smoothness</i>): entre un extremo y otro, el factor crece poco a poco con el error del modelo.</li></ul><p>Es un enfoque reciente y activo (existe un portal con la bibliografía, citado abajo), y vale como regla de diseño: no confiar en el modelo sin una red de seguridad con garantía.</p></div><div class="ml"><b>En la práctica</b><p>Los sistemas reales casi nunca usan LRU exacta. <b>Redis</b> con <code>allkeys-lru</code> aproxima LRU muestreando unas pocas llaves (5 por omisión, parámetro <code>maxmemory-samples</code>) y sacando la menos reciente de la muestra; <b>Linux</b> mantiene listas «activa» e «inactiva» de páginas, una variante del reloj; los procesadores usan LRU en árbol (<i>pseudo-LRU</i>). El motivo es el costo de mantener el orden exacto en cada acierto. Y hay un matiz honesto: el factor competitivo es de <b>peor caso</b>, y las trazas reales tienen <b>localidad</b> (lo reciente suele volver), de modo que en la práctica LRU rinde mucho mejor que su cota <span class="math">k</span> y la crítica clásica al análisis competitivo es que no distingue políticas que en la realidad son muy distintas. La paginación con predicciones y el análisis con modelos de localidad son intentos de cerrar esa brecha.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Las políticas a mano: LRU, FIFO, Bélády y marcado sobre la secuencia del curso, y el adversario en acción</h3></div><p>Usa la carpeta <code>avanzados</code> con <code>biblioteca.py</code> (la base del curso, publicada completa en el capítulo 1). Guarda este programa como <code>cache.py</code>. Primero repite <code>lru_cache</code> y después escribe las cuatro políticas con la misma convención del laboratorio (Bélády saca, en empate, la letra menor; el marcado usa <code>azar(42)</code>).</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""cache.py: la caché de la biblioteca con lru_cache y con las políticas escritas a mano (capítulo 9).</span>
+<span class="ln"></span>
+<span class="ln">Uso: python cache.py        (importa biblioteca.py, que está en la misma carpeta)</span>
+<span class="ln">"""</span>
+<span class="ln">from collections import OrderedDict, deque</span>
+<span class="ln">from functools import lru_cache</span>
+<span class="ln">from math import inf</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import CONSULTAS, azar</span>
+<span class="ln"></span>
+<span class="ln"># --- 1. Lo que ya trae Python: lru_cache con capacidad 4 ---------------------------------------------</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">@lru_cache(maxsize=4)</span>
+<span class="ln">def pedir(titulo):</span>
+<span class="ln">    return titulo  # en la biblioteca real, aquí se iría a buscar el libro al disco</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">for t in CONSULTAS:</span>
+<span class="ln">    pedir(t)</span>
+<span class="ln">print("lru_cache(maxsize=4):", pedir.cache_info())</span>
+<span class="ln"></span>
+<span class="ln"># --- 2. Las políticas a mano ---------------------------------------------------------------------------</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def simular(secuencia, k, politica, semilla=42):</span>
+<span class="ln">    """Devuelve el número de fallos. Política: LRU, FIFO, OPT (Bélády) o MARCADO."""</span>
+<span class="ln">    r = azar(semilla)</span>
+<span class="ln">    dentro = OrderedDict() if politica == "LRU" else deque()</span>
+<span class="ln">    marcas, fallos = set(), 0</span>
+<span class="ln">    for t, x in enumerate(secuencia):</span>
+<span class="ln">        if x in dentro:</span>
+<span class="ln">            if politica == "LRU":</span>
+<span class="ln">                dentro.move_to_end(x)  # el que se acaba de usar pasa al final de la fila</span>
+<span class="ln">            marcas.add(x)</span>
+<span class="ln">            continue</span>
+<span class="ln">        fallos += 1</span>
+<span class="ln">        if len(dentro) == k:</span>
+<span class="ln">            if politica in ("LRU", "FIFO"):</span>
+<span class="ln">                fuera = next(iter(dentro))  # el primero de la fila: el menos reciente o el más antiguo</span>
+<span class="ln">            elif politica == "OPT":</span>
+<span class="ln">                futuro = {y: (secuencia.index(y, t + 1) if y in secuencia[t + 1:] else inf) for y in dentro}</span>
+<span class="ln">                fuera = max(sorted(futuro), key=lambda y: futuro[y])  # el que tarda más en volver (empate: la letra menor)</span>
+<span class="ln">            else:  # MARCADO</span>
+<span class="ln">                if all(y in marcas for y in dentro):</span>
+<span class="ln">                    marcas = set()  # fase nueva: se borran todas las marcas</span>
+<span class="ln">                sin_marca = [y for y in dentro if y not in marcas]</span>
+<span class="ln">                fuera = sin_marca[int(r() * len(sin_marca))]</span>
+<span class="ln">            dentro.remove(fuera) if politica != "LRU" else dentro.pop(fuera)</span>
+<span class="ln">        if politica == "LRU":</span>
+<span class="ln">            dentro[x] = True</span>
+<span class="ln">        else:</span>
+<span class="ln">            dentro.append(x)</span>
+<span class="ln">        marcas.add(x)</span>
+<span class="ln">    return fallos</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">print("\nk    LRU  FIFO  OPT  MARCADO")</span>
+<span class="ln">for k in range(2, 7):</span>
+<span class="ln">    print(f"{k}  " + "".join(f"{simular(CONSULTAS, k, p):6d}" for p in ("LRU", "FIFO", "OPT", "MARCADO")))</span>
+<span class="ln"></span>
+<span class="ln"># --- 3. El adversario: siempre pide el título que falta ----------------------------------------------------</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def adversario_de_lru(k, n):</span>
+<span class="ln">    titulos = [chr(65 + i) for i in range(k + 1)]  # k + 1 títulos distintos</span>
+<span class="ln">    dentro, secuencia = [], []</span>
+<span class="ln">    for _ in range(n):</span>
+<span class="ln">        x = next(y for y in titulos if y not in dentro)  # uno que no está en la caché</span>
+<span class="ln">        secuencia.append(x)</span>
+<span class="ln">        if len(dentro) == k:</span>
+<span class="ln">            dentro.pop(0)  # LRU: sale el menos reciente (aquí coincide con el primero)</span>
+<span class="ln">        dentro.append(x)</span>
+<span class="ln">    return secuencia</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">print("\nk  pedidos  LRU  OPT  razón")</span>
+<span class="ln">for k in (2, 3, 4, 5):</span>
+<span class="ln">    s = adversario_de_lru(k, 200)</span>
+<span class="ln">    lru, opt = simular(s, k, "LRU"), simular(s, k, "OPT")</span>
+<span class="ln">    print(f"{k}  {len(s):7d}  {lru:3d}  {opt:3d}  {lru / opt:5.2f}   (cota k = {k})")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 81 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Corre el programa:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>cd $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>py cache.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 cache.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> la primera línea repite <code>CacheInfo(hits=5, misses=15, ...)</code> y la fila de <span class="math">k</span> = 4 de la tabla da <code>15 17 10 14</code> (LRU, FIFO, OPT y marcado), los mismos números del laboratorio 1. Para <span class="math">k</span> = 2 a 6, ninguna política baja de la columna OPT, y el marcado nunca pasa de <code>2·H_k·OPT</code>. En la segunda tabla, el adversario hace que LRU falle los 200 pedidos y las razones son 1,98, 2,90, 3,77 y 4,55: <b>siempre por debajo de <span class="math">k</span></b> (2, 3, 4, 5) y subiendo hacia él al alargar la secuencia, justo la cota del teorema.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Un algoritmo en línea decide sin ver el futuro, y el <b>factor competitivo</b> lo compara, secuencia por secuencia, con quien sí lo ve. En paginación el precio de no saber es exactamente <span class="math">k</span> para cualquier política determinista (LRU y FIFO lo logran; ningún otro lo mejora), y el azar lo baja a <span class="math">O(\log k)</span> con el marcado. <b>Sin conocer el futuro, se compara contra quien sí lo conoce: el factor competitivo mide el precio de no saber.</b> El capítulo 10 cambia la restricción: no es el futuro lo que falta sino la memoria, y los datos pasan una sola vez.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Si alquilar cuesta 10 USD al día y comprar 300 USD, ¿qué paga la regla «comprar el día 30» cuando la necesidad dura 20 días? ¿Y 100 días?</summary><p>Con 20 días solo alquila: 200 USD, igual que OPT (razón 1). Con 100 días alquila 29 y compra: <span class="math">290 + 300 = 590</span> contra 300 de OPT: razón 1,967.</p></details><details><summary>¿Por qué un algoritmo en línea tiene derecho a una constante aditiva <span class="math">b</span> en <span class="math">A(\sigma) \le c \cdot \mathrm{OPT}(\sigma) + b</span>?</summary><p>Porque empieza con la caché vacía y los primeros fallos son inevitables para todos; sin la constante, una secuencia de un solo pedido ya daría razones absurdas. Con ella, solo importa el comportamiento al crecer la secuencia.</p></details><details><summary>La secuencia <code>A B C D A B C D…</code> con una caché de <span class="math">k = 3</span>, ¿cuántos fallos tiene LRU en 12 pedidos y cuántos tiene Bélády?</summary><p>LRU falla los 12. Bélády falla 6: los 3 del llenado y uno más cada tres pedidos, porque saca siempre el título más lejano y los otros dos de la caché se piden antes de que vuelva a hacer falta (razón 2 en 12 pedidos, camino a 3).</p></details><details><summary>¿Por qué el marcado aleatorizado no puede ganarle a LRU contra un adversario que ve sus monedas?</summary><p>Porque si el adversario ve qué título quedó en la caché después de cada fallo, simula el algoritmo y pide siempre el título que falta, igual que contra uno determinista: falla en cada pedido. El <span class="math">2H_k</span> vale solo contra adversarios que fijan la secuencia sin ver el azar.</p></details><details><summary>En la demostración de <span class="math">2H_k</span>, ¿de dónde sale el factor 2?</summary><p>De que OPT paga al menos <span class="math">m_i</span> entre las fases <span class="math">i-1</span> e <span class="math">i</span> juntas, y al sumar sobre todas las fases cada una se cuenta dos veces: <span class="math">\sum_i m_i \le 2\,\mathrm{OPT}</span>.</p></details><details><summary>¿Por qué no basta confiar en un modelo que predice cuándo vuelve cada título?</summary><p>Porque un modelo que acierta en promedio puede errar justo donde importa, y obedecerlo sin red de seguridad lleva a una razón arbitrariamente mala; las políticas con predicciones mantienen las fases del marcado para no pasar de <span class="math">O(\log k)</span> aunque el modelo falle.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>Las políticas <b>ARC</b> (<i>Adaptive Replacement Cache</i>), <b>2Q</b> y <b>LIRS</b> mejoran a LRU en trazas reales (bases de datos, sistemas de archivos). ¿Qué problema de LRU resuelve cada una, y por qué el análisis competitivo no las distingue de LRU?<small>Pista: busca «ARC cache Megiddo Modha», «2Q cache algorithm» y «scan resistance LRU».</small></li><li>El problema de los <b><span class="math">k</span> servidores</b> (<i>k-server problem</i>) generaliza la paginación a un espacio métrico. ¿Qué dice la <b>conjetura de los <span class="math">k</span> servidores</b> y qué se sabe hoy (Koutsoupias y Papadimitriou, 1995)?<small>Pista: busca «k-server conjecture work function algorithm» y «randomized k-server conjecture».</small></li><li>El <b>problema de la secretaria</b> (<i>secretary problem</i>) es otro clásico en línea: aceptar o rechazar candidatos que llegan de uno en uno. ¿Qué regla da probabilidad <span class="math">1/e</span> de escoger al mejor?<small>Pista: busca «secretary problem 1/e stopping rule».</small></li><li>Los <b>anuncios en línea</b> (<i>online matching</i>, AdWords) se resuelven con un algoritmo <span class="math">(1 - 1/e)</span>-competitivo. ¿Cómo se relaciona esa constante con la del alquiler de esquís aleatorizado?<small>Pista: busca «online bipartite matching ranking algorithm Karp Vazirani Vazirani».</small></li><li>¿Qué es el <b>análisis competitivo con aumento de recursos</b> (<i>resource augmentation</i>) y por qué LRU con una caché de <span class="math">2k</span> contra OPT con <span class="math">k</span> da una cota mucho mejor que <span class="math">k</span>?<small>Pista: busca «resource augmentation paging Sleator Tarjan k/(k-h+1)».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://en.wikipedia.org/wiki/Online_algorithm" target="_blank" rel="noopener">Algoritmo en línea (Wikipedia) <small>el modelo, con referencias a Sleator y Tarjan (1985), que introdujeron el análisis competitivo con LRU y mover al frente, en inglés</small></a><a class="vid" href="https://arxiv.org/abs/1802.05399" target="_blank" rel="noopener">Lykouris y Vassilvitskii, «Competitive Caching with Machine Learned Advice» <small>la caché con predicciones, en inglés</small></a><a class="vid" href="https://algorithms-with-predictions.github.io/" target="_blank" rel="noopener">Algorithms with Predictions <small>portal con la bibliografía del área, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Ski_rental_problem" target="_blank" rel="noopener">Problema del alquiler de esquís (Wikipedia) <small>versiones y referencias, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Competitive_analysis_%28online_algorithm%29" target="_blank" rel="noopener">Análisis competitivo (Wikipedia) <small>definiciones y ejemplos, en inglés</small></a><a class="vid" href="https://docs.python.org/3/library/functools.html#functools.lru_cache" target="_blank" rel="noopener">functools.lru_cache, documentación de Python <small>la caché LRU de la biblioteca estándar</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="09-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var CURSO="ABCDABEABCDEFAGABCDE";
+function cache(sec,k,pol,r){
+  var dentro=[],marcas={},fallos=0,traza=[];
+  sec.forEach(function(x,t){
+    if(dentro.indexOf(x)>=0){
+      if(pol==='LRU'){dentro=dentro.filter(function(y){return y!==x;});dentro.push(x);}
+      marcas[x]=1;traza.push('.');return;
+    }
+    fallos++;
+    if(dentro.length===k){
+      var fuera;
+      if(pol==='LRU'||pol==='FIFO')fuera=dentro[0];
+      else if(pol==='OPT'){var lejos=-1;dentro.slice().sort().forEach(function(y){var p=sec.indexOf(y,t+1);var d=p<0?Infinity:p;if(d>lejos){lejos=d;fuera=y;}});}
+      else{
+        if(dentro.every(function(y){return marcas[y];}))marcas={};
+        var sin=dentro.filter(function(y){return!marcas[y];});
+        fuera=sin[Math.floor(r()*sin.length)];
+      }
+      dentro=dentro.filter(function(y){return y!==fuera;});traza.push(fuera);
+    }else traza.push('+');
+    dentro.push(x);marcas[x]=1;
+  });
+  return{fallos:fallos,traza:traza};
+}
+function H(k){var s=0;for(var i=1;i<=k;i++)s+=1/i;return s;}
+var semilla=42;
+var NOM=[['LRU','LRU'],['FIFO','FIFO'],['OPT','Bélády (OPT)'],['MARCADO','Marcado']];
+function leer(){return $('#a9l1-sec').value.toUpperCase().replace(/[^A-G]/g,'').slice(0,40).split('');}
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(t!==undefined)e.textContent=t;return e;}
+function pinta(){
+  var sec=leer(),k=+$('#a9l1-k').value;$('#a9l1-ko').textContent=k;
+  var out=$('#a9l1-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var svg=$('#a9l1-svg'),tb=$('#a9l1-tbl');svg.textContent='';tb.textContent='';
+  if(!sec.length){sp.textContent='Escribe una secuencia con los títulos A a G para empezar.';return;}
+  var n=sec.length,cw=Math.max(22,Math.min(34,780/n)),x0=118;
+  var W=x0+n*cw+10,Hh=48+NOM.length*44+6;svg.setAttribute('viewBox','0 0 '+W+' '+Hh);
+  sec.forEach(function(c,i){svg.appendChild(el('text',{x:x0+cw*i+cw/2,y:30,'text-anchor':'middle','font-size':13,'font-weight':700,fill:'var(--ink)','font-family':'var(--f-mono)'},c));});
+  var res={},r=azar(semilla);
+  NOM.forEach(function(p,j){
+    var c=cache(sec,k,p[0],p[0]==='MARCADO'?r:null);res[p[0]]=c;
+    var y=40+j*44;
+    svg.appendChild(el('text',{x:x0-10,y:y+23,'text-anchor':'end','font-size':13,'font-weight':700,fill:p[0]==='OPT'?'var(--accent)':'var(--ink)'},p[1]));
+    c.traza.forEach(function(s,i){
+      var x=x0+cw*i+1.5,w=cw-3,fallo=s!=='.',libre=s==='+';
+      svg.appendChild(el('rect',{x:x,y:y,width:w,height:36,rx:5,fill:fallo?'var(--warm-soft)':'var(--good-soft)',stroke:fallo?'var(--warm)':'var(--good)','stroke-width':fallo&&!libre?1.6:1,opacity:libre?0.6:1}));
+      if(!fallo)svg.appendChild(el('text',{x:x+w/2,y:y+23,'text-anchor':'middle','font-size':13,'font-weight':700,fill:'var(--good)'},'✓'));
+      else if(libre)svg.appendChild(el('text',{x:x+w/2,y:y+23,'text-anchor':'middle','font-size':13,'font-weight':700,fill:'var(--warm)'},'+'));
+      else{svg.appendChild(el('text',{x:x+w/2,y:y+15,'text-anchor':'middle','font-size':9,'font-weight':700,fill:'var(--warm)'},'✗'));svg.appendChild(el('text',{x:x+w/2,y:y+29,'text-anchor':'middle','font-size':11,'font-weight':700,fill:'var(--ink)','font-family':'var(--f-mono)'},s));}
+    });
+  });
+  // promedio del marcado
+  var tot=0,M=300;for(var s=1;s<=M;s++)tot+=cache(sec,k,'MARCADO',azar(s)).fallos;
+  var opt=res.OPT.fallos,hk=H(k);
+  var hr=document.createElement('tr');['política','fallos','razón con OPT','garantía de la teoría'].forEach(function(x){var th=document.createElement('th');th.textContent=x;hr.appendChild(th);});tb.appendChild(hr);
+  var filas=[
+    ['LRU',res.LRU.fallos,res.LRU.fallos/opt,'≤ k·OPT + k = '+(k*opt+k)],
+    ['FIFO',res.FIFO.fallos,res.FIFO.fallos/opt,'≤ k·OPT + k = '+(k*opt+k)],
+    ['Bélády (OPT)',opt,1,'es el óptimo fuera de línea'],
+    ['Marcado (semilla '+semilla+')',res.MARCADO.fallos,res.MARCADO.fallos/opt,'valor esperado ≤ 2·H_'+k+'·OPT = '+f(2*hk*opt,1)]
+  ];
+  filas.forEach(function(fl,i){var tr=document.createElement('tr');if(i===2)tr.className='o';
+    [fl[0],fl[1],f(fl[2],2),fl[3]].forEach(function(x,q){var td=document.createElement('td');td.textContent=x;if(q===3)td.style.textAlign='left';tr.appendChild(td);});tb.appendChild(tr);});
+  sp.textContent='Con k = '+k+' y '+n+' consultas: LRU '+res.LRU.fallos+', FIFO '+res.FIFO.fallos+', Bélády '+opt+' y marcado '+res.MARCADO.fallos+' (semilla '+semilla+'). Promedio del marcado con '+M+' semillas: '+f(tot/M,1)+' fallos, contra la cota esperada 2·H_'+k+'·OPT = '+f(2*hk*opt,1)+'. LRU y FIFO prometen no pasar de k·OPT + k = '+(k*opt+k)+'.';
+}
+$('#a9l1-sec').addEventListener('input',pinta);
+$('#a9l1-k').addEventListener('input',pinta);
+$('#a9l1-curso').addEventListener('click',function(){$('#a9l1-sec').value=CURSO;semilla=42;pinta();});
+$('#a9l1-cic').addEventListener('click',function(){var s='';for(var i=0;i<30;i++)s+='ABCDEFG'.charAt(i%(+$('#a9l1-k').value+1));$('#a9l1-sec').value=s;pinta();});
+$('#a9l1-azar').addEventListener('click',function(){var r=azar(1000+Math.floor(Math.random()*1e6)),s='';for(var i=0;i<30;i++)s+='ABCDEFG'.charAt(Math.floor(r()*7));$('#a9l1-sec').value=s;pinta();});
+$('#a9l1-sem').addEventListener('click',function(){semilla++;pinta();});
+$('#a9l1-sec').value=CURSO;pinta();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="09-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var LETRAS='ABCDEF';
+var S;
+function nuevo(){var k=+$('#a9l2-k').value;S={k:k,pol:$('#a9l2-pol').value,sec:[],dentro:[],marcas:{},fallos:0,r:azar(42),razones:[],ultimo:null,fallo:false};}
+function paso(x){
+  var d=S.dentro,fallo=d.indexOf(x)<0;S.sec.push(x);
+  if(!fallo){if(S.pol==='LRU'){S.dentro=d.filter(function(y){return y!==x;});S.dentro.push(x);}S.marcas[x]=1;}
+  else{
+    S.fallos++;
+    if(d.length===S.k){
+      var fuera;
+      if(S.pol==='MARCADO'){
+        if(d.every(function(y){return S.marcas[y];}))S.marcas={};
+        var sin=d.filter(function(y){return!S.marcas[y];});fuera=sin[Math.floor(S.r()*sin.length)];
+      }else fuera=d[0];
+      S.dentro=d.filter(function(y){return y!==fuera;});
+    }
+    S.dentro.push(x);S.marcas[x]=1;
+  }
+  S.ultimo=x;S.fallo=fallo;
+  S.razones.push(S.fallos/optFallos(S.sec,S.k));
+}
+function optFallos(sec,k){
+  var dentro=[],fallos=0;
+  sec.forEach(function(x,t){
+    if(dentro.indexOf(x)>=0)return;
+    fallos++;
+    if(dentro.length===k){var lejos=-1,fuera;dentro.slice().sort().forEach(function(y){var p=sec.indexOf(y,t+1);var dd=p<0?Infinity:p;if(dd>lejos){lejos=dd;fuera=y;}});dentro=dentro.filter(function(y){return y!==fuera;});}
+    dentro.push(x);
+  });
+  return fallos;
+}
+function falta(){var t=LETRAS.slice(0,S.k+1).split('');for(var i=0;i<t.length;i++)if(S.dentro.indexOf(t[i])<0)return t[i];return t[0];}
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(t!==undefined)e.textContent=t;return e;}
+function H(k){var s=0;for(var i=1;i<=k;i++)s+=1/i;return s;}
+function pinta(){
+  var k=S.k,n=S.sec.length;
+  var sl=$('#a9l2-slots');sl.textContent='';
+  for(var i=0;i<k;i++){var sp=document.createElement('span');var c=S.dentro[i];sp.textContent=c||'·';sp.className=c?(c===S.ultimo&&S.fallo?'n':''):'v';sl.appendChild(sp);}
+  var tt=$('#a9l2-tit');tt.textContent='';
+  LETRAS.slice(0,k+1).split('').forEach(function(c){var b=document.createElement('button');b.type='button';b.textContent=c;b.setAttribute('aria-label','Pedir el título '+c);b.addEventListener('click',function(){paso(c);pinta();});tt.appendChild(b);});
+  $('#a9l2-last').textContent=n?('Últimos pedidos: '+S.sec.slice(-30).join(' ')):'Todavía no hay pedidos.';
+  // gráfica
+  var svg=$('#a9l2-svg');svg.textContent='';
+  var X0=44,X1=508,Y0=246,Y1=24,ymax=k+1,N=Math.max(40,n);
+  var X=function(i){return X0+(X1-X0)*i/N;},Y=function(v){return Y0-(Y0-Y1)*Math.min(v,ymax)/ymax;};
+  for(var v=0;v<=ymax;v++){svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y(v),y2:Y(v),stroke:'var(--line)','stroke-width':.6}));svg.appendChild(el('text',{x:X0-6,y:Y(v)+4,'text-anchor':'end','font-size':11,fill:'var(--muted)'},String(v)));}
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y0,y2:Y0,stroke:'var(--ink)','stroke-width':1.2}));
+  svg.appendChild(el('line',{x1:X0,x2:X0,y1:Y0,y2:Y1-6,stroke:'var(--ink)','stroke-width':1.2}));
+  svg.appendChild(el('text',{x:X1,y:Y0+22,'text-anchor':'end','font-size':11,fill:'var(--muted)'},'pedidos (hasta '+N+')'));
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y(k),y2:Y(k),stroke:'var(--good)','stroke-width':2,'stroke-dasharray':'6 4'}));
+  svg.appendChild(el('text',{x:X1,y:Y(k)-6,'text-anchor':'end','font-size':12,'font-weight':700,fill:'var(--good)'},'cota de la teoría: k = '+k));
+  if(S.pol==='MARCADO')svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y(2*H(k)),y2:Y(2*H(k)),stroke:'var(--accent)','stroke-width':1.4,'stroke-dasharray':'2 4'}));
+  if(n){
+    var d='';S.razones.forEach(function(v,i){d+=(i?'L':'M')+X(i+1).toFixed(1)+' '+Y(v).toFixed(1);});
+    svg.appendChild(el('path',{d:d,fill:'none',stroke:'var(--warm)','stroke-width':2.6}));
+    svg.appendChild(el('circle',{cx:X(n),cy:Y(S.razones[n-1]),r:4,fill:'var(--warm)'}));
+  }
+  // lectura
+  var out=$('#a9l2-out');out.textContent='';var sp2=document.createElement('span');out.appendChild(sp2);
+  if(!n){sp2.textContent='Pulsa un título para pedirlo tú, o «Pide el que falta» para que actúe el adversario. Con k = '+k+' la teoría promete que ninguna política determinista baja de la razón k = '+k+' en el peor caso.';return;}
+  var o=optFallos(S.sec,k),nom={LRU:'LRU',FIFO:'FIFO',MARCADO:'El marcado'}[S.pol],r=S.fallos/o;
+  var t=nom+' falló '+S.fallos+' de '+n+' veces y el óptimo, '+o+': razón '+f(r,2)+' (cota k = '+k+'). ';
+  if(S.fallos===n&&S.pol!=='MARCADO')t+='Cada pedido fue un fallo, y el óptimo falla a lo más una vez cada '+k+' pedidos más los '+k+' del llenado: con n creciente la razón sube hacia '+k+'.';
+  else if(S.pol==='MARCADO')t+='Aquí el adversario ve la caché, no solo la secuencia: contra una secuencia fija, el marcado espera menos de 2·H_'+k+' = '+f(2*H(k),2)+' veces el óptimo.';
+  else t+='Si tú eliges los pedidos al azar o en ciclos benignos, la razón queda muy por debajo de k: el adversario es el que la empuja hacia arriba.';
+  sp2.textContent=t;
+}
+function adv(){paso(falta());}
+$('#a9l2-adv').addEventListener('click',function(){if(S.sec.length<400){adv();pinta();}});
+$('#a9l2-adv20').addEventListener('click',function(){for(var i=0;i<20&&S.sec.length<400;i++)adv();pinta();});
+$('#a9l2-cic').addEventListener('click',function(){var L=LETRAS.slice(0,S.k+1);for(var i=0;i<20&&S.sec.length<400;i++)paso(L.charAt(S.sec.length%L.length));pinta();});
+$('#a9l2-rs').addEventListener('click',function(){nuevo();pinta();});
+$('#a9l2-pol').addEventListener('change',function(){nuevo();pinta();});
+$('#a9l2-k').addEventListener('change',function(){nuevo();pinta();});
+nuevo();for(var i=0;i<16;i++)adv();pinta();
+})();
+</script>
+</body>
+</html>

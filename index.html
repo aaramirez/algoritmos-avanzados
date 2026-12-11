@@ -39,7 +39,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <section>
   <h2>Cómo usar este curso</h2>
   <div class="prose">
-    <p><b>Estado.</b> El curso está en preparación. La <a href="temario.html">tabla de contenido</a> ya tiene los 11 capítulos con sus secciones y sus laboratorios, y está en revisión.</p>
+    <p><b>Estado.</b> Curso completo: los 11 capítulos tienen sus laboratorios, diagramas y prácticas. Empieza por la <a href="temario.html">tabla de contenido</a> o por el primer capítulo.</p>
     <p><b>Para quién es.</b> Para estudiantes de computación que ya hicieron un primer curso de algoritmos: ordenamiento, árboles, grafos, programación dinámica y notación asintótica están en Algoritmos y estructuras de datos. Se usa probabilidad discreta (Matemáticas discretas) y la noción de NP-completitud (Teoría de la computación). El método símplex y el modelado de problemas de redes están en Investigación de operaciones.</p>
     <p><b>Cómo está hecho.</b> Un mismo sistema recorre el curso: la plataforma de una biblioteca digital. Busca frases en millones de libros (arreglos de sufijos), detecta copias casi idénticas (MinHash), cuenta qué se consulta sin guardar cada consulta (bosquejos), decide qué guardar en la caché (algoritmos en línea) y asigna réplicas a servidores (flujo y aproximación). Cada capítulo demuestra la garantía del algoritmo y tiene un laboratorio donde se mueven los parámetros y se compara el resultado con la cota teórica.</p>
   </div>
@@ -53,32 +53,32 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 <details class="stage" id="parte-1" open><summary><h2><span class="pn">Parte 1</span> Analizar de otra manera</h2><span class="cuenta" data-etapa-cuenta="1"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="analisis-amortizado"><span class="n">01</span><b>Análisis amortizado</b><p>El costo de una secuencia de operaciones: método agregado, contable y del potencial, hasta la unión-búsqueda de Tarjan.</p></div>
-    <div class="mod soon" data-id="algoritmos-aleatorizados"><span class="n">02</span><b>Algoritmos aleatorizados</b><p>Las Vegas y Monte Carlo, el corte mínimo de Karger, las cotas de Chernoff y la prueba de primalidad de Miller-Rabin.</p></div>
-    <div class="mod soon" data-id="hashing-avanzado"><span class="n">03</span><b>Hashing avanzado</b><p>Hashing universal, perfecto y cuckoo, filtros de Bloom, hashing consistente y MinHash para detectar copias.</p></div>
+    <a class="mod" data-id="analisis-amortizado" href="01-analisis-amortizado.html"><span class="n">01</span><b>Análisis amortizado</b><p>El costo de una secuencia de operaciones: método agregado, contable y del potencial, hasta la cota de la unión-búsqueda.</p></a>
+    <a class="mod" data-id="algoritmos-aleatorizados" href="02-algoritmos-aleatorizados.html"><span class="n">02</span><b>Algoritmos aleatorizados</b><p>Las Vegas y Monte Carlo, el corte mínimo de Karger, las cotas de Chernoff y la prueba de primalidad de Miller-Rabin.</p></a>
+    <a class="mod" data-id="hashing-avanzado" href="03-hashing-avanzado.html"><span class="n">03</span><b>Hashing avanzado</b><p>Hashing universal, perfecto y cuckoo, filtros de Bloom, hashing consistente y MinHash para detectar copias.</p></a>
   </div>
 </details>
 
 <details class="stage" id="parte-2" open><summary><h2><span class="pn">Parte 2</span> Estructuras y cadenas</h2><span class="cuenta" data-etapa-cuenta="2"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="estructuras-de-datos-avanzadas"><span class="n">04</span><b>Estructuras de datos avanzadas</b><p>Montículos de Fibonacci, árboles biselados, listas de saltos, van Emde Boas, estructuras persistentes y estructuras pensadas para la caché.</p></div>
-    <div class="mod soon" data-id="algoritmos-de-cadenas"><span class="n">05</span><b>Algoritmos de cadenas: arreglos de sufijos e índices de texto</b><p>Árboles y arreglos de sufijos, el arreglo LCP, Aho-Corasick, la transformada de Burrows-Wheeler y el índice FM.</p></div>
+    <a class="mod" data-id="estructuras-de-datos-avanzadas" href="04-estructuras-de-datos-avanzadas.html"><span class="n">04</span><b>Estructuras de datos avanzadas</b><p>Montículos de Fibonacci, árboles biselados con su potencial, listas de saltos, van Emde Boas, persistencia por copia del camino y estructuras para memoria externa y ajenas a la caché.</p></a>
+    <a class="mod" data-id="algoritmos-de-cadenas" href="05-algoritmos-de-cadenas.html"><span class="n">05</span><b>Algoritmos de cadenas: arreglos de sufijos e índices de texto</b><p>Aho-Corasick, árboles de sufijos y Ukkonen, arreglos de sufijos por duplicación y SA-IS, el LCP de Kasai y la transformada de Burrows-Wheeler con el índice FM.</p></a>
   </div>
 </details>
 
 <details class="stage" id="parte-3" open><summary><h2><span class="pn">Parte 3</span> Optimización combinatoria</h2><span class="cuenta" data-etapa-cuenta="3"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="flujo-en-redes"><span class="n">06</span><b>Flujo en redes</b><p>Ford-Fulkerson, Edmonds-Karp y Dinic, el teorema de flujo máximo y corte mínimo, emparejamientos y flujo de costo mínimo.</p></div>
-    <div class="mod soon" data-id="programacion-lineal-como-herramienta"><span class="n">07</span><b>La programación lineal como herramienta de diseño</b><p>Formular, dualizar y relajar: la dualidad como técnica de demostración y la relajación lineal de problemas enteros.</p></div>
-    <div class="mod soon" data-id="algoritmos-de-aproximacion"><span class="n">08</span><b>Algoritmos de aproximación</b><p>Garantías para problemas NP-difíciles: cobertura de vértices, cobertura de conjuntos, el viajero métrico, la mochila y el redondeo.</p></div>
+    <a class="mod" data-id="flujo-en-redes" href="06-flujo-en-redes.html"><span class="n">06</span><b>Flujo en redes</b><p>Ford-Fulkerson, Edmonds-Karp y Dinic, el teorema de flujo máximo y corte mínimo con su demostración, emparejamientos con Hopcroft-Karp y flujo de costo mínimo.</p></a>
+    <a class="mod" data-id="programacion-lineal-como-herramienta" href="07-programacion-lineal-como-herramienta.html"><span class="n">07</span><b>La programación lineal como herramienta de diseño</b><p>Formular, dualizar y relajar: dualidad débil y fuerte, holgura complementaria, flujo máximo y corte mínimo como par dual, brecha de integralidad y matrices totalmente unimodulares.</p></a>
+    <a class="mod" data-id="algoritmos-de-aproximacion" href="08-algoritmos-de-aproximacion.html"><span class="n">08</span><b>Algoritmos de aproximación</b><p>Cobertura de vértices, cobertura de conjuntos, el viajero métrico con Christofides, el esquema de aproximación de la mochila, el redondeo de programas lineales y los límites que impone el teorema PCP.</p></a>
   </div>
 </details>
 
 <details class="stage" id="parte-4" open><summary><h2><span class="pn">Parte 4</span> Sin todos los datos</h2><span class="cuenta" data-etapa-cuenta="4"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="algoritmos-en-linea"><span class="n">09</span><b>Algoritmos en línea y análisis competitivo</b><p>Decidir sin saber qué viene: el alquiler de esquís, la paginación, LRU y los algoritmos aleatorizados contra el adversario.</p></div>
-    <div class="mod soon" data-id="streaming-y-bosquejos"><span class="n">10</span><b>Algoritmos para datos masivos: *streaming* y bosquejos</b><p>Muestreo de reservorio, Misra-Gries, Count-Min, HyperLogLog y las cotas inferiores por complejidad de comunicación.</p></div>
-    <div class="mod soon" data-id="complejidad-parametrizada"><span class="n">11</span><b>Complejidad parametrizada y algoritmos exactos</b><p>Problemas NP-difíciles que se vuelven tratables cuando un parámetro es pequeño: FPT, núcleos, ancho de árbol y codificación por colores.</p></div>
+    <a class="mod" data-id="algoritmos-en-linea" href="09-algoritmos-en-linea.html"><span class="n">09</span><b>Algoritmos en línea y análisis competitivo</b><p>El modelo en línea y el factor competitivo, el alquiler de esquís, la paginación con LRU, FIFO y Bélády, la cota inferior del adversario, el marcado aleatorizado, mover al frente y los algoritmos con predicciones.</p></a>
+    <a class="mod" data-id="streaming-y-bosquejos" href="10-streaming-y-bosquejos.html"><span class="n">10</span><b>Algoritmos para datos masivos: *streaming* y bosquejos</b><p>El modelo de flujo, el muestreo de reservorio, Misra-Gries, Count-Min y Count-Sketch, Flajolet-Martin y HyperLogLog, el segundo momento con AMS y las cotas inferiores por complejidad de comunicación.</p></a>
+    <a class="mod" data-id="complejidad-parametrizada" href="11-complejidad-parametrizada.html"><span class="n">11</span><b>Complejidad parametrizada y algoritmos exactos</b><p>FPT y los árboles de búsqueda acotados, la kernelización de Buss, el ancho de árbol, la codificación por colores, la jerarquía W y la hipótesis del tiempo exponencial.</p></a>
   </div>
 </details>
 

@@ -4,7 +4,7 @@ Las técnicas que siguen después de un primer curso de algoritmos: análisis am
 
 **Ver en línea:** https://aaramirez.github.io/algoritmos-avanzados/
 
-Este repositorio solo tiene el sitio generado. El curso está en preparación: la tabla de contenido ya está publicada para revisión.
+Este repositorio solo tiene el sitio generado. Curso completo: 11 capítulos con laboratorios interactivos, diagramas y prácticas. Biblioteca Ejemplo, una biblioteca digital de libros de dominio público, recorre el curso: busca frases con arreglos de sufijos, detecta ediciones casi idénticas con MinHash, cuenta consultas con bosquejos, decide qué guardar en la caché sin conocer el futuro y reparte réplicas entre servidores con flujo y aproximación. Cada laboratorio pone la cota teórica junto al resultado.
 
 | # | Capítulo |
 |---|---|

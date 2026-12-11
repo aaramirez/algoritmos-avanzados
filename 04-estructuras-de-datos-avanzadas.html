@@ -1,0 +1,1204 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estructuras avanzadas · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="estructuras-de-datos-avanzadas">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 04 DE 11</span><h1>Estructuras de datos avanzadas</h1><p class="lede">El índice de títulos de Biblioteca Ejemplo recibe un millón de consultas al día y no todas pesan igual: unos pocos libros se piden miles de veces y la mayoría casi nunca. Un árbol balanceado trata a todos por igual; las estructuras de este capítulo se diseñan para la secuencia de operaciones que van a recibir. Seis ideas: el montículo que pospone el trabajo, el árbol que se reorganiza con cada consulta, la lista que se equilibra con monedas, el árbol que busca en tiempo doble logarítmico, la estructura que conserva todas sus versiones y la que se dibuja pensando en el disco.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><div class="prose"><p>En Biblioteca Ejemplo, el equipo de búsqueda guarda los 75.000 títulos en un índice ordenado y lo consulta cerca de un millón de veces al día. Un primer curso de algoritmos ya dio las estructuras estándar para eso: tablas hash en <a href="https://aaramirez.github.io/algoritmos/05-tablas-hash.html" target="_blank" rel="noopener">Tablas hash</a>, árboles AVL (de Adelson-Velsky y Landis), rojinegros y B en <a href="https://aaramirez.github.io/algoritmos/06-arboles-de-busqueda.html" target="_blank" rel="noopener">Árboles de búsqueda</a> y el montículo binario en <a href="https://aaramirez.github.io/algoritmos/07-monticulos.html" target="_blank" rel="noopener">Montículos</a>. Todas prometen lo mismo: el peor caso de <b>cada</b> operación. Este capítulo cambia la pregunta, como el <a href="01-analisis-amortizado.html">capítulo 1</a>: ¿cuánto cuesta una <b>secuencia</b> de operaciones, y qué estructura se diseña para ella? Casi todas las demostraciones usan el método del potencial que ese capítulo formaliza.</p></div></section>
+<section><h2>Montículos de Fibonacci y por qué mejoran Dijkstra en teoría</h2><div class="analogia"><b>Imagínalo así</b><p>Una bandeja de pendientes. El montículo binario es una secretaria que ordena cada papel en el momento en que llega: la bandeja siempre está en orden, pero cada papel cuesta un esfuerzo. El <b>montículo de Fibonacci</b> (<i>Fibonacci heap</i>) tira los papeles a la bandeja sin ordenarlos y solo ordena un poco cuando alguien pide «el más urgente», y entonces aprovecha para dejar la bandeja ordenada para los siguientes pedidos. El trabajo se paga cuando hace falta, no por adelantado.</p></div><div class="prose"><p>Una <b>cola de prioridad</b> (<i>priority queue</i>) guarda llaves y entrega la menor: <code>insertar</code>, <code>extraer-mín</code> y, en los algoritmos de grafos, <code>disminuir-llave</code> (<i>decrease-key</i>: rebajar la llave de un elemento que ya está). El algoritmo de Dijkstra (<a href="https://aaramirez.github.io/algoritmos/09-caminos-minimos.html" target="_blank" rel="noopener">Caminos mínimos</a>) hace <span class="math">V</span> extracciones y hasta <span class="math">E</span> disminuciones. Con un montículo binario cada una cuesta <span class="math">O(\log V)</span> y el total es <span class="math">O(E \log V)</span>. Fredman y Tarjan (1984; versión de revista, 1987) inventaron una estructura donde <code>disminuir-llave</code> cuesta <span class="math">O(1)</span> <b>amortizado</b> y <code>extraer-mín</code>, <span class="math">O(\log n)</span> amortizado, y con ella Dijkstra baja a <span class="math">O(E + V \log V)</span>.</p><p>La estructura es un conjunto de árboles ordenados como montículo (cada padre es menor que sus hijos), con las <b>raíces</b> (<i>roots</i>) en una lista circular doblemente enlazada, un puntero a la raíz mínima y, en cada nodo, su grado (número de hijos), su padre, sus hijos y un bit de <b>marca</b> (<i>mark</i>): «este nodo ya perdió un hijo». Las operaciones son perezosas:</p><ul><li><b>Insertar</b>: el elemento nuevo es un árbol de un solo nodo que se agrega a la lista de raíces. <span class="math">O(1)</span>.</li><li><b>Unir</b> dos montículos: se concatenan las listas de raíces. <span class="math">O(1)</span>.</li><li><b>Extraer-mín</b>: se quita la raíz mínima, sus hijos pasan a la lista de raíces y se <b>consolida</b> (<i>consolidate</i>): mientras haya dos raíces con el mismo grado, la mayor se cuelga de la menor. Al terminar, cada grado aparece una sola vez entre las raíces.</li><li><b>Disminuir-llave</b> de <span class="math">x</span>: se rebaja. Si <span class="math">x</span> sigue siendo mayor que su padre, no hay nada más que hacer. Si no, se <b>corta</b> (<i>cut</i>) de su padre y pasa a la lista de raíces. El padre pierde un hijo: si no estaba marcado, se marca; si ya estaba marcado, también se corta, y así hacia arriba. Esa serie de cortes es el <b>corte en cascada</b> (<i>cascading cut</i>) y la regla «un nodo puede perder un hijo, pero no dos» es lo que mantiene los árboles anchos.</li></ul></div><figure class="fig fig-esquema" id="04-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:820px" role="img" aria-label="Montículo de Fibonacci antes y después de disminuir la llave 35 a 2. Antes: dos árboles en la lista de raíces; el de raíz 3 (el mínimo) tiene hijos 18 y 39; el de raíz 7 tiene hijos 24 (marcado) y 17, 24 tiene a 26 (marcado) y 26 tiene a 35. Después: 35 cambia a 2 y es menor que su padre, así que se corta y pasa a la lista de raíces; el padre 26 estaba marcado, también se corta; el abuelo 24 estaba marcado, también se corta; el siguiente padre, 7, es raíz y el corte en cascada termina. Quedan cinco raíces: 3, 7, 24, 26 y 2, que es el nuevo mínimo. El potencial pasa de 6 a 5." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f41-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f41-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f41-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">DISMINUIR UNA LLAVE: CORTE EN CASCADA DE LOS NODOS MARCADOS</text>
+<rect x="20" y="40" width="410" height="330" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="225" y="62" class="t t-b" text-anchor="middle">ANTES: disminuir 35 a 2</text>
+<rect x="470" y="40" width="410" height="330" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="675" y="62" class="t t-b" text-anchor="middle">DESPUÉS: tres cortes, cinco raíces</text>
+<line x1="108" y1="110" x2="252" y2="110" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 4" marker-end="url(#f41-m)"/>
+<line x1="252" y1="122" x2="108" y2="122" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 4" marker-end="url(#f41-m)"/>
+<text x="180" y="104" class="t t-xs t-m" text-anchor="middle">lista circular de raíces</text>
+<path d="M90 78 L90 92" style="stroke:var(--accent);stroke-width:2.2" marker-end="url(#f41-a)"/>
+<text x="90" y="74" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">mín</text>
+<line x1="90" y1="110" x2="60" y2="190" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="90" y1="110" x2="120" y2="190" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="270" y1="110" x2="235" y2="190" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="270" y1="110" x2="315" y2="190" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="235" y1="190" x2="235" y2="265" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="235" y1="265" x2="235" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<circle cx="90" cy="110" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="90" y="114.5" class="t t-b" text-anchor="middle">3</text>
+<circle cx="270" cy="110" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="270" y="114.5" class="t t-b" text-anchor="middle">7</text>
+<circle cx="60" cy="190" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="60" y="194.5" class="t t-b" text-anchor="middle">18</text>
+<circle cx="120" cy="190" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="120" y="194.5" class="t t-b" text-anchor="middle">39</text>
+<circle cx="235" cy="190" r="14" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:3;stroke-dasharray:4 2"/>
+<text x="235" y="194.5" class="t t-b" text-anchor="middle">24</text>
+<circle cx="315" cy="190" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="315" y="194.5" class="t t-b" text-anchor="middle">17</text>
+<circle cx="235" cy="265" r="14" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:3;stroke-dasharray:4 2"/>
+<text x="235" y="269.5" class="t t-b" text-anchor="middle">26</text>
+<circle cx="235" cy="340" r="14" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="235" y="344.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">35</text>
+<text x="275" y="344" class="t t-b" text-anchor="start" style="fill:var(--warm)">→ 2</text>
+<text x="355" y="266" class="t t-s" text-anchor="start" style="fill:var(--warm)">nodo marcado</text>
+<line x1="352" y1="262" x2="258" y2="266" style="stroke:var(--warm);stroke-width:1.2" marker-end="url(#f41-w)"/>
+<circle cx="520" cy="110" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="520" y="114.5" class="t t-b" text-anchor="middle">3</text>
+<circle cx="600" cy="110" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="600" y="114.5" class="t t-b" text-anchor="middle">7</text>
+<circle cx="675" cy="110" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="675" y="114.5" class="t t-b" text-anchor="middle">24</text>
+<circle cx="750" cy="110" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="750" y="114.5" class="t t-b" text-anchor="middle">26</text>
+<circle cx="825" cy="110" r="14" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="825" y="114.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">2</text>
+<path d="M825 78 L825 92" style="stroke:var(--accent);stroke-width:2.2" marker-end="url(#f41-a)"/>
+<text x="825" y="74" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">mín</text>
+<line x1="537" y1="110" x2="583" y2="110" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4"/>
+<line x1="617" y1="110" x2="658" y2="110" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4"/>
+<line x1="692" y1="110" x2="733" y2="110" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4"/>
+<line x1="767" y1="110" x2="808" y2="110" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4"/>
+<line x1="520" y1="110" x2="498" y2="190" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="520" y1="110" x2="542" y2="190" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="600" y1="110" x2="600" y2="190" style="stroke:var(--muted);stroke-width:1.6"/>
+<circle cx="498" cy="190" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="498" y="194.5" class="t t-b" text-anchor="middle">18</text>
+<circle cx="542" cy="190" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="542" y="194.5" class="t t-b" text-anchor="middle">39</text>
+<circle cx="600" cy="190" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="600" y="194.5" class="t t-b" text-anchor="middle">17</text>
+<text x="825" y="148" class="t t-b" text-anchor="middle" style="fill:var(--warm)">①</text>
+<line x1="825" y1="128" x2="825" y2="138" style="stroke:var(--warm);stroke-width:1.6" marker-end="url(#f41-w)"/>
+<text x="750" y="148" class="t t-b" text-anchor="middle" style="fill:var(--warm)">②</text>
+<line x1="750" y1="128" x2="750" y2="138" style="stroke:var(--warm);stroke-width:1.6" marker-end="url(#f41-w)"/>
+<text x="675" y="148" class="t t-b" text-anchor="middle" style="fill:var(--warm)">③</text>
+<line x1="675" y1="128" x2="675" y2="138" style="stroke:var(--warm);stroke-width:1.6" marker-end="url(#f41-w)"/>
+<text x="675" y="232" class="t t-s" text-anchor="middle">① se corta 35 (que ahora vale 2) y pasa a la lista de raíces</text>
+<text x="675" y="250" class="t t-s" text-anchor="middle">② su padre 26 estaba marcado: también se corta</text>
+<text x="675" y="268" class="t t-s" text-anchor="middle">③ su abuelo 24 estaba marcado: también se corta</text>
+<text x="675" y="286" class="t t-s" text-anchor="middle">7 es raíz: la cascada termina. Las raíces nunca se marcan</text>
+<text x="675" y="322" class="t t-s t-b" text-anchor="middle">Potencial Φ = t + 2m (raíces + 2 · marcados)</text>
+<text x="675" y="340" class="t t-s t-mono" text-anchor="middle">antes 2 + 2·2 = 6   ·   después 5 + 2·0 = 5</text>
+<text x="675" y="358" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">costo real 3 cortes, ΔΦ = −1: amortizado 2 = O(1)</text>
+<rect x="20" y="384" width="280" height="66" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="160" y="406" class="t t-b" text-anchor="middle">insertar</text>
+<text x="160" y="424" class="t t-mono t-s" text-anchor="middle">O(1)</text>
+<text x="160" y="441" class="t t-s t-m" text-anchor="middle">a la lista de raíces</text>
+<rect x="320" y="384" width="280" height="66" rx="8" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<text x="460" y="406" class="t t-b" text-anchor="middle">disminuir llave</text>
+<text x="460" y="424" class="t t-mono t-s" text-anchor="middle">O(1) amortizado</text>
+<text x="460" y="441" class="t t-s t-m" text-anchor="middle">cortes en cascada</text>
+<rect x="620" y="384" width="280" height="66" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="760" y="406" class="t t-b" text-anchor="middle">extraer mínimo</text>
+<text x="760" y="424" class="t t-mono t-s" text-anchor="middle">O(log n) amortizado</text>
+<text x="760" y="441" class="t t-s t-m" text-anchor="middle">consolida raíces del mismo grado</text>
+</svg></div><figcaption><b>Disminuir una llave con corte en cascada.</b> A la izquierda, un montículo con dos árboles y dos nodos marcados (borde punteado). Al rebajar 35 a 2 se corta el 35; su padre 26 estaba marcado y se corta; su abuelo 24 también; el 7 es raíz y la cascada se detiene. A la derecha, el resultado: cinco raíces sin marcas. Abajo, el costo amortizado de cada operación.</figcaption></figure><div class="prose"><h3>El análisis con potencial</h3><p>Sea <span class="math">t</span> el número de raíces y <span class="math">m</span> el de nodos marcados, y <span class="math">\Phi = t + 2m</span> el potencial. El potencial cuenta el trabajo pospuesto: cada raíz extra es una consolidación futura y cada marca paga por adelantado un corte en cascada.</p><ul><li><i>Insertar</i>: el costo real es 1 y <span class="math">t</span> sube en 1, así que el costo amortizado es <span class="math">O(1)</span>.</li><li><i>Disminuir-llave</i> con <span class="math">c</span> cortes (el primero y <span class="math">c-1</span> en cascada): el costo real es <span class="math">O(c)</span>. Cada corte agrega una raíz, así que <span class="math">t</span> sube en <span class="math">c</span>. Cada corte en cascada desmarca un nodo (<span class="math">m</span> baja en <span class="math">c - 1</span>) y a lo sumo se marca un nodo nuevo, el último padre. Entonces <span class="math">\Delta\Phi \le c + 2(-(c-1) + 1) = 4 - c</span>. Escalando las unidades del potencial para que dominen la constante oculta del costo real, el costo amortizado es <span class="math">O(c) + 4 - c = O(1)</span>. En el ejemplo de la figura: 3 cortes, <span class="math">\Phi</span> pasa de 6 a 5 y el costo amortizado es <span class="math">3 + (5 - 6) = 2</span>.</li><li><i>Extraer-mín</i>: sea <span class="math">D(n)</span> una cota del grado máximo de un nodo en un montículo de <span class="math">n</span> elementos. La raíz tenía a lo sumo <span class="math">D(n)</span> hijos, que ahora son raíces, así que la consolidación recorre <span class="math">t + D(n) - 1</span> raíces, con costo real <span class="math">O(t + D(n))</span>. Después de consolidar quedan a lo sumo <span class="math">D(n) + 1</span> raíces (una por grado) y ninguna marca nueva, de modo que <span class="math">\Delta\Phi \le D(n) + 1 - t</span>. El costo amortizado es <span class="math">O(t + D(n)) + D(n) + 1 - t = O(D(n))</span>.</li></ul><p>Falta la cota para <span class="math">D(n)</span>, y es aquí donde entra Fibonacci.</p></div><div class="enunciado enunciado-teorema" id="c4-grado-fibonacci"><p class="enunciado-t"><b>Teorema 4.1</b> <span class="nombre">(grado máximo en un montículo de Fibonacci)</span></p><p>Si <span class="math">x</span> es un nodo de grado <span class="math">k</span>, su subárbol tiene al menos <span class="math">F_{k+2} \ge \varphi^k</span> nodos, donde <span class="math">F_j</span> es el <span class="math">j</span>-ésimo número de Fibonacci y <span class="math">\varphi = (1+\sqrt5)/2 \approx 1{,}618</span>. Por lo tanto <span class="math">D(n) \le \log_\varphi n</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c4-grado-fibonacci">Teorema 4.1</a></summary><p>Sean <span class="math">y_1, \dots, y_k</span> los hijos de <span class="math">x</span> en el orden en que se colgaron de él. Cuando se colgó <span class="math">y_i</span>, el nodo <span class="math">x</span> ya tenía los hijos <span class="math">y_1,\dots,y_{i-1}</span>, es decir, grado al menos <span class="math">i-1</span>; y como solo se cuelgan raíces del mismo grado, <span class="math">y_i</span> tenía también grado al menos <span class="math">i-1</span>. Desde entonces <span class="math">y_i</span> perdió a lo sumo un hijo (si hubiera perdido dos, la regla del corte en cascada lo habría cortado de <span class="math">x</span>). Por eso <span class="math">\text{grado}(y_i) \ge i - 2</span>.</p><p>Sea <span class="math">s_k</span> el menor tamaño posible de un subárbol cuya raíz tiene grado <span class="math">k</span>. Con <span class="math">s_0 = 1</span> y <span class="math">s_1 = 2</span>, contando a <span class="math">x</span>, a <span class="math">y_1</span> (al menos 1 nodo) y a los demás hijos,</p><div class="math-display">s_k \;\ge\; 2 + \sum_{i=2}^{k} s_{i-2}.</div><p>Por inducción <span class="math">s_k \ge F_{k+2}</span>: es cierto para <span class="math">k = 0, 1</span> y, como <span class="math">F_{k+2} = 1 + \sum_{j=0}^{k} F_j</span>, el paso inductivo da <span class="math">s_k \ge 2 + \sum_{i=2}^{k} F_i = 1 + \sum_{j=0}^{k} F_j = F_{k+2}</span>. Finalmente <span class="math">F_{k+2} \ge \varphi^k</span> (se verifica con <span class="math">k = 0, 1</span> y la misma recurrencia, pues <span class="math">\varphi^2 = \varphi + 1</span>). Entonces <span class="math">n \ge \varphi^{D(n)}</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Con <span class="math">n = 75.000</span> elementos, <span class="math">D(n) \le 23</span>.</p><h3>Por qué «en teoría»</h3><p>Con <span class="math">V = 10^6</span> vértices y <span class="math">E = 10^7</span> aristas, <span class="math">E \log_2 V \approx 2 \cdot 10^8</span> y <span class="math">E + V \log_2 V \approx 3 \cdot 10^7</span>: unas siete veces menos en el conteo abstracto. En la práctica casi nadie lo nota: el montículo de Fibonacci tiene constantes altas y mala localidad de memoria, y un montículo binario sobre un arreglo suele ganarle en grafos reales. El valor del montículo de Fibonacci es otro: demostró que la cota <span class="math">O(E + V \log V)</span> es alcanzable y es el ejemplo de manual del análisis amortizado con potencial.</p></div></section>
+<section><h2>Árboles biselados (<i>splay</i>): reorganizarse con cada acceso</h2><div class="analogia"><b>Imagínalo así</b><p>El escritorio de un bibliotecario. Los libros que acaba de usar quedan arriba de la pila y los que no ha tocado en meses se hunden solos. Nadie anota cuántas veces se pidió cada libro: la propia pila se reorganiza. Si pasa una semana en que todos piden <i>Don Quijote</i>, el Quijote queda a un paso.</p></div><div class="prose"><p>Un <b>árbol biselado</b> (<i>splay tree</i>, Sleator y Tarjan, 1985) es un árbol binario de búsqueda sin información de balance: ni alturas, ni colores. Su única regla es que <b>después de cada acceso, el nodo tocado se sube a la raíz</b> con una serie de rotaciones. Si un acceso es caro, deja el árbol en mejor forma para los siguientes. La subida se hace por pasos, según dónde estén el nodo <span class="math">x</span>, su padre <span class="math">p</span> y su abuelo <span class="math">g</span>:</p><ul><li><b>zig</b>: <span class="math">p</span> es la raíz. Una rotación de <span class="math">x</span> sobre <span class="math">p</span>.</li><li><b>zig-zig</b>: <span class="math">x</span> y <span class="math">p</span> son hijos del mismo lado. Primero se rota <span class="math">p</span> sobre <span class="math">g</span> y <b>después</b> <span class="math">x</span> sobre <span class="math">p</span>.</li><li><b>zig-zag</b>: <span class="math">x</span> y <span class="math">p</span> son hijos de lados opuestos. Se rota <span class="math">x</span> sobre <span class="math">p</span> y luego <span class="math">x</span> sobre <span class="math">g</span>.</li></ul></div><figure class="fig fig-esquema" id="04-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 410" style="min-width:800px" role="img" aria-label="Los tres pasos del árbol biselado. Zig: el nodo x es hijo de la raíz p; una rotación sube x a la raíz. Zig-zig: x y su padre p son hijos del mismo lado; se rota primero p sobre g y luego x sobre p, y la cadena g, p, x queda invertida con x arriba. Zig-zag: x y p son hijos de lados opuestos; se rota x sobre p y luego x sobre g, y x queda arriba con p y g como hijos. A, B, C y D son subárboles que no cambian de forma." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f42-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LOS TRES PASOS DEL BISELADO: EL NODO ACCEDIDO x SUBE SIEMPRE A LA RAÍZ</text>
+<rect x="20" y="40" width="285" height="330" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="162" y="64" class="t t-b" text-anchor="middle">zig</text>
+<text x="162" y="82" class="t t-s t-m" text-anchor="middle">x es hijo de la raíz</text>
+<text x="90" y="106" class="t t-xs t-b t-m" text-anchor="middle">antes</text>
+<text x="235" y="106" class="t t-xs t-b t-m" text-anchor="middle">después</text>
+<line x1="150" y1="190" x2="180" y2="190" style="stroke:var(--muted);stroke-width:2" marker-end="url(#f42-m)"/>
+<line x1="90" y1="130" x2="60" y2="188" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="90" y1="130" x2="130" y2="222" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="60" y1="188" x2="40" y2="248" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="60" y1="188" x2="83" y2="248" style="stroke:var(--muted);stroke-width:1.5"/>
+<polygon points="130,222 115.0,248 145.0,248" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="130" y="242" class="t t-s t-b" text-anchor="middle">C</text>
+<polygon points="40,248 25.0,274 55.0,274" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="40" y="268" class="t t-s t-b" text-anchor="middle">A</text>
+<polygon points="83,248 68.0,274 98.0,274" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="83" y="268" class="t t-s t-b" text-anchor="middle">B</text>
+<circle cx="90" cy="130" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="90" y="134.5" class="t t-b" text-anchor="middle">p</text>
+<circle cx="60" cy="188" r="13" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="60" y="192.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">x</text>
+<line x1="235" y1="130" x2="208" y2="222" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="235" y1="130" x2="262" y2="188" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="262" y1="188" x2="244" y2="248" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="262" y1="188" x2="285" y2="248" style="stroke:var(--muted);stroke-width:1.5"/>
+<polygon points="208,222 193.0,248 223.0,248" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="208" y="242" class="t t-s t-b" text-anchor="middle">A</text>
+<polygon points="244,248 229.0,274 259.0,274" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="244" y="268" class="t t-s t-b" text-anchor="middle">B</text>
+<polygon points="285,248 270.0,274 300.0,274" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="285" y="268" class="t t-s t-b" text-anchor="middle">C</text>
+<circle cx="235" cy="130" r="13" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="235" y="134.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">x</text>
+<circle cx="262" cy="188" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="262" y="192.5" class="t t-b" text-anchor="middle">p</text>
+<text x="162" y="322" class="t t-s" text-anchor="middle">una rotación (solo al final del camino)</text>
+<text x="162" y="340" class="t t-s" text-anchor="middle">costo amortizado ≤ 3(r&#x27;(x) − r(x)) + 1</text>
+<rect x="315" y="40" width="285" height="330" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="457" y="64" class="t t-b" text-anchor="middle">zig-zig</text>
+<text x="457" y="82" class="t t-s t-m" text-anchor="middle">x y su padre, del mismo lado</text>
+<text x="385" y="106" class="t t-xs t-b t-m" text-anchor="middle">antes</text>
+<text x="530" y="106" class="t t-xs t-b t-m" text-anchor="middle">después</text>
+<line x1="445" y1="190" x2="475" y2="190" style="stroke:var(--muted);stroke-width:2" marker-end="url(#f42-m)"/>
+<line x1="400" y1="130" x2="375" y2="182" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="400" y1="130" x2="432" y2="216" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="375" y1="182" x2="350" y2="234" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="375" y1="182" x2="405" y2="268" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="350" y1="234" x2="330" y2="288" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="350" y1="234" x2="370" y2="288" style="stroke:var(--muted);stroke-width:1.5"/>
+<polygon points="432,216 417.0,242 447.0,242" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="432" y="236" class="t t-s t-b" text-anchor="middle">D</text>
+<polygon points="405,268 390.0,294 420.0,294" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="405" y="288" class="t t-s t-b" text-anchor="middle">C</text>
+<polygon points="330,288 315.0,314 345.0,314" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="330" y="308" class="t t-s t-b" text-anchor="middle">A</text>
+<polygon points="370,288 355.0,314 385.0,314" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="370" y="308" class="t t-s t-b" text-anchor="middle">B</text>
+<circle cx="400" cy="130" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="400" y="134.5" class="t t-b" text-anchor="middle">g</text>
+<circle cx="375" cy="182" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="375" y="186.5" class="t t-b" text-anchor="middle">p</text>
+<circle cx="350" cy="234" r="13" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="350" y="238.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">x</text>
+<line x1="520" y1="130" x2="495" y2="166" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="520" y1="130" x2="545" y2="182" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="545" y1="182" x2="527" y2="218" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="545" y1="182" x2="570" y2="234" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="570" y1="234" x2="553" y2="268" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="570" y1="234" x2="590" y2="268" style="stroke:var(--muted);stroke-width:1.5"/>
+<polygon points="495,166 480.0,192 510.0,192" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="495" y="186" class="t t-s t-b" text-anchor="middle">A</text>
+<polygon points="527,218 512.0,244 542.0,244" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="527" y="238" class="t t-s t-b" text-anchor="middle">B</text>
+<polygon points="553,268 538.0,294 568.0,294" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="553" y="288" class="t t-s t-b" text-anchor="middle">C</text>
+<polygon points="590,268 575.0,294 605.0,294" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="590" y="288" class="t t-s t-b" text-anchor="middle">D</text>
+<circle cx="520" cy="130" r="13" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="520" y="134.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">x</text>
+<circle cx="545" cy="182" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="545" y="186.5" class="t t-b" text-anchor="middle">p</text>
+<circle cx="570" cy="234" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="570" y="238.5" class="t t-b" text-anchor="middle">g</text>
+<text x="457" y="322" class="t t-s" text-anchor="middle">dos rotaciones: primero p, después x</text>
+<text x="457" y="340" class="t t-s" text-anchor="middle">costo amortizado ≤ 3(r&#x27;(x) − r(x))</text>
+<rect x="610" y="40" width="285" height="330" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="752" y="64" class="t t-b" text-anchor="middle">zig-zag</text>
+<text x="752" y="82" class="t t-s t-m" text-anchor="middle">x y su padre, de lados opuestos</text>
+<text x="680" y="106" class="t t-xs t-b t-m" text-anchor="middle">antes</text>
+<text x="825" y="106" class="t t-xs t-b t-m" text-anchor="middle">después</text>
+<line x1="740" y1="190" x2="770" y2="190" style="stroke:var(--muted);stroke-width:2" marker-end="url(#f42-m)"/>
+<line x1="700" y1="130" x2="660" y2="182" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="700" y1="130" x2="733" y2="216" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="660" y1="182" x2="637" y2="216" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="660" y1="182" x2="693" y2="234" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="693" y1="234" x2="675" y2="268" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="693" y1="234" x2="713" y2="268" style="stroke:var(--muted);stroke-width:1.5"/>
+<polygon points="733,216 718.0,242 748.0,242" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="733" y="236" class="t t-s t-b" text-anchor="middle">D</text>
+<polygon points="637,216 622.0,242 652.0,242" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="637" y="236" class="t t-s t-b" text-anchor="middle">A</text>
+<polygon points="675,268 660.0,294 690.0,294" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="675" y="288" class="t t-s t-b" text-anchor="middle">B</text>
+<polygon points="713,268 698.0,294 728.0,294" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="713" y="288" class="t t-s t-b" text-anchor="middle">C</text>
+<circle cx="700" cy="130" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="700" y="134.5" class="t t-b" text-anchor="middle">g</text>
+<circle cx="660" cy="182" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="660" y="186.5" class="t t-b" text-anchor="middle">p</text>
+<circle cx="693" cy="234" r="13" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="693" y="238.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">x</text>
+<line x1="828" y1="130" x2="798" y2="182" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="828" y1="130" x2="858" y2="182" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="798" y1="182" x2="776" y2="216" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="798" y1="182" x2="810" y2="216" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="858" y1="182" x2="840" y2="216" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="858" y1="182" x2="876" y2="216" style="stroke:var(--muted);stroke-width:1.5"/>
+<polygon points="776,216 761.0,242 791.0,242" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="776" y="236" class="t t-s t-b" text-anchor="middle">A</text>
+<polygon points="810,216 795.0,242 825.0,242" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="810" y="236" class="t t-s t-b" text-anchor="middle">B</text>
+<polygon points="840,216 825.0,242 855.0,242" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="840" y="236" class="t t-s t-b" text-anchor="middle">C</text>
+<polygon points="876,216 861.0,242 891.0,242" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="876" y="236" class="t t-s t-b" text-anchor="middle">D</text>
+<circle cx="828" cy="130" r="13" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:2"/>
+<text x="828" y="134.5" class="t t-b" text-anchor="middle" style="fill:var(--card)">x</text>
+<circle cx="798" cy="182" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="798" y="186.5" class="t t-b" text-anchor="middle">p</text>
+<circle cx="858" cy="182" r="13" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="858" y="186.5" class="t t-b" text-anchor="middle">g</text>
+<text x="752" y="322" class="t t-s" text-anchor="middle">dos rotaciones de x: sobre p y sobre g</text>
+<text x="752" y="340" class="t t-s" text-anchor="middle">costo amortizado ≤ 3(r&#x27;(x) − r(x))</text>
+<text x="450" y="396" class="t t-s t-m" text-anchor="middle">r(v) = log₂ s(v), con s(v) el número de nodos del subárbol de v; r y r&#x27; son el rango antes y después del paso.</text>
+</svg></div><figcaption><b>Los tres pasos del biselado.</b> El nodo accedido <span class="math">x</span> (en naranja) sube siempre; <span class="math">A</span>, <span class="math">B</span>, <span class="math">C</span> y <span class="math">D</span> son subárboles que se conservan intactos. En el zig-zig la cadena <span class="math">g, p, x</span> se invierte; en el zig-zag <span class="math">x</span> queda con <span class="math">p</span> y <span class="math">g</span> como hijos.</figcaption></figure><div class="prose"><p>El orden del zig-zig importa: si se rotara siempre <span class="math">x</span> sobre su padre (sin tocar primero a <span class="math">p</span>), una cadena de <span class="math">n</span> nodos accedida desde la hoja quedaría casi igual de larga, y el acceso siguiente volvería a costar <span class="math">n</span>. El zig-zig, en cambio, <b>corta a la mitad</b> la profundidad de todos los nodos del camino.</p><p>Una operación aislada puede costar <span class="math">\Theta(n)</span>; lo que se demuestra es el costo de la secuencia. Sea <span class="math">s(v)</span> el número de nodos del subárbol de <span class="math">v</span>, su <b>rango</b> (<i>rank</i>) <span class="math">r(v) = \log_2 s(v)</span> y el potencial <span class="math">\Phi = \sum_v r(v)</span> del árbol. Para una cadena de <span class="math">n</span> nodos, <span class="math">\Phi = \log_2 n!\approx n\log_2 n</span>; para un árbol perfecto, <span class="math">\Phi = O(n)</span>: el potencial mide cuán desbalanceado está el árbol.</p></div><div class="enunciado enunciado-teorema" id="c4-lema-acceso"><p class="enunciado-t"><b>Teorema 4.2</b> <span class="nombre">(lema del acceso (Sleator y Tarjan, 1985))</span></p><p>El costo amortizado de biselar un nodo <span class="math">x</span> en un árbol de raíz <span class="math">t</span>, contando una unidad por rotación, es a lo sumo <span class="math">3\,(r(t) - r(x)) + 1</span>, donde <span class="math">r</span> es el rango antes del biselado.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c4-lema-acceso">Teorema 4.2</a></summary><p>Sea <span class="math">r'</span> el rango después de un paso. Se demuestra que cada paso tiene costo amortizado (rotaciones más <span class="math">\Delta\Phi</span>) de a lo sumo <span class="math">3(r'(x) - r(x))</span>, más 1 si es un zig.</p><p><i>Zig.</i> Cuesta 1 rotación. Solo cambian <span class="math">x</span> y <span class="math">p</span>, con <span class="math">r'(x) = r(p)</span> y <span class="math">r'(p) \le r'(x)</span>. Entonces <span class="math">\Delta\Phi = r'(p) - r(x) \le r'(x) - r(x)</span> y el costo amortizado es <span class="math">\le 1 + r'(x) - r(x) \le 1 + 3(r'(x) - r(x))</span>.</p><p><i>Zig-zig.</i> Cuesta 2 rotaciones. Como <span class="math">r'(x) = r(g)</span>,</p><div class="math-display">\text{amortizado} = 2 + r'(p) + r'(g) - r(x) - r(p) \;\le\; 2 + r'(x) + r'(g) - 2r(x),</div><p>porque <span class="math">r'(p) \le r'(x)</span> y <span class="math">r(p) \ge r(x)</span>. El subárbol nuevo de <span class="math">x</span> contiene al subárbol viejo de <span class="math">x</span>, al nuevo de <span class="math">g</span> y a <span class="math">p</span>, y los dos primeros son disjuntos: <span class="math">s(x) + s'(g) \le s'(x) - 1</span>. Por la desigualdad entre la media aritmética y la geométrica, <span class="math">\log_2 s(x) + \log_2 s'(g) \le 2\log_2\frac{s(x) + s'(g)}{2} \le 2\log_2 s'(x) - 2</span>, es decir</p><div class="math-display">r(x) + r'(g) \le 2r'(x) - 2.</div><p>Sustituyendo <span class="math">r'(g) \le 2r'(x) - 2 - r(x)</span> queda <span class="math">\text{amortizado} \le 2 + r'(x) + 2r'(x) - 2 - r(x) - 2r(x) = 3(r'(x) - r(x))</span>.</p><p><i>Zig-zag.</i> Cuesta 2 rotaciones. Ahora <span class="math">r'(x) = r(g)</span> y <span class="math">r(x) \le r(p)</span>, luego <span class="math">\text{amortizado} \le 2 + r'(p) + r'(g) - 2r(x)</span>. Los subárboles nuevos de <span class="math">p</span> y de <span class="math">g</span> son disjuntos y están dentro del de <span class="math">x</span>: <span class="math">s'(p) + s'(g) \le s'(x) - 1</span>, y como antes <span class="math">r'(p) + r'(g) \le 2r'(x) - 2</span>. Entonces <span class="math">\text{amortizado} \le 2(r'(x) - r(x)) \le 3(r'(x) - r(x))</span>.</p><p>Al sumar sobre todos los pasos del biselado la suma <span class="math">\sum 3(r'(x) - r(x))</span> se <b>telescopa</b> (los rangos intermedios se cancelan) en <span class="math">3(r(t) - r(x))</span>, porque al final <span class="math">x</span> es la raíz. El «+1» sale una sola vez, del posible zig del último paso. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p><b>Consecuencia.</b> Con <span class="math">m</span> accesos a un árbol de <span class="math">n</span> nodos, el potencial inicial es a lo sumo <span class="math">n \log_2 n</span> y el final no es negativo, así que el costo total real es a lo sumo <span class="math">m(3\log_2 n + 1) + n\log_2 n</span>: <span class="math">O(\log n)</span> amortizado por acceso, sin guardar un solo dato de balance. Y el lema dice más: acceder a una llave muy pesada cuesta casi nada, de modo que un biselado es tan bueno como el mejor árbol fijo para la frecuencia de accesos (<b>optimalidad estática</b>, <i>static optimality</i>). La <b>conjetura de optimalidad dinámica</b> (<i>dynamic optimality</i>: es, salvo una constante, tan bueno como cualquier árbol que pueda reorganizarse) sigue abierta desde 1985; la idea de reorganizarse con el uso reaparece en el <a href="09-algoritmos-en-linea.html">capítulo 9</a>.</p></div><div class="lab" id="04-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Un árbol biselado: busca una llave y mira las rotaciones que la suben a la raíz, con el potencial antes y después</h3></div><p class="hint">Parte de una cadena de 15 llaves (la peor entrada para un árbol sin balancear: se insertaron en orden decreciente, así que la 15 es la raíz y la 1 está en el fondo). Pulsa «Paso» para ver un paso del biselado a la vez, o «Iniciar» para animarlos todos. Buscar la llave 1 cuesta 14 rotaciones, siete zig-zig, pero el potencial baja de 40,25 a 23,21: el costo amortizado es <span class="math">14 + (23{,}21 - 40{,}25) = -3{,}04</span>, muy por debajo de la cota <span class="math">3(\log_2 15 - \log_2 1) + 1 = 12{,}72</span>. Cambia la secuencia a «1, 2, …, 15 en orden», que en total cuesta 48 rotaciones, o a «20 llaves al azar», o prueba el árbol inicial equilibrado. En el histograma, cada barra es el costo real de un acceso, el punto es el amortizado y la raya verde es la cota.</p><style>
+[id="04-lab-1"] .a4l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="04-lab-1"] .a4l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="04-lab-1"] .a4l1-fila{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+[id="04-lab-1"] .a4l1-fila label{display:grid;gap:3px;font:600 .8rem var(--f-display);color:var(--muted)}
+[id="04-lab-1"] .a4l1-fila input[type=number]{width:5.2rem;font:600 .95rem var(--f-mono);padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+[id="04-lab-1"] svg.a4l1-svg{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
+[id="04-lab-1"] .a4l1-tipo{font:700 .78rem var(--f-mono);color:var(--warm)}
+</style>
+<div class="a4l1-fila">
+  <label>Árbol inicial
+    <select id="a4l1-ini" aria-label="Árbol inicial">
+      <option value="cadena">Cadena: 1, 2, …, 15 insertadas en orden decreciente (la 15 en la raíz)</option>
+      <option value="equilibrado">Árbol equilibrado de 15 llaves</option>
+    </select></label>
+  <label>Buscar la llave (1 a 15)
+    <input type="number" id="a4l1-llave" min="1" max="15" value="1" aria-label="Llave a buscar"></label>
+  <label>Secuencia
+    <select id="a4l1-sec" aria-label="Secuencia de accesos">
+      <option value="una">Solo la llave de al lado</option>
+      <option value="orden">1, 2, 3, …, 15 en orden</option>
+      <option value="azar">20 llaves al azar</option>
+      <option value="repetida">La misma llave 10 veces</option>
+    </select></label>
+</div>
+<div class="btns" role="group" aria-label="Control del experimento">
+  <button type="button" class="primary" id="a4l1-paso">Paso</button>
+  <button type="button" id="a4l1-play" aria-pressed="false">Iniciar</button>
+  <button type="button" id="a4l1-rs">Reiniciar árbol</button>
+  <button type="button" id="a4l1-sem">Otra semilla</button>
+</div>
+<div class="a4l1-caja"><span class="a4l1-rot">El árbol (cada nodo lleva su tamaño <i>s</i>; en naranja, la llave que sube a la raíz)</span>
+  <svg class="a4l1-svg" id="a4l1-svg" viewBox="0 0 640 300" role="img" aria-label="Árbol biselado de 15 llaves"></svg></div>
+<div class="a4l1-caja"><span class="a4l1-rot">Costo de cada acceso: barra = rotaciones reales, punto = costo amortizado (real + cambio de potencial), raya verde = cota 3(log n − log s) + 1</span>
+  <svg class="a4l1-svg" id="a4l1-hist" viewBox="0 0 640 130" role="img" aria-label="Costo real, costo amortizado y cota de cada acceso"></svg></div>
+<div class="readout texto" id="a4l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada paso del biselado es un <i>zig</i> (una rotación, solo al final), un <i>zig-zig</i> (dos rotaciones del mismo lado: primero el padre y luego el nodo) o un <i>zig-zag</i> (dos rotaciones opuestas). El potencial es Φ = Σ log₂ <i>s</i>(<i>x</i>), con <i>s</i>(<i>x</i>) el número de nodos del subárbol de <i>x</i>. «Otra semilla» cambia las llaves al azar de la secuencia.</p></div><div class="prose"><p>Los biselados tienen un costo oculto: <b>cada lectura escribe</b> en el árbol, lo que complica la concurrencia y no sirve cuando se necesita un peor caso garantizado por operación.</p></div></section>
+<section><h2>Listas de saltos: un árbol balanceado hecho con monedas</h2><div class="analogia"><b>Imagínalo así</b><p>Un metro con trenes expresos. La línea local para en todas las estaciones; una línea expresa para en una de cada dos; una súper expresa, en una de cada cuatro. Para ir lejos se toma la más rápida y se baja a una línea más lenta cuando el siguiente tramo se pasaría del destino.</p></div><div class="prose"><p>Una <b>lista de saltos</b> (<i>skip list</i>, Pugh, 1990) es una lista enlazada ordenada con carriles. Todas las llaves están en el nivel 1. Cada llave <b>sube</b> un nivel más mientras una moneda justa salga cara, así que la mitad de las llaves llegan al nivel 2, la cuarta parte al 3, y así. En cada nivel las llaves que llegaron están enlazadas entre sí.</p><ul><li><b>Buscar</b> una llave <span class="math">k</span>: se empieza en el nivel más alto, a la izquierda. Se avanza mientras la siguiente llave del nivel sea menor que <span class="math">k</span>; cuando no, se baja un nivel. En el nivel 1 se mira si la siguiente es <span class="math">k</span>.</li><li><b>Insertar</b>: se hace la misma búsqueda guardando, en cada nivel, el último nodo visitado; se tira la moneda para decidir cuántos niveles tendrá el nodo nuevo y se enlaza en cada uno de ellos, como en una lista enlazada.</li><li><b>Borrar</b>: se desenlaza de cada nivel.</li></ul><p>No hay rotaciones, ni colores, ni balance. El equilibrio lo da el azar, con la misma moneda del <a href="02-algoritmos-aleatorizados.html">capítulo 2</a>: la estructura depende solo de las monedas y no del orden de las llaves. Insertar 1, 2, 3, …, 1.000 en orden, la peor entrada para un árbol binario común, no le hace nada.</p></div><figure class="fig fig-esquema" id="04-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 370" style="min-width:800px" role="img" aria-label="Lista de saltos con los títulos 1 a 16 y las alturas que salen de la semilla 42: 1, 2, 1, 2, 2, 1, 3, 1, 3, 1, 1, 3, 2, 5, 1, 3. La búsqueda de la llave 13 empieza arriba a la izquierda: en los niveles 5 y 4 la siguiente llave es 14, que no es menor que 13, y baja; en el nivel 3 avanza por 7, 9 y 12 y baja al ver 14; en el nivel 2 y en el nivel 1 la siguiente de 12 es 13, que no es menor, y baja. Llega a 13 con 9 comparaciones." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f43-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f43-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LISTA DE SALTOS: LOS TÍTULOS 1 A 16 Y LA BÚSQUEDA DEL 13 (9 COMPARACIONES)</text>
+<text x="22" y="219" class="t t-s t-m" text-anchor="middle">N1</text>
+<line x1="114" y1="212" x2="126" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="162" y1="212" x2="174" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="210" y1="212" x2="222" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="258" y1="212" x2="270" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="306" y1="212" x2="318" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="354" y1="212" x2="366" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="402" y1="212" x2="414" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="450" y1="212" x2="462" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="498" y1="212" x2="510" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="546" y1="212" x2="558" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="594" y1="212" x2="606" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="642" y1="212" x2="654" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="690" y1="212" x2="702" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="738" y1="212" x2="750" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="786" y1="212" x2="798" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="834" y1="212" x2="846" y2="212" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="882" y1="212" x2="888" y2="212" style="stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 3"/>
+<text x="22" y="183" class="t t-s t-m" text-anchor="middle">N2</text>
+<line x1="114" y1="176" x2="174" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="210" y1="176" x2="270" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="306" y1="176" x2="318" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="354" y1="176" x2="414" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="450" y1="176" x2="510" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="546" y1="176" x2="654" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="690" y1="176" x2="702" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="738" y1="176" x2="750" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="786" y1="176" x2="846" y2="176" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="882" y1="176" x2="888" y2="176" style="stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 3"/>
+<text x="22" y="147" class="t t-s t-m" text-anchor="middle">N3</text>
+<line x1="114" y1="140" x2="414" y2="140" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="450" y1="140" x2="510" y2="140" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="546" y1="140" x2="654" y2="140" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="690" y1="140" x2="750" y2="140" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="786" y1="140" x2="846" y2="140" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="882" y1="140" x2="888" y2="140" style="stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 3"/>
+<text x="22" y="111" class="t t-s t-m" text-anchor="middle">N4</text>
+<line x1="114" y1="104" x2="750" y2="104" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="786" y1="104" x2="888" y2="104" style="stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 3"/>
+<text x="22" y="75" class="t t-s t-m" text-anchor="middle">N5</text>
+<line x1="114" y1="68" x2="750" y2="68" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="786" y1="68" x2="888" y2="68" style="stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 3"/>
+<rect x="78" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="96" y="217" class="t t-b t-s" text-anchor="middle">−∞</text>
+<rect x="126" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="144" y="217" class="t t-b t-s" text-anchor="middle">1</text>
+<rect x="174" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="192" y="217" class="t t-b t-s" text-anchor="middle">2</text>
+<rect x="222" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="240" y="217" class="t t-b t-s" text-anchor="middle">3</text>
+<rect x="270" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="288" y="217" class="t t-b t-s" text-anchor="middle">4</text>
+<rect x="318" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="336" y="217" class="t t-b t-s" text-anchor="middle">5</text>
+<rect x="366" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="384" y="217" class="t t-b t-s" text-anchor="middle">6</text>
+<rect x="414" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="432" y="217" class="t t-b t-s" text-anchor="middle">7</text>
+<rect x="462" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="480" y="217" class="t t-b t-s" text-anchor="middle">8</text>
+<rect x="510" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="528" y="217" class="t t-b t-s" text-anchor="middle">9</text>
+<rect x="558" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="576" y="217" class="t t-b t-s" text-anchor="middle">10</text>
+<rect x="606" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="624" y="217" class="t t-b t-s" text-anchor="middle">11</text>
+<rect x="654" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="672" y="217" class="t t-b t-s" text-anchor="middle">12</text>
+<rect x="702" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="720" y="217" class="t t-b t-s" text-anchor="middle">13</text>
+<rect x="750" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="768" y="217" class="t t-b t-s" text-anchor="middle">14</text>
+<rect x="798" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="816" y="217" class="t t-b t-s" text-anchor="middle">15</text>
+<rect x="846" y="198" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="864" y="217" class="t t-b t-s" text-anchor="middle">16</text>
+<rect x="78" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="96" y="181" class="t t-b t-s" text-anchor="middle">−∞</text>
+<rect x="174" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="192" y="181" class="t t-b t-s" text-anchor="middle">2</text>
+<rect x="270" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="288" y="181" class="t t-b t-s" text-anchor="middle">4</text>
+<rect x="318" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="336" y="181" class="t t-b t-s" text-anchor="middle">5</text>
+<rect x="414" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="432" y="181" class="t t-b t-s" text-anchor="middle">7</text>
+<rect x="510" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="528" y="181" class="t t-b t-s" text-anchor="middle">9</text>
+<rect x="654" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="672" y="181" class="t t-b t-s" text-anchor="middle">12</text>
+<rect x="702" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="720" y="181" class="t t-b t-s" text-anchor="middle">13</text>
+<rect x="750" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="768" y="181" class="t t-b t-s" text-anchor="middle">14</text>
+<rect x="846" y="162" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="864" y="181" class="t t-b t-s" text-anchor="middle">16</text>
+<rect x="78" y="126" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="96" y="145" class="t t-b t-s" text-anchor="middle">−∞</text>
+<rect x="414" y="126" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="432" y="145" class="t t-b t-s" text-anchor="middle">7</text>
+<rect x="510" y="126" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="528" y="145" class="t t-b t-s" text-anchor="middle">9</text>
+<rect x="654" y="126" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="672" y="145" class="t t-b t-s" text-anchor="middle">12</text>
+<rect x="750" y="126" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="768" y="145" class="t t-b t-s" text-anchor="middle">14</text>
+<rect x="846" y="126" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="864" y="145" class="t t-b t-s" text-anchor="middle">16</text>
+<rect x="78" y="90" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="96" y="109" class="t t-b t-s" text-anchor="middle">−∞</text>
+<rect x="750" y="90" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="768" y="109" class="t t-b t-s" text-anchor="middle">14</text>
+<rect x="78" y="54" width="36" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="96" y="73" class="t t-b t-s" text-anchor="middle">−∞</text>
+<rect x="750" y="54" width="36" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="768" y="73" class="t t-b t-s" text-anchor="middle">14</text>
+<line x1="96" y1="82" x2="96" y2="90" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f43-w)"/>
+<line x1="96" y1="118" x2="96" y2="126" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f43-w)"/>
+<path d="M114 130 Q264.0 112 414 130" style="fill:none;stroke:var(--warm);stroke-width:2.2" marker-end="url(#f43-w)"/>
+<path d="M450 130 Q480.0 112 510 130" style="fill:none;stroke:var(--warm);stroke-width:2.2" marker-end="url(#f43-w)"/>
+<path d="M546 130 Q600.0 112 654 130" style="fill:none;stroke:var(--warm);stroke-width:2.2" marker-end="url(#f43-w)"/>
+<line x1="672" y1="154" x2="672" y2="162" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f43-w)"/>
+<line x1="672" y1="190" x2="672" y2="198" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f43-w)"/>
+<text x="450" y="304" class="t t-s" text-anchor="middle">Cuántos niveles sube cada llave salió de tirar monedas: cara = sube un nivel, cruz = se detiene. La 14 sacó cuatro caras seguidas (altura 5).</text>
+<text x="450" y="324" class="t t-s" text-anchor="middle">Comparaciones de la búsqueda del 13: 14, 14, 7, 9, 12, 14, 13, 13 y la de igualdad final = 9. Esperado: 2 log₂ n + 2 = 10.</text>
+<text x="450" y="344" class="t t-s t-m" text-anchor="middle">Nodos por nivel: 16, 9, 5, 1, 1 (esperado n / 2^(nivel − 1): 16, 8, 4, 2, 1).</text>
+</svg></div><figcaption><b>Los títulos 1 a 16 en una lista de saltos.</b> Las alturas salen del generador del curso con semilla 42. En naranja, el camino de la búsqueda del 13: avanza por el nivel 3 (7, 9, 12), baja al ver el 14 y llega en 9 comparaciones. Los niveles 4 y 5 solo los alcanza el 14.</figcaption></figure><div class="prose"><h3>Qué se demuestra</h3><p><b>Espacio.</b> El nodo <span class="math">i</span>-ésimo tiene altura <span class="math">h</span> con probabilidad <span class="math">2^{-h}</span>, así que la altura esperada de un nodo es <span class="math">\sum_{h \ge 1} h\,2^{-h} = 2</span> y el número esperado de punteros es <span class="math">2n</span>: el doble que una lista simple.</p><p><b>Altura.</b> El número de nodos que alcanzan el nivel <span class="math">i</span> es <span class="math">n/2^{i-1}</span> en promedio. Sea <span class="math">H</span> el nivel más alto de la lista. Una llave pasa del nivel <span class="math">h</span> con probabilidad <span class="math">2^{-h}</span>, así que por la cota de la unión <span class="math">\Pr[H &gt; h] \le n\,2^{-h}</span>. Entonces, con <span class="math">L = \lceil \log_2 n \rceil</span> y <span class="math">x = L - \log_2 n \in [0, 1)</span>,</p><div class="math-display">E[H] = \sum_{h \ge 0} \Pr[H &gt; h] \;\le\; L + \sum_{h \ge L} n\,2^{-h} \;\le\; L + 2n\,2^{-L} \;=\; \log_2 n + x + 2\cdot 2^{-x} \;\le\; \log_2 n + 2,</div><p>porque la función <span class="math">x + 2\cdot 2^{-x}</span> es convexa y vale 2 en los dos extremos del intervalo. Más aún, <span class="math">\Pr[H &gt; c\log_2 n] \le n^{1-c}</span>: con probabilidad alta la altura es <span class="math">O(\log n)</span> (el mismo argumento de cota de la unión del <a href="02-algoritmos-aleatorizados.html">capítulo 2</a>).</p><p><b>Costo de buscar.</b> Pugh lo analiza <b>recorriendo la búsqueda al revés</b>: desde la llave encontrada, en el nivel 1, hacia arriba y a la izquierda. En cada nodo del camino inverso, o el nodo tiene un nivel más (lo que ocurre con probabilidad <span class="math">1/2</span> y obliga a <b>subir</b>) o no lo tiene (probabilidad <span class="math">1/2</span> y se <b>retrocede</b> a la izquierda). Sea <span class="math">C(k)</span> el número esperado de pasos para subir <span class="math">k</span> niveles. En el primer paso se sube con probabilidad <span class="math">1/2</span> y se retrocede con probabilidad <span class="math">1/2</span>:</p><div class="math-display">C(k) = 1 + \tfrac12 C(k-1) + \tfrac12 C(k) \;\Longrightarrow\; C(k) = 2 + C(k-1) \;\Longrightarrow\; C(k) = 2k.</div><p>Subir hasta el nivel <span class="math">L(n) = \log_2 n</span> cuesta entonces <span class="math">2\log_2 n</span> pasos esperados. Por encima de <span class="math">L(n)</span> hay, en promedio, <span class="math">n \cdot 2^{-L(n)} = 1</span> nodo en el nivel siguiente, y a lo sumo <span class="math">1/(1 - 1/2) = 2</span> en todos los niveles superiores juntos, lo que agrega a lo sumo 2 pasos esperados. Resultado, de Pugh:</p><div class="math-display">E[\text{pasos de una búsqueda}] \;\le\; 2\log_2 n + 2 \qquad\text{(con }p = \tfrac12\text{)}.</div><p>Con <span class="math">n = 1.000</span> la cota es 21,93. En el experimento de la práctica, con la semilla 42, la media da 20,01 (máxima de 35).</p><p>Una advertencia: la cota vale contra un <b>adversario ciego</b> (<i>oblivious adversary</i>), que no ve las monedas; quien las ve puede armar consultas lentas, como con el hashing universal del <a href="03-hashing-avanzado.html">capítulo 3</a>.</p></div><div class="lab" id="04-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Lista de saltos: inserta llaves, mira los niveles que salen al azar y la búsqueda que baja por ellos</h3></div><p class="hint">La lista empieza con los títulos 1 a 16, con las alturas de la figura (1, 2, 1, 2, 2, 1, 3, 1, 3, 1, 1, 3, 2, 5, 1, 3). Escribe una llave y pulsa «Insertar»: la lectura dice qué monedas salieron. Pulsa «Buscar» (o «Paso de la búsqueda») para ver el camino naranja, con cada comparación explicada. La segunda gráfica compara las llaves de cada nivel con lo esperado, <span class="math">n/2^{i-1}</span>. Pulsa «Experimento: 1.000 títulos» para insertar 1.000 llaves en orden y medir la búsqueda en promedio contra la cota <span class="math">2\log_2 n + 2</span>; con la semilla 42 salen 13 niveles y 20,01 comparaciones en promedio. «Otra semilla» cambia las monedas.</p><style>
+[id="04-lab-2"] .a4l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="04-lab-2"] .a4l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="04-lab-2"] .a4l2-fila{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+[id="04-lab-2"] .a4l2-fila label{display:grid;gap:3px;font:600 .8rem var(--f-display);color:var(--muted)}
+[id="04-lab-2"] .a4l2-fila input[type=number]{width:5.2rem;font:600 .95rem var(--f-mono);padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+[id="04-lab-2"] svg.a4l2-svg{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
+</style>
+<div class="a4l2-fila">
+  <label>Llave (1 a 99)
+    <input type="number" id="a4l2-llave" min="1" max="99" value="13" aria-label="Llave a insertar o buscar"></label>
+</div>
+<div class="btns" role="group" aria-label="Control de la lista de saltos">
+  <button type="button" class="primary" id="a4l2-ins">Insertar</button>
+  <button type="button" id="a4l2-paso">Paso de la búsqueda</button>
+  <button type="button" id="a4l2-play" aria-pressed="false">Buscar</button>
+  <button type="button" id="a4l2-exp">Experimento: 1.000 títulos</button>
+  <button type="button" id="a4l2-sem">Otra semilla</button>
+  <button type="button" id="a4l2-rs">Reiniciar</button>
+</div>
+<div class="a4l2-caja"><span class="a4l2-rot">La lista: cada columna es una llave y su altura salió de tirar monedas (en naranja, el camino de la búsqueda)</span>
+  <svg class="a4l2-svg" id="a4l2-svg" viewBox="0 0 640 220" role="img" aria-label="Lista de saltos con sus niveles"></svg></div>
+<div class="a4l2-caja"><span class="a4l2-rot" id="a4l2-tit">Llaves por nivel: barras = lista actual, raya naranja = lo esperado, n / 2^(nivel − 1)</span>
+  <svg class="a4l2-svg" id="a4l2-niv" viewBox="0 0 640 150" role="img" aria-label="Número de llaves en cada nivel contra el valor esperado"></svg></div>
+<div class="readout texto" id="a4l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada llave nueva sube un nivel mientras una moneda justa (el generador mulberry32 del curso, semilla 42) saque cara. La búsqueda empieza arriba a la izquierda: avanza mientras la siguiente llave del nivel sea menor y baja un nivel cuando no. El dibujo admite hasta 24 llaves; el experimento de 1.000 usa otra lista, sin dibujo.</p></div><div class="prose"><p>La lista de saltos sirve cuando se necesita un índice ordenado en memoria con muchos hilos: sus actualizaciones tocan pocos punteros vecinos y son más fáciles de hacer concurrentes que las rotaciones de un árbol. La usan el tipo de conjuntos ordenados de Redis, la <code>ConcurrentSkipListMap</code> de Java y la memoria de escritura (<i>memtable</i>) de LevelDB.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Construye una lista de saltos con las monedas del curso y mide la búsqueda contra la cota</h3></div><p>Usa la carpeta <code>avanzados</code> del capítulo 1, con su entorno virtual y el archivo <code>biblioteca.py</code>. Activa el entorno (si ya está activo, sáltate este paso):</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>cd $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>saltos.py</code> en esa carpeta:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""saltos.py: una lista de saltos (Pugh, 1990) para el índice de títulos de la biblioteca.</span>
+<span class="ln"></span>
+<span class="ln">Cada llave sube de nivel mientras una moneda justa (el mulberry32 del curso) saque cara.</span>
+<span class="ln">Uso: python saltos.py</span>
+<span class="ln">"""</span>
+<span class="ln">import math</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import azar</span>
+<span class="ln"></span>
+<span class="ln">P = 0.5          # probabilidad de subir un nivel más</span>
+<span class="ln">MAX_NIVEL = 32   # tope de niveles (de sobra para 2^32 llaves)</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">class Nodo:</span>
+<span class="ln">    __slots__ = ("llave", "sig")</span>
+<span class="ln"></span>
+<span class="ln">    def __init__(self, llave, nivel):</span>
+<span class="ln">        self.llave = llave</span>
+<span class="ln">        self.sig = [None] * nivel   # sig[i] = siguiente nodo en el nivel i</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">class ListaDeSaltos:</span>
+<span class="ln">    def __init__(self, r=None):</span>
+<span class="ln">        self.r = r or azar(42)</span>
+<span class="ln">        self.cabeza = Nodo(None, MAX_NIVEL)</span>
+<span class="ln">        self.niveles = 1</span>
+<span class="ln">        self.n = 0</span>
+<span class="ln"></span>
+<span class="ln">    def nivel_al_azar(self):</span>
+<span class="ln">        h = 1</span>
+<span class="ln">        while h &lt; MAX_NIVEL and self.r() &lt; P:</span>
+<span class="ln">            h += 1</span>
+<span class="ln">        return h</span>
+<span class="ln"></span>
+<span class="ln">    def _predecesores(self, llave):</span>
+<span class="ln">        """Baja desde el nivel más alto; devuelve el último nodo con llave menor en cada nivel</span>
+<span class="ln">        y el número de comparaciones con llaves."""</span>
+<span class="ln">        previo = [self.cabeza] * MAX_NIVEL</span>
+<span class="ln">        x, pasos = self.cabeza, 0</span>
+<span class="ln">        for i in range(self.niveles - 1, -1, -1):</span>
+<span class="ln">            while x.sig[i] is not None:</span>
+<span class="ln">                pasos += 1</span>
+<span class="ln">                if x.sig[i].llave &lt; llave:</span>
+<span class="ln">                    x = x.sig[i]</span>
+<span class="ln">                else:</span>
+<span class="ln">                    break</span>
+<span class="ln">            previo[i] = x</span>
+<span class="ln">        return previo, pasos</span>
+<span class="ln"></span>
+<span class="ln">    def buscar(self, llave):</span>
+<span class="ln">        previo, pasos = self._predecesores(llave)</span>
+<span class="ln">        x = previo[0].sig[0]</span>
+<span class="ln">        return (x is not None and x.llave == llave), pasos + 1   # +1: la comparación de igualdad</span>
+<span class="ln"></span>
+<span class="ln">    def insertar(self, llave):</span>
+<span class="ln">        previo, _ = self._predecesores(llave)</span>
+<span class="ln">        x = previo[0].sig[0]</span>
+<span class="ln">        if x is not None and x.llave == llave:</span>
+<span class="ln">            return x</span>
+<span class="ln">        h = self.nivel_al_azar()</span>
+<span class="ln">        self.niveles = max(self.niveles, h)</span>
+<span class="ln">        nuevo = Nodo(llave, h)</span>
+<span class="ln">        for i in range(h):</span>
+<span class="ln">            nuevo.sig[i] = previo[i].sig[i]</span>
+<span class="ln">            previo[i].sig[i] = nuevo</span>
+<span class="ln">        self.n += 1</span>
+<span class="ln">        return nuevo</span>
+<span class="ln"></span>
+<span class="ln">    def alturas(self):</span>
+<span class="ln">        """Altura de cada nodo, en el orden de las llaves."""</span>
+<span class="ln">        out, x = [], self.cabeza.sig[0]</span>
+<span class="ln">        while x is not None:</span>
+<span class="ln">            out.append((x.llave, len([s for s in x.sig])))</span>
+<span class="ln">            x = x.sig[0]</span>
+<span class="ln">        return out</span>
+<span class="ln"></span>
+<span class="ln">    def nodos_por_nivel(self):</span>
+<span class="ln">        cuenta = [0] * self.niveles</span>
+<span class="ln">        for _, h in self.alturas():</span>
+<span class="ln">            for i in range(h):</span>
+<span class="ln">                cuenta[i] += 1</span>
+<span class="ln">        return cuenta</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">if __name__ == "__main__":</span>
+<span class="ln">    # 1) Dieciséis títulos, del 1 al 16, insertados en orden</span>
+<span class="ln">    chica = ListaDeSaltos(azar(42))</span>
+<span class="ln">    for t in range(1, 17):</span>
+<span class="ln">        chica.insertar(t)</span>
+<span class="ln">    print("Títulos 1..16, alturas:", " ".join(f"{k}:{h}" for k, h in chica.alturas()))</span>
+<span class="ln">    print("Nodos por nivel:", chica.nodos_por_nivel())</span>
+<span class="ln">    print("Buscar el 13:", chica.buscar(13))</span>
+<span class="ln"></span>
+<span class="ln">    # 2) Mil títulos, también en orden creciente (el peor caso de un árbol sin balancear)</span>
+<span class="ln">    N = 1000</span>
+<span class="ln">    L = ListaDeSaltos(azar(42))</span>
+<span class="ln">    for t in range(1, N + 1):</span>
+<span class="ln">        L.insertar(t)</span>
+<span class="ln">    print(f"\n{N} títulos en orden creciente")</span>
+<span class="ln">    print("Niveles:", L.niveles, " cota esperada log2(n) + 2 =", round(math.log2(N) + 2, 2))</span>
+<span class="ln">    print("Nodos por nivel:", L.nodos_por_nivel())</span>
+<span class="ln">    pasos = [L.buscar(t)[1] for t in range(1, N + 1)]</span>
+<span class="ln">    print("Comparaciones por búsqueda: media", round(sum(pasos) / N, 2), " máxima", max(pasos),</span>
+<span class="ln">          " cota esperada 2 log2(n) + 2 =", round(2 * math.log2(N) + 2, 2))</span>
+<span class="ln">    print("Un árbol binario sin balancear, con esa misma entrada, tendría altura", N)</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 105 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>py saltos.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 saltos.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> con los títulos 1 a 16 las alturas son <code>1:1 2:2 3:1 4:2 5:2 6:1 7:3 8:1 9:3 10:1 11:1 12:3 13:2 14:5 15:1 16:3</code> (las de la figura), con 16, 9, 5, 1 y 1 nodos por nivel, y buscar el 13 cuesta 9 comparaciones. Con 1.000 títulos en orden creciente salen 13 niveles (la cota esperada es 11,97: el máximo de las alturas es una variable aleatoria y puede quedar un poco encima) y 1.000, 483, 253, 126, 68, 28, 14, 9, 2, 2, 1, 1 y 1 nodos por nivel, muy cerca de <span class="math">1.000/2^{i-1}</span>. La búsqueda cuesta 20,01 comparaciones en promedio y 35 en el peor caso, contra una cota esperada de 21,93: el árbol sin balancear de la misma entrada tendría altura 1.000. Cambia la semilla en <code>ListaDeSaltos(azar(42))</code> y verás que las cifras se mueven poco: la garantía es de la esperanza, no de una semilla.</p></div></section>
+<section><h2>Árboles de van Emde Boas: operaciones en O(log log u)</h2><div class="analogia"><b>Imagínalo así</b><p>Buscar un nombre en una agenda partida en secciones. Si el número de teléfono tiene 8 cifras, las 4 primeras eligen la hoja y las 4 últimas el renglón dentro de ella. Cada hoja es otra agenda más chica, que se parte igual. En vez de preguntar «¿mayor o menor?» treinta veces (una búsqueda binaria sobre <span class="math">2^{32}</span> identificadores), se parte el número por la mitad de sus <b>bits</b> cinco veces.</p></div><div class="prose"><p>Los árboles binarios de búsqueda comparan llaves y no pueden bajar de <span class="math">\Omega(\log n)</span> comparaciones. Pero las llaves de la biblioteca son enteros: los identificadores de título caben en <span class="math">u</span> valores posibles, por ejemplo <span class="math">u = 2^{32}</span>. Con enteros se puede <b>indexar</b> en vez de comparar. El <b>árbol de van Emde Boas</b> (<i>van Emde Boas tree</i>, 1975) guarda un subconjunto de <span class="math">\{0, 1, \dots, u-1\}</span> y responde <code>miembro</code>, <code>insertar</code>, <code>borrar</code>, <code>mínimo</code>, <code>máximo</code>, <b>predecesor</b> y <b>sucesor</b> (el elemento anterior y el siguiente del conjunto) en <span class="math">O(\log\log u)</span>. Para <span class="math">u = 2^{32}</span>, <span class="math">\log_2\log_2 u = 5</span>.</p><p>La estructura para el universo <span class="math">u</span> guarda:</p><ul><li><code>min</code> y <code>max</code> como campos propios. Es el truco central: el <code>min</code> queda <b>fuera</b> de la parte recursiva y no se vuelve a guardar en los grupos; el <code>max</code> se guarda además como campo, pero sigue dentro de su grupo.</li><li><span class="math">\sqrt{u}</span> <b>grupos</b> (<i>clusters</i>), cada uno una estructura de van Emde Boas de universo <span class="math">\sqrt{u}</span>. Un valor <span class="math">x</span> vive en el grupo <span class="math">\text{alto}(x) = \lfloor x/\sqrt u\rfloor</span>, en la posición <span class="math">\text{bajo}(x) = x \bmod \sqrt u</span>. Con bits, es partir los <span class="math">\log_2 u</span> bits de <span class="math">x</span> en una mitad alta y una baja.</li><li>un <b>resumen</b> (<i>summary</i>), otra estructura de universo <span class="math">\sqrt{u}</span> que dice cuáles grupos no están vacíos.</li></ul></div><figure class="fig fig-esquema" id="04-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 460" style="min-width:820px" role="img" aria-label="Árbol de van Emde Boas de universo u = 16 con el conjunto {2, 3, 4, 5, 7, 14, 15}. La estructura raíz guarda el mínimo 2, que no se repite en los grupos, y el máximo 15, que además sigue en su grupo, un resumen de universo 4 con los grupos no vacíos {0, 1, 3} y cuatro grupos de universo 4. El grupo 0 guarda el 3 (el 2 es el mínimo de toda la estructura y no se repite); el grupo 1 tiene mínimo 4, máximo 7 y el 5 como resto; el grupo 2 está vacío; el grupo 3 tiene mínimo 14, máximo 15. Cada grupo y el resumen son estructuras de van Emde Boas de universo 4." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f44-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">VAN EMDE BOAS: u = 16 SE PARTE EN UN RESUMEN Y CUATRO GRUPOS DE UNIVERSO √u = 4</text>
+<rect x="20" y="40" width="860" height="62" rx="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="450" y="62" class="t t-b" text-anchor="middle">vEB(16) para S = {2, 3, 4, 5, 7, 14, 15}</text>
+<text x="450" y="82" class="t t-mono t-s" text-anchor="middle">mín = 2 (solo aquí)   ·   máx = 15 (copia: sigue en su grupo)</text>
+<text x="450" y="96" class="t t-s t-m" text-anchor="middle">x = 4·alto + bajo  →  alto(x) = ⌊x / 4⌋ elige el grupo,  bajo(x) = x mod 4 la posición en él</text>
+<rect x="330" y="130" width="240" height="74" rx="8" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<text x="450" y="150" class="t t-b t-s" text-anchor="middle">resumen: vEB(4) con los grupos no vacíos</text>
+<text x="450" y="170" class="t t-mono t-b" text-anchor="middle">{0, 1, 3}</text>
+<text x="450" y="190" class="t t-mono t-s" text-anchor="middle">mín = 0 · máx = 3</text>
+<line x1="450" y1="102" x2="450" y2="130" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f44-m)"/>
+<rect x="20" y="250" width="200" height="110" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="120" y="270" class="t t-b t-s" text-anchor="middle">grupo 0: valores 0 a 3</text>
+<text x="120" y="290" class="t t-s t-m" text-anchor="middle">vEB(4)</text>
+<text x="120" y="312" class="t t-mono t-s" text-anchor="middle">mín = 3 · máx = 3</text>
+<text x="120" y="332" class="t t-s" text-anchor="middle">resto: { }  (un solo elemento)</text>
+<line x1="450" y1="204" x2="120" y2="250" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3"/>
+<rect x="240" y="250" width="200" height="110" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="340" y="270" class="t t-b t-s" text-anchor="middle">grupo 1: valores 4 a 7</text>
+<text x="340" y="290" class="t t-s t-m" text-anchor="middle">vEB(4)</text>
+<text x="340" y="312" class="t t-mono t-s" text-anchor="middle">mín = 4 · máx = 7</text>
+<text x="340" y="332" class="t t-s" text-anchor="middle">resto: {1, 3}  (el 5 y el 7)</text>
+<line x1="450" y1="204" x2="340" y2="250" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3"/>
+<rect x="460" y="250" width="200" height="110" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="560" y="270" class="t t-b t-s" text-anchor="middle">grupo 2: valores 8 a 11</text>
+<text x="560" y="290" class="t t-s t-m" text-anchor="middle">vEB(4)</text>
+<text x="560" y="312" class="t t-mono t-s" text-anchor="middle">vacío</text>
+<text x="560" y="332" class="t t-s" text-anchor="middle">mín = nulo</text>
+<line x1="450" y1="204" x2="560" y2="250" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3"/>
+<rect x="680" y="250" width="200" height="110" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="780" y="270" class="t t-b t-s" text-anchor="middle">grupo 3: valores 12 a 15</text>
+<text x="780" y="290" class="t t-s t-m" text-anchor="middle">vEB(4)</text>
+<text x="780" y="312" class="t t-mono t-s" text-anchor="middle">mín = 14 · máx = 15</text>
+<text x="780" y="332" class="t t-s" text-anchor="middle">resto: {3}  (el 15)</text>
+<line x1="450" y1="204" x2="780" y2="250" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3"/>
+<rect x="80" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="100" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="120" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="140" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1"/>
+<rect x="300" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1"/>
+<rect x="320" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1"/>
+<rect x="340" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="360" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1"/>
+<rect x="520" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="540" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="560" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="580" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="740" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="760" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1"/>
+<rect x="780" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1"/>
+<rect x="800" y="342" width="20" height="14" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1"/>
+<text x="450" y="376" class="t t-s t-m" text-anchor="middle">Las casillas de cada grupo muestran su contenido real (1 = presente).</text>
+<text x="450" y="396" class="t t-s" text-anchor="middle">Buscar el sucesor de 5: se mira el grupo 1 (alto(5) = 1). Su máximo es 7 &gt; 5, así que el sucesor está ahí y es el 7: una sola llamada recursiva, sobre un universo de √u.</text>
+<text x="450" y="414" class="t t-s" text-anchor="middle">Si el grupo no tuviera sucesor, se le pide al resumen el siguiente grupo no vacío y se toma el mínimo de ese grupo: también una sola llamada recursiva (la otra no ocurre).</text>
+<text x="450" y="436" class="t t-b t-mono" text-anchor="middle" style="fill:var(--good)">T(u) = T(√u) + O(1)  →  con u = 2^m: S(m) = S(m/2) + O(1) = O(log m) = O(log log u)</text>
+</svg></div><figcaption><b>Van Emde Boas con <span class="math">u = 16</span> y <span class="math">S = \{2, 3, 4, 5, 7, 14, 15\}</span>.</b> El 2 (el mínimo) vive solo arriba y el 15 (el máximo) está arriba y también en su grupo; los grupos cubren de a 4 valores y el resumen anota los grupos no vacíos: <span class="math">\{0, 1, 3\}</span>. Cada grupo y el resumen son estructuras de universo 4 que se parten igual.</figcaption></figure><div class="prose"><p>Las operaciones hacen <b>a lo sumo una llamada recursiva que no sea trivial</b>, y por eso el costo es doble logarítmico:</p><ul><li><code>miembro(x)</code>: si <span class="math">x</span> es el <code>min</code> o el <code>max</code>, sí; si no, se pregunta al grupo <code>alto(x)</code> por <code>bajo(x)</code>. Una llamada.</li><li><code>insertar(x)</code>: si la estructura está vacía, se anota como <code>min</code> y <code>max</code> en tiempo constante. Si no, si <span class="math">x</span> es menor que <code>min</code>, se intercambian (el viejo mínimo es el que baja a los grupos). Si el grupo de <span class="math">x</span> estaba vacío hay que avisarle al <b>resumen</b> (una llamada recursiva) pero entonces la inserción en el grupo vacío es de tiempo constante, porque solo anota su <code>min</code> y <code>max</code>. Si el grupo ya tenía elementos, solo se llama al grupo (una llamada). Nunca se llaman las dos.</li><li><code>sucesor(x)</code>: si <span class="math">x &lt;</span> <code>min</code>, es el <code>min</code>. Si no, se mira el <code>max</code> del grupo de <span class="math">x</span>: si <code>bajo(x)</code> es menor, el sucesor está en el mismo grupo (una llamada al grupo); si no, se le pide al resumen el siguiente grupo no vacío (una llamada al resumen) y su <code>min</code> es la respuesta, en tiempo constante. En el ejemplo de la figura, el sucesor de 5 es 7 (se queda en el grupo 1) y el sucesor de 7 es 14 (salta, por el resumen, al grupo 3).</li><li><code>borrar</code> usa el mismo truco: al borrar el <code>min</code> se baja a buscar el siguiente en el grupo mínimo y se vuelve a poner arriba.</li></ul><p><b>El costo.</b> Sea <span class="math">T(u)</span> el costo en el peor caso. Con una sola llamada sobre un universo de raíz cuadrada y trabajo constante,</p><div class="math-display">T(u) \le T(\sqrt u) + O(1).</div><p>Con <span class="math">m = \log_2 u</span> y <span class="math">S(m) = T(2^m)</span>, la recurrencia es <span class="math">S(m) \le S(m/2) + c</span>. Cada vez el exponente se parte por la mitad: después de <span class="math">j</span> pasos queda un universo de <span class="math">2^{m/2^j}</span> valores y el caso base (<span class="math">u = 2</span>) llega cuando <span class="math">m/2^j = 1</span>, es decir <span class="math">j = \log_2 m</span>. Entonces <span class="math">S(m) \le c\log_2 m + O(1)</span> y</p><div class="math-display">T(u) = O(\log\log u).</div><p><b>El precio es el espacio.</b> Con arreglos para los <span class="math">\sqrt u</span> grupos, la estructura ocupa <span class="math">\Theta(u)</span> palabras: <span class="math">2^{32}</span> posiciones para 75.000 títulos. Guardando solo los grupos que existen en una tabla hash (<a href="03-hashing-avanzado.html">capítulo 3</a>) el espacio baja a <span class="math">O(n \log\log u)</span>, a costa de un tiempo esperado. Para llegar a <span class="math">O(n)</span> esperado, los <i>y-fast tries</i> de Willard (1983) agrupan las llaves en cubos de tamaño cercano a <span class="math">\log u</span> y guardan en la estructura solo un representante por cubo. Casi no se usan tal cual: las constantes son grandes y un árbol B gana para <span class="math">n</span> moderado. Su valor es la idea de <b>partir un problema de tamaño <span class="math">u</span> en subproblemas de tamaño <span class="math">\sqrt u</span></b>, que reaparece en la última sección.</p></div></section>
+<section><h2>Estructuras persistentes: copiar el camino y compartir el resto</h2><div class="analogia"><b>Imagínalo así</b><p>El historial de un documento compartido. Cada vez que alguien guarda un cambio no se copia el libro entero: se escribe solo la página nueva y las demás se señalan. Con una sola cadena de «página 1 del 12 de enero, página 2 del 3 de marzo…» se reconstruye cualquier fecha del pasado. Git hace exactamente eso con las carpetas.</p></div><div class="prose"><p>Una estructura de datos <b>efímera</b> (<i>ephemeral</i>) olvida su pasado: después de una actualización, la versión anterior se perdió. Una estructura <b>persistente</b> (<i>persistent data structure</i>) conserva todas sus versiones. Hay grados: en la <b>persistencia parcial</b> se consulta cualquier versión pero se actualiza solo la última; en la <b>persistencia total</b> (<i>full persistence</i>) se puede actualizar cualquier versión y las versiones forman un árbol; en la <b>confluente</b> (<i>confluent persistence</i>) hay además una operación que combina versiones. En Biblioteca Ejemplo sirve para que un lector con una consulta abierta siga viendo el catálogo tal como estaba cuando empezó, mientras entran los libros nuevos.</p><p>La técnica más simple es la <b>copia del camino</b> (<i>path copying</i>), la de los lenguajes funcionales. Un árbol de búsqueda se actualiza sin tocar ningún nodo existente: se <b>copian</b> los nodos del camino desde la raíz hasta el punto del cambio y se <b>comparten</b> todos los demás. La raíz nueva es la nueva versión, y la raíz vieja sigue apuntando a un árbol intacto.</p></div><figure class="fig fig-esquema" id="04-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 450" style="min-width:800px" role="img" aria-label="Persistencia por copia del camino. La versión 7 es el árbol de siete llaves 8, 4, 12, 2, 6, 10, 14. Insertar el 5 crea la versión 8 copiando solo el camino de la raíz a donde va el 5: se copian 8, 4 y 6 y se crea el nodo 5, cuatro nodos nuevos. Los nodos 2, 12, 10 y 14 se comparten: los nodos nuevos apuntan a ellos. La raíz de la versión 7 sigue apuntando al árbol viejo, que no cambió." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f45-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f45-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f45-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">PERSISTENCIA POR COPIA DEL CAMINO: INSERTAR EL 5 EN LA VERSIÓN 7 CREA LA VERSIÓN 8</text>
+<line x1="330" y1="90" x2="200" y2="170" style="stroke:var(--warm);stroke-width:2.2"/>
+<line x1="330" y1="90" x2="460" y2="170" style="stroke:var(--warm);stroke-width:2.2"/>
+<line x1="200" y1="170" x2="130" y2="250" style="stroke:var(--warm);stroke-width:2.2"/>
+<line x1="200" y1="170" x2="270" y2="250" style="stroke:var(--warm);stroke-width:2.2"/>
+<line x1="270" y1="250" x2="230" y2="330" style="stroke:var(--warm);stroke-width:2.2"/>
+<line x1="460" y1="170" x2="400" y2="250" style="stroke:var(--muted);stroke-width:1.5"/>
+<line x1="460" y1="170" x2="520" y2="250" style="stroke:var(--muted);stroke-width:1.5"/>
+<circle cx="330" cy="90" r="17" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.4"/>
+<text x="330" y="94.5" class="t t-b" text-anchor="middle">8′</text>
+<circle cx="200" cy="170" r="17" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.4"/>
+<text x="200" y="174.5" class="t t-b" text-anchor="middle">4′</text>
+<circle cx="460" cy="170" r="17" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+<text x="460" y="174.5" class="t t-b" text-anchor="middle">12</text>
+<circle cx="130" cy="250" r="17" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+<text x="130" y="254.5" class="t t-b" text-anchor="middle">2</text>
+<circle cx="270" cy="250" r="17" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.4"/>
+<text x="270" y="254.5" class="t t-b" text-anchor="middle">6′</text>
+<circle cx="400" cy="250" r="17" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+<text x="400" y="254.5" class="t t-b" text-anchor="middle">10</text>
+<circle cx="520" cy="250" r="17" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+<text x="520" y="254.5" class="t t-b" text-anchor="middle">14</text>
+<circle cx="230" cy="330" r="17" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.4"/>
+<text x="230" y="334.5" class="t t-b" text-anchor="middle">5</text>
+<line x1="720" y1="90" x2="640" y2="170" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 3"/>
+<line x1="640" y1="170" x2="700" y2="250" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 3"/>
+<circle cx="720" cy="90" r="17" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="720" y="94.5" class="t t-b" text-anchor="middle">8</text>
+<circle cx="640" cy="170" r="17" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="640" y="174.5" class="t t-b" text-anchor="middle">4</text>
+<circle cx="700" cy="250" r="17" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="700" y="254.5" class="t t-b" text-anchor="middle">6</text>
+<path d="M706 102 Q560 130 474 156" style="fill:none;stroke:var(--muted);stroke-width:1.3;stroke-dasharray:4 3" marker-end="url(#f45-m)"/>
+<path d="M624 178 Q430 330 142 264" style="fill:none;stroke:var(--muted);stroke-width:1.3;stroke-dasharray:4 3" marker-end="url(#f45-m)"/>
+<text x="720" y="62" class="t t-s t-b" text-anchor="middle">raíz de la versión 7</text>
+<line x1="720" y1="66" x2="720" y2="72" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f45-m)"/>
+<text x="330" y="56" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">raíz de la versión 8</text>
+<line x1="330" y1="60" x2="330" y2="70" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f45-w)"/>
+<text x="730" y="292" class="t t-s t-m" text-anchor="middle">camino viejo: no se toca</text>
+<rect x="580" y="320" width="300" height="84" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<circle cx="602" cy="340" r="8" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2"/>
+<text x="618" y="344" class="t t-s" text-anchor="start">nodo nuevo: 4 (el camino 8, 4, 6 y el 5)</text>
+<circle cx="602" cy="362" r="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="618" y="366" class="t t-s" text-anchor="start">nodo compartido: 2, 12, 10 y 14</text>
+<circle cx="602" cy="384" r="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:2"/>
+<text x="618" y="388" class="t t-s" text-anchor="start">nodo viejo, solo de la versión 7</text>
+<text x="20" y="432" class="t t-s" text-anchor="start">Costo de cada operación: el largo del camino, O(log n) en un árbol equilibrado. Guardar 8 versiones copiando todo habría costado 36 nodos; así son 21.</text>
+</svg></div><figcaption><b>Insertar el 5 en la versión 7.</b> Se copian la raíz 8, el 4 y el 6 (los nodos naranja con un apóstrofo) y se crea el 5: cuatro nodos nuevos. Los nodos 2, 12, 10 y 14 (azul) los comparten las dos versiones. El camino viejo (a la derecha) queda intacto, con la raíz de la versión 7.</figcaption></figure><div class="prose"><p>El costo de cada actualización es el largo del camino, <span class="math">O(h)</span> en tiempo <b>y en espacio</b>; en un árbol balanceado, <span class="math">O(\log n)</span>. Con <span class="math">m</span> actualizaciones sobre un árbol que empezó con <span class="math">n</span> nodos se guardan <span class="math">O(n + m\log n)</span> nodos, y no <span class="math">O(mn)</span> como si se copiara el árbol cada vez. Acceder a la versión <span class="math">v</span> es <span class="math">O(1)</span> para encontrar su raíz y luego una búsqueda normal.</p><p>Para estructuras que no son árboles hay métodos generales. Con <b>nodos gordos</b> (<i>fat nodes</i>) cada campo guarda su historia como pares (versión, valor). Driscoll, Sarnak, Sleator y Tarjan (1986; versión de revista, 1989) dieron la <b>copia de nodos</b> (<i>node copying</i>): cada nodo guarda unas pocas casillas de modificación con la versión de cada cambio de puntero, y al llenarse se copia el nodo. Con un argumento de potencial (el <a href="01-analisis-amortizado.html">capítulo 1</a>) demostraron que toda estructura de punteros con grado de entrada acotado se vuelve persistente con <span class="math">O(1)</span> de tiempo y espacio amortizados por actualización; la demostración completa está en el artículo. Aquí basta con la copia del camino.</p></div><div class="lab" id="04-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Persistencia: modifica un árbol y navega entre sus versiones, con los nodos compartidos marcados</h3></div><p class="hint">El laboratorio empieza con las siete versiones que salen de insertar 8, 4, 12, 2, 6, 10 y 14. Escribe una llave y pulsa «Insertar» o «Borrar»: se crea una versión nueva a partir de la que estás mirando. Mueve el deslizador para recorrer las versiones. En el árbol, los nodos naranja son los que creó esa versión y los azul son compartidos con versiones anteriores; la leyenda de abajo dice cuál versión creó cada uno. En el almacén están todos los nodos guardados. Prueba insertar el 5 (4 nodos nuevos, 21 en total contra 36 copiando todo), borrar el 8 (2 nodos nuevos) y abrir una rama: vuelve a la versión 3 y haz otra inserción.</p><style>
+[id="04-lab-3"] .a4l3-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="04-lab-3"] .a4l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="04-lab-3"] .a4l3-fila{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+[id="04-lab-3"] .a4l3-fila label{display:grid;gap:3px;font:600 .8rem var(--f-display);color:var(--muted)}
+[id="04-lab-3"] .a4l3-fila input[type=number]{width:5.2rem;font:600 .95rem var(--f-mono);padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+[id="04-lab-3"] .a4l3-fila input[type=range]{width:min(100%,260px)}
+[id="04-lab-3"] svg.a4l3-svg{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
+[id="04-lab-3"] .a4l3-alm{display:flex;flex-wrap:wrap;gap:4px}
+[id="04-lab-3"] .a4l3-alm span{font:600 .72rem var(--f-mono);padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:var(--paper);color:var(--muted)}
+[id="04-lab-3"] .a4l3-alm span.en{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+[id="04-lab-3"] .a4l3-alm span.nu{border-color:var(--warm);background:var(--warm-soft);color:var(--ink)}
+</style>
+<div class="a4l3-fila">
+  <label>Llave (1 a 99)
+    <input type="number" id="a4l3-llave" min="1" max="99" value="5" aria-label="Llave"></label>
+  <label>Versión que miras: <b id="a4l3-vn">0</b>
+    <input type="range" id="a4l3-ver" min="0" max="0" value="0" aria-label="Versión del árbol"></label>
+</div>
+<div class="btns" role="group" aria-label="Control de las versiones">
+  <button type="button" class="primary" id="a4l3-ins">Insertar</button>
+  <button type="button" id="a4l3-del">Borrar</button>
+  <button type="button" id="a4l3-prev">‹ Versión anterior</button>
+  <button type="button" id="a4l3-sig">Versión siguiente ›</button>
+  <button type="button" id="a4l3-rs">Reiniciar</button>
+</div>
+<div class="a4l3-caja"><span class="a4l3-rot">La versión elegida (naranja: nodos creados por esa versión; azul: nodos compartidos con versiones anteriores; debajo, la versión que creó cada nodo)</span>
+  <svg class="a4l3-svg" id="a4l3-svg" viewBox="0 0 640 220" role="img" aria-label="Árbol de la versión elegida con sus nodos nuevos y compartidos"></svg></div>
+<div class="a4l3-caja"><span class="a4l3-rot">El almacén: todos los nodos guardados, en orden de creación (clave y versión que lo creó)</span>
+  <div class="a4l3-alm" id="a4l3-alm" aria-label="Todos los nodos guardados"></div></div>
+<div class="readout texto" id="a4l3-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada operación copia solo el camino de la raíz al nodo que cambia y comparte todo lo demás; los nodos viejos nunca se modifican. Las operaciones parten de la versión que estás mirando, así que se pueden abrir ramas (persistencia total). El árbol de este laboratorio no se equilibra: con llaves en orden creciente el camino, y la copia, crece.</p></div></section>
+<section><h2>El modelo de memoria externa: árboles B y algoritmos ajenos a la caché (la caché por dentro está en Arquitectura del computador)</h2><div class="analogia"><b>Imagínalo así</b><p>Una bodega y un mostrador. Ir a la bodega cuesta un viaje, así que no se trae una sola caja de cada cosa: se trae el carro entero, con lo que probablemente se necesite junto. Contar cuántas veces se lleva algo a la bodega importa más que contar cuántas veces se mira algo en el mostrador.</p></div><div class="prose"><p>El modelo de costo de los capítulos anteriores, contar operaciones, deja de ser fiel cuando los datos no caben en la memoria rápida. La jerarquía de memoria (<a href="https://aaramirez.github.io/arquitectura-del-computador/11-jerarquia-de-memoria.html" target="_blank" rel="noopener">Jerarquía de memoria</a> y <a href="https://aaramirez.github.io/arquitectura-del-computador/12-la-cache.html" target="_blank" rel="noopener">La caché</a>, en Arquitectura del computador) transfiere datos de a <b>bloques</b>, y una lectura de disco cuesta como cientos de miles de accesos a memoria. El <b>modelo de memoria externa</b> o de entrada/salida (E/S, <i>external memory model</i>, Aggarwal y Vitter, 1988) cuenta solo esas transferencias: una memoria rápida de <span class="math">M</span> palabras, un disco enorme, bloques de <span class="math">B</span> palabras, y cada lectura o escritura de un bloque cuesta 1.</p></div><figure class="fig fig-comparacion" id="04-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:840px" role="img" aria-label="Memoria externa. A la izquierda, el modelo: un procesador con memoria rápida de M palabras y un disco que se lee por bloques de B palabras; solo se cuentan las transferencias. En el centro, un árbol B con 100 llaves por nodo: para 75.000 títulos tiene tres niveles, tres lecturas de disco, contra unas 17 de un árbol binario. A la derecha, la disposición de van Emde Boas de un árbol de 15 nodos: el árbol se parte por la mitad de su altura y cada trozo se guarda contiguo; con bloques de 3 nodos, una búsqueda de la raíz a la hoja 14 toca 2 bloques, contra 3 de la disposición por niveles." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f46-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">MEMORIA EXTERNA: SE CUENTAN LAS LECTURAS DE BLOQUES, NO LAS OPERACIONES</text>
+<rect x="20" y="40" width="270" height="400" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="155" y="62" class="t t-b" text-anchor="middle">El modelo de E/S</text>
+<rect x="55" y="85" width="200" height="56" rx="8" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="155" y="108" class="t t-b t-s" text-anchor="middle">memoria rápida</text>
+<text x="155" y="126" class="t t-mono t-s" text-anchor="middle">M palabras</text>
+<rect x="55" y="215" width="200" height="90" rx="8" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="155" y="236" class="t t-b t-s" text-anchor="middle">disco (muy grande)</text>
+<rect x="70" y="252" width="26" height="34" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<rect x="100" y="252" width="26" height="34" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<rect x="130" y="252" width="26" height="34" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+<rect x="160" y="252" width="26" height="34" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<rect x="190" y="252" width="26" height="34" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<rect x="220" y="252" width="26" height="34" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="155" y="300" class="t t-s t-m" text-anchor="middle">bloques de B palabras</text>
+<line x1="155" y1="141" x2="155" y2="215" style="stroke:var(--muted);stroke-width:2" marker-end="url(#f46-m)"/>
+<line x1="175" y1="215" x2="175" y2="141" style="stroke:var(--muted);stroke-width:2" marker-end="url(#f46-m)"/>
+<text x="200" y="182" class="t t-s t-b" text-anchor="start">1 lectura</text>
+<text x="155" y="340" class="t t-mono t-s" text-anchor="middle">recorrer N datos:  N / B</text>
+<text x="155" y="362" class="t t-mono t-s" text-anchor="middle">ordenar:  (N/B) log_{M/B}(N/B)</text>
+<text x="155" y="384" class="t t-mono t-s" text-anchor="middle">buscar (árbol B):  log_B N</text>
+<text x="155" y="414" class="t t-s t-m" text-anchor="middle">(Aggarwal y Vitter, 1988)</text>
+<rect x="310" y="40" width="270" height="400" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="445" y="62" class="t t-b" text-anchor="middle">Árbol B con B ≈ 100</text>
+<rect x="350" y="90" width="190" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="445" y="109" class="t t-s" text-anchor="middle">raíz: ~100 llaves</text>
+<rect x="330" y="170" width="70" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="365" y="189" class="t t-s" text-anchor="middle">~100</text>
+<line x1="445" y1="118" x2="365" y2="170" style="stroke:var(--muted);stroke-width:1.4"/>
+<rect x="410" y="170" width="70" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="445" y="189" class="t t-s" text-anchor="middle">~100</text>
+<line x1="445" y1="118" x2="445" y2="170" style="stroke:var(--muted);stroke-width:1.4"/>
+<rect x="490" y="170" width="70" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="525" y="189" class="t t-s" text-anchor="middle">~100</text>
+<line x1="445" y1="118" x2="525" y2="170" style="stroke:var(--muted);stroke-width:1.4"/>
+<rect x="322" y="250" width="34" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<line x1="345" y1="198" x2="339" y2="250" style="stroke:var(--muted);stroke-width:1.0"/>
+<rect x="362" y="250" width="34" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<line x1="385" y1="198" x2="379" y2="250" style="stroke:var(--muted);stroke-width:1.0"/>
+<rect x="402" y="250" width="34" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<line x1="425" y1="198" x2="419" y2="250" style="stroke:var(--muted);stroke-width:1.0"/>
+<rect x="442" y="250" width="34" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<line x1="465" y1="198" x2="459" y2="250" style="stroke:var(--muted);stroke-width:1.0"/>
+<rect x="482" y="250" width="34" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<line x1="505" y1="198" x2="499" y2="250" style="stroke:var(--muted);stroke-width:1.0"/>
+<rect x="522" y="250" width="34" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.4"/>
+<line x1="545" y1="198" x2="539" y2="250" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="445" y="302" class="t t-s t-m" text-anchor="middle">hojas con los títulos</text>
+<text x="445" y="334" class="t t-s" text-anchor="middle">n = 75.000 títulos, B = 100:</text>
+<text x="445" y="352" class="t t-mono t-s t-b" text-anchor="middle" style="fill:var(--good)">⌈log₁₀₀ 75.000⌉ = 3 lecturas</text>
+<text x="445" y="376" class="t t-mono t-s t-b" text-anchor="middle" style="fill:var(--warm)">árbol binario: ⌈log₂ 75.000⌉ = 17</text>
+<text x="445" y="408" class="t t-s t-m" text-anchor="middle">la raíz y el 2.º nivel suelen vivir en</text>
+<text x="445" y="424" class="t t-s t-m" text-anchor="middle">memoria: en la práctica, 1 lectura</text>
+<rect x="600" y="40" width="280" height="400" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.4"/>
+<text x="740" y="62" class="t t-b" text-anchor="middle">Disposición de van Emde Boas</text>
+<line x1="740" y1="95" x2="690" y2="150" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="740" y1="95" x2="790" y2="150" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="690" y1="150" x2="665" y2="205" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="690" y1="150" x2="715" y2="205" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="790" y1="150" x2="765" y2="205" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="790" y1="150" x2="815" y2="205" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="665" y1="205" x2="652" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="665" y1="205" x2="678" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="715" y1="205" x2="702" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="715" y1="205" x2="728" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="765" y1="205" x2="752" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="765" y1="205" x2="778" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="815" y1="205" x2="802" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="815" y1="205" x2="828" y2="255" style="stroke:var(--muted);stroke-width:1.2"/>
+<circle cx="740" cy="95" r="10" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="740" y="99.5" class="t t-s t-b" text-anchor="middle">1</text>
+<circle cx="690" cy="150" r="10" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="690" y="154.5" class="t t-s t-b" text-anchor="middle">2</text>
+<circle cx="790" cy="150" r="10" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/>
+<text x="790" y="154.5" class="t t-s t-b" text-anchor="middle">3</text>
+<circle cx="665" cy="205" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="665" y="209.5" class="t t-s t-b" text-anchor="middle">4</text>
+<circle cx="715" cy="205" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="715" y="209.5" class="t t-s t-b" text-anchor="middle">5</text>
+<circle cx="765" cy="205" r="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="765" y="209.5" class="t t-s t-b" text-anchor="middle">6</text>
+<circle cx="815" cy="205" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="815" y="209.5" class="t t-s t-b" text-anchor="middle">7</text>
+<circle cx="652" cy="255" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="652" y="259.5" class="t t-s t-b" text-anchor="middle">8</text>
+<circle cx="678" cy="255" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="678" y="259.5" class="t t-s t-b" text-anchor="middle">9</text>
+<circle cx="702" cy="255" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="702" y="259.5" class="t t-s t-b" text-anchor="middle">10</text>
+<circle cx="728" cy="255" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="728" y="259.5" class="t t-s t-b" text-anchor="middle">11</text>
+<circle cx="752" cy="255" r="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="752" y="259.5" class="t t-s t-b" text-anchor="middle">12</text>
+<circle cx="778" cy="255" r="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.6"/>
+<text x="778" y="259.5" class="t t-s t-b" text-anchor="middle">13</text>
+<circle cx="802" cy="255" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="802" y="259.5" class="t t-s t-b" text-anchor="middle">14</text>
+<circle cx="828" cy="255" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="828" y="259.5" class="t t-s t-b" text-anchor="middle">15</text>
+<text x="740" y="296" class="t t-s t-m" text-anchor="middle">arriba: 1 2 3   ·   abajo: cuatro trozos de 3</text>
+<rect x="610.0" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="618.0" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">1</text>
+<rect x="627.6" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="635.6" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">2</text>
+<rect x="645.2" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="653.2" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">3</text>
+<rect x="662.8" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="670.8" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">4</text>
+<rect x="680.4" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="688.4" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">8</text>
+<rect x="698.0" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="706.0" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">9</text>
+<rect x="715.6" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="723.6" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">5</text>
+<rect x="733.2" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="741.2" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">10</text>
+<rect x="750.8" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="758.8" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">11</text>
+<rect x="768.4" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="776.4" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">6</text>
+<rect x="786.0" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="794.0" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">12</text>
+<rect x="803.6" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="811.6" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">13</text>
+<rect x="821.2" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="829.2" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">7</text>
+<rect x="838.8" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="846.8" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">14</text>
+<rect x="856.4000000000001" y="316" width="16" height="22" rx="2" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="864.4000000000001" y="331" class="t t-b" text-anchor="middle" style="font-size:8px">15</text>
+<line x1="610.0" y1="342" x2="660.8" y2="342" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="662.8" y1="342" x2="713.6" y2="342" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="715.6" y1="342" x2="766.4" y2="342" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="768.4" y1="342" x2="819.2" y2="342" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="821.2" y1="342" x2="872.0" y2="342" style="stroke:var(--muted);stroke-width:1.6"/>
+<text x="740" y="358" class="t t-s t-m" text-anchor="middle">en el disco, bloques de 3 nodos</text>
+<text x="740" y="384" class="t t-s" text-anchor="middle">búsqueda de 1 a 14 (1, 3, 7, 14):</text>
+<text x="740" y="402" class="t t-mono t-s t-b" text-anchor="middle" style="fill:var(--warm)">por niveles: 3 bloques</text>
+<text x="740" y="420" class="t t-mono t-s t-b" text-anchor="middle" style="fill:var(--good)">van Emde Boas: 2 bloques</text>
+<text x="450" y="462" class="t t-s" text-anchor="middle">Ajeno a la caché (Frigo, Leiserson, Prokop y Ramachandran, 1999): la misma disposición sirve para todo B sin conocerlo, con O(log_B N) transferencias.</text>
+</svg></div><figcaption><b>Memoria externa.</b> Izquierda: el modelo, con costos de recorrer, ordenar y buscar. Centro: un árbol B con <span class="math">B \approx 100</span> para 75.000 títulos tiene tres niveles. Derecha: dos maneras de guardar 15 nodos en bloques de 3; la disposición de van Emde Boas hace que la búsqueda de la raíz a la hoja 14 toque 2 bloques y no 3.</figcaption></figure><div class="prose"><p>Tres costos fundamentales, con <span class="math">N</span> elementos: <b>recorrer</b> todo, <span class="math">N/B</span> transferencias; <b>ordenar</b>, <span class="math">\frac{N}{B}\log_{M/B}\frac{N}{B}</span> (se prueba con una mezcla de <span class="math">M/B</span> vías); y <b>buscar</b> una llave en un conjunto ordenado, <span class="math">\log_B N</span>. Esta última se alcanza con el <b>árbol B</b> (<i>B-tree</i>, Bayer y McCreight, 1972): cada nodo ocupa un bloque, guarda entre <span class="math">B/2</span> y <span class="math">B</span> llaves y tiene un hijo por intervalo, así que el árbol tiene altura <span class="math">O(\log_B N)</span>. Es la estructura de casi todos los índices de bases de datos (los B+ están en <a href="https://aaramirez.github.io/bases-de-datos/09-almacenamiento-e-indices.html" target="_blank" rel="noopener">Almacenamiento e índices</a>). Con los 75.000 títulos y <span class="math">B = 100</span> llaves por nodo, <span class="math">\lceil\log_{100} 75.000\rceil = 3</span> lecturas, contra <span class="math">\lceil\log_2 75.000\rceil = 17</span> de un árbol binario, y la raíz y el nivel siguiente suelen vivir en memoria.</p><h3>Algoritmos ajenos a la caché</h3><p>El árbol B tiene un defecto: hay que conocer <span class="math">B</span> para elegir el tamaño de un nodo, y en una máquina real hay varios <span class="math">B</span> a la vez (líneas de caché de 64 bytes, páginas de 4 KiB, bloques de disco). Frigo, Leiserson, Prokop y Ramachandran (1999) propusieron los <b>algoritmos ajenos a la caché</b> (<i>cache-oblivious algorithms</i>): el algoritmo <b>no conoce</b> <span class="math">M</span> ni <span class="math">B</span> y se analiza con una caché ideal (de reemplazo óptimo y plena asociatividad). Si en ese modelo hace pocas transferencias, las hace en <b>todos</b> los niveles de la jerarquía a la vez. El ejemplo de las estructuras es la <b>disposición de van Emde Boas</b> de un árbol binario.</p><p>La idea es la misma de la sección anterior, aplicada a la <b>altura</b>. Se parte el árbol por la mitad de su altura: queda un árbol de arriba y <span class="math">\sqrt N</span> árboles de abajo, cada uno de altura mitad. Se guarda en memoria el de arriba, seguido de cada uno de los de abajo, todos contiguos, y se repite el corte dentro de cada trozo. Para 15 nodos, el árbol de arriba son los nodos 1, 2 y 3 (numerados por niveles) y cada uno de los cuatro de abajo es una raíz con sus dos hijos: la memoria queda <code>1 2 3 | 4 8 9 | 5 10 11 | 6 12 13 | 7 14 15</code>.</p></div><div class="enunciado enunciado-teorema" id="c4-veb-layout"><p class="enunciado-t"><b>Teorema 4.3</b> <span class="nombre">(búsqueda en la disposición de van Emde Boas)</span></p><p>En un árbol binario completo con <span class="math">N</span> nodos guardado en disposición de van Emde Boas, una búsqueda de la raíz a una hoja toca <span class="math">O(\log_B N)</span> bloques, para <b>cualquier</b> tamaño de bloque <span class="math">B</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c4-veb-layout">Teorema 4.3</a></summary><p>Corta la recursión en el primer nivel en que los trozos tienen a lo sumo <span class="math">B</span> nodos. Cada uno de esos trozos es un árbol completo contiguo en memoria, así que ocupa a lo sumo dos bloques (si cruza el borde entre dos). Su altura <span class="math">h'</span> cumple <span class="math">2^{h'} - 1 \le B</span>; el trozo del nivel anterior tenía más de <span class="math">B</span> nodos y su altura era a lo sumo <span class="math">2h'+1</span>, así que <span class="math">2^{2h'+1} &gt; B</span>, luego <span class="math">h' \ge \tfrac12\log_2 B - \tfrac12</span>. El camino de la raíz a la hoja mide <span class="math">\log_2 N</span> aristas y pasa por trozos de <span class="math">h'</span> niveles cada uno, es decir, por a lo sumo <span class="math">\log_2 N / h' = O(\log_2 N / \log_2 B) = O(\log_B N)</span> trozos, y cada uno toca a lo sumo 2 bloques. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>En la figura, con bloques de 3 nodos, la búsqueda 1, 3, 7, 14 toca 2 bloques con esta disposición y 3 con la de por niveles.</p></div><div class="ml"><b>En la práctica</b><p><b>Listas de saltos</b>: los conjuntos ordenados de Redis, la <code>ConcurrentSkipListMap</code> de Java y la memoria de escritura de LevelDB. <b>Árboles B y B+</b>: los índices de PostgreSQL, MySQL y SQLite. <b>Persistencia</b>: Git (cada objeto es inmutable y se comparte entre versiones), los sistemas de archivos de copia al escribir (ZFS, <i>Zettabyte File System</i>; Btrfs; y APFS, <i>Apple File System</i>) y las estructuras de Clojure, Scala y Haskell.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Una estructura no se diseña para una operación aislada sino para la <b>secuencia</b> que va a recibir: el montículo de Fibonacci pospone el orden hasta que alguien pregunta; el árbol biselado ajusta su forma a lo que se pide, y su potencial <span class="math">\sum \log s(x)</span> demuestra por qué sale barato; la lista de saltos usa monedas en lugar de rotaciones; van Emde Boas reduce <span class="math">u</span> a <span class="math">\sqrt u</span> en cada paso; la copia del camino comparte lo que no cambia; y la disposición de van Emde Boas pone juntos los datos que se leen juntos. <b>Una estructura se diseña para la secuencia de operaciones que va a recibir, no para una operación aislada.</b> El siguiente capítulo ordena <b>todos los sufijos</b> de un texto una sola vez, y esa estructura responde cualquier búsqueda posterior.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>En un montículo de Fibonacci, ¿por qué <code>disminuir-llave</code> cuesta <span class="math">O(1)</span> amortizado aunque un corte en cascada recorra muchos nodos?</summary><p>Cada nodo cortado en cascada estaba marcado, y esa marca ya había pagado una unidad extra de potencial (el 2 de <span class="math">\Phi = t + 2m</span>), que cubre el costo del corte.</p></details><details><summary>Si el grado de un nodo es <span class="math">k</span>, ¿cuántos nodos tiene su subárbol como mínimo?</summary><p><span class="math">F_{k+2}</span>, con <span class="math">F_j</span> el número de Fibonacci: el hijo <span class="math">i</span>-ésimo tiene grado al menos <span class="math">i-2</span>, lo que da la recurrencia de Fibonacci.</p></details><details><summary>En un árbol biselado accedes a la llave 1 de una cadena de 15 nodos. El potencial pasa de 40,25 a 23,21 y hubo 14 rotaciones. ¿Cuál es el costo amortizado y por qué es negativo?</summary><p><span class="math">14 + (23{,}21 - 40{,}25) = -3{,}04</span>. El acceso gastó potencial guardado por la mala forma del árbol y lo dejó más balanceado.</p></details><details><summary>Un árbol persistente de 1.000 nodos y altura 10 sufre 100 inserciones. ¿Cuántos nodos se guardan como máximo y cuántos copiando todo?</summary><p>A lo sumo <span class="math">1.000 + 100 \cdot 11 = 2.100</span>; copiando todo, unos 105.000.</p></details><details><summary>¿Cuántos bloques toca una búsqueda en un árbol B con <span class="math">10^6</span> llaves y 100 por nodo?</summary><p><span class="math">\lceil\log_{100} 10^6\rceil = 3</span>, contra unos 14 de un árbol binario guardado por niveles con bloques de 100 nodos.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>Los <b>montículos de emparejamiento</b> no tienen una cota de <span class="math">O(1)</span> amortizado para <code>disminuir-llave</code>, pero en la práctica son tan rápidos como los de Fibonacci o más. ¿Qué se sabe hoy de su costo exacto?<small>Pista: busca «pairing heap decrease-key lower bound» y «Pettie».</small></li><li>Los <b>montículos de Brodal</b> dan <span class="math">O(1)</span> en el <b>peor caso</b> para <code>disminuir-llave</code>. ¿Qué sacrifican para lograrlo?<small>Pista: busca «Brodal queue worst-case Fibonacci heap».</small></li><li>¿Qué es un árbol <b>LSM</b> (<i>log-structured merge-tree</i>) y por qué usa una lista de saltos en memoria y archivos ordenados en disco?<small>Pista: busca «log-structured merge-tree O'Neil» y «LevelDB memtable».</small></li><li>En el modelo ajeno a la caché se supone una <b>caché alta</b>, <span class="math">M = \Omega(B^2)</span>. ¿Por qué hace falta para ordenar y no para buscar?<small>Pista: busca «tall cache assumption funnelsort».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.cs.cmu.edu/~sleator/papers/self-adjusting.pdf" target="_blank" rel="noopener">Sleator y Tarjan, «Self-adjusting binary search trees» (1985) <small>el artículo original, con el lema del acceso y la optimalidad estática, en inglés</small></a><a class="vid" href="https://15721.courses.cs.cmu.edu/spring2018/papers/08-oltpindexes1/pugh-skiplists-cacm1990.pdf" target="_blank" rel="noopener">Pugh, «Skip lists: a probabilistic alternative to balanced trees» (1990) <small>el artículo de <i>Communications of the ACM</i> (revista de la <i>Association for Computing Machinery</i>), en inglés</small></a><a class="vid" href="https://www.cs.cmu.edu/~rwh/students/okasaki.pdf" target="_blank" rel="noopener">Okasaki, <i>Purely Functional Data Structures</i> (tesis, 1996) <small>estructuras persistentes y análisis amortizado con laziness, en inglés</small></a><a class="vid" href="https://courses.csail.mit.edu/6.851/spring21/" target="_blank" rel="noopener">MIT 6.851: Advanced Data Structures <small>notas y videos de Erik Demaine: persistencia, van Emde Boas, memoria externa, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Fibonacci_heap" target="_blank" rel="noopener">Montículo de Fibonacci (Wikipedia) <small>operaciones, análisis y variantes, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Van_Emde_Boas_tree" target="_blank" rel="noopener">Árbol de van Emde Boas (Wikipedia) <small>la estructura con su implementación, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Cache-oblivious_algorithm" target="_blank" rel="noopener">Algoritmos ajenos a la caché (Wikipedia) <small>el modelo y sus ejemplos, en inglés</small></a><a class="vid" href="https://redis.io/docs/latest/develop/data-types/sorted-sets/" target="_blank" rel="noopener">Conjuntos ordenados en Redis <small>una lista de saltos en producción</small></a><a class="vid" href="https://github.com/google/leveldb/blob/main/db/skiplist.h" target="_blank" rel="noopener">LevelDB: skiplist.h <small>una lista de saltos concurrente de unas pocas docenas de líneas, en C++</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="04-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+//[LOGICA]
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var N=15,LN=Math.log(2);
+function log2(x){return Math.log(x)/LN;}
+function f(x,d){return x.toFixed(d).replace('.',',');}
+var T=null;
+function nodo(k){return {k:k,l:null,r:null,p:null};}
+function construye(modo){
+  var r=null,k,x,prev=null;
+  if(modo==='cadena'){for(k=1;k<=N;k++){x=nodo(k);x.l=prev;if(prev)prev.p=x;prev=x;}r=prev;}
+  else{r=(function rec(lo,hi,p){if(lo>hi)return null;var m=(lo+hi)>>1,y=nodo(m);y.p=p;y.l=rec(lo,m-1,y);y.r=rec(m+1,hi,y);return y;})(1,N,null);}
+  return r;
+}
+function copia(x){return x?{k:x.k,l:copia(x.l),r:copia(x.r)}:null;}
+function tam(c){return c?1+tam(c.l)+tam(c.r):0;}
+function potencial(c){return c?log2(tam(c))+potencial(c.l)+potencial(c.r):0;}
+function profundidad(c,k,d){if(!c)return -1;if(k===c.k)return d;return profundidad(k<c.k?c.l:c.r,k,d+1);}
+function tamDe(c,k){if(!c)return 0;if(k===c.k)return tam(c);return tamDe(k<c.k?c.l:c.r,k);}
+function rota(x){
+  var p=x.p,g=p.p;
+  if(x===p.l){p.l=x.r;if(x.r)x.r.p=p;x.r=p;}else{p.r=x.l;if(x.l)x.l.p=p;x.l=p;}
+  p.p=x;x.p=g;if(g){if(g.l===p)g.l=x;else g.r=x;}else T=x;
+}
+function buscaNodo(k){var x=T;while(x&&x.k!==k)x=k<x.k?x.l:x.r;return x;}
+// Calcula todos los pasos del biselado de la llave k y deja T en el estado final.
+function biselar(k){
+  var x=buscaNodo(k),antes=copia(T),pasos=[],rot=0;
+  while(x.p){
+    var p=x.p,g=p.p,tipo;
+    if(!g){tipo='zig';rota(x);rot+=1;}
+    else if((x===p.l)===(p===g.l)){tipo='zig-zig';rota(p);rota(x);rot+=2;}
+    else{tipo='zig-zag';rota(x);rota(x);rot+=2;}
+    pasos.push({tipo:tipo,arbol:copia(T),rot:rot});
+  }
+  return {k:k,antes:antes,pasos:pasos,rot:rot};
+}
+//[/LOGICA]
+var op=null,idx=0,cola=[],hist=[],jugando=false,ultimo=0,semilla=42,total={real:0,n:0};
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(t!==undefined)e.textContent=t;return e;}
+function mostrar(c,marca){
+  var svg=$('#a4l1-svg');svg.textContent='';
+  var pos=new Map(),i=0,maxd=0;
+  (function rec(x,d){if(!x)return;rec(x.l,d+1);pos.set(x,{i:i++,d:d});if(d>maxd)maxd=d;rec(x.r,d+1);})(c,0);
+  var dy=Math.min(34,250/Math.max(maxd,1)),H=Math.max(110,30+maxd*dy+20),rad=Math.min(12,dy/2.05);
+  svg.setAttribute('viewBox','0 0 640 '+H);
+  var X=function(n){return 30+pos.get(n).i*(580/(N-1));},Y=function(n){return 22+pos.get(n).d*dy;};
+  pos.forEach(function(_,x){[x.l,x.r].forEach(function(h){if(h)svg.appendChild(el('line',{x1:X(x),y1:Y(x),x2:X(h),y2:Y(h),style:'stroke:var(--muted);stroke-width:1.5'}));});});
+  pos.forEach(function(_,x){
+    var on=x.k===marca;
+    svg.appendChild(el('circle',{cx:X(x),cy:Y(x),r:rad,style:'fill:'+(on?'var(--warm)':'var(--accent-soft)')+';stroke:'+(on?'var(--warm)':'var(--accent)')+';stroke-width:1.6'}));
+    svg.appendChild(el('text',{x:X(x),y:Y(x)+3.5,'text-anchor':'middle','font-size':Math.max(8,rad*0.9),'font-weight':700,style:'fill:'+(on?'var(--card)':'var(--ink)')+';font-family:var(--f-mono)'},String(x.k)));
+    if(rad>=8)svg.appendChild(el('text',{x:X(x)+rad+1,y:Y(x)-rad+3,'font-size':8.5,style:'fill:var(--muted);font-family:var(--f-mono)'},String(tam(x))));
+  });
+}
+function histo(){
+  var svg=$('#a4l1-hist');svg.textContent='';
+  var M=hist.slice(-30),W=640,base=104,top=14,mx=4;
+  M.forEach(function(h){mx=Math.max(mx,h.real,h.cota,h.amort);});
+  var sc=(base-top)/mx,bw=Math.min(16,(W-60)/30-3);
+  svg.appendChild(el('line',{x1:30,y1:base,x2:W-10,y2:base,style:'stroke:var(--line)'}));
+  svg.appendChild(el('text',{x:4,y:top+6,'font-size':9,style:'fill:var(--muted);font-family:var(--f-mono)'},String(Math.ceil(mx))));
+  M.forEach(function(h,i){
+    var x=34+i*((W-50)/30);
+    svg.appendChild(el('rect',{x:x,y:base-h.real*sc,width:bw,height:Math.max(1,h.real*sc),style:'fill:var(--accent)'}));
+    svg.appendChild(el('line',{x1:x-2,y1:base-h.cota*sc,x2:x+bw+2,y2:base-h.cota*sc,style:'stroke:var(--good);stroke-width:2.4'}));
+    svg.appendChild(el('circle',{cx:x+bw/2,cy:base-h.amort*sc,r:3.2,style:'fill:var(--warm)'}));
+    svg.appendChild(el('text',{x:x+bw/2,y:base+11,'text-anchor':'middle','font-size':8.5,style:'fill:var(--muted);font-family:var(--f-mono)'},String(h.k)));
+  });
+  if(!M.length)svg.appendChild(el('text',{x:320,y:66,'text-anchor':'middle','font-size':12,style:'fill:var(--muted)'},'Todavía no hay accesos: pulsa «Paso».'));
+}
+function lectura(){
+  var out=$('#a4l1-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var t;
+  if(op&&idx<op.pasos.length+1&&idx>0&&idx<=op.pasos.length){
+    var p=op.pasos[idx-1];
+    t='Buscando la llave '+op.k+' (profundidad '+op.prof+'). Paso '+idx+' de '+op.pasos.length+': «'+p.tipo+'». Rotaciones hasta ahora: '+p.rot+' de '+op.rot+'. Potencial del árbol: '+f(potencial(p.arbol),2)+' (antes del acceso, '+f(op.phi0,2)+').';
+  }else if(hist.length){
+    var h=hist[hist.length-1];
+    t='Última búsqueda, llave '+h.k+': profundidad '+h.prof+', '+h.real+' rotaciones. Potencial Φ: '+f(h.phi0,2)+' → '+f(h.phi1,2)+'. Costo amortizado = '+h.real+' + ('+f(h.phi1,2)+' − '+f(h.phi0,2)+') = '+f(h.amort,2)+', y la cota 3(log₂ '+N+' − log₂ '+h.s+') + 1 vale '+f(h.cota,2)+': '+(h.amort<=h.cota+1e-9?'se cumple.':'¡no se cumple!')+' ';
+    t+=' Acumulado: '+total.n+' accesos, '+total.real+' rotaciones reales (cota global 3·m·log₂ n + m + Φ₀ − Φ = '+f(3*total.n*log2(N)+total.n+total.phi0-h.phi1,1)+').';
+  }else{
+    t='Árbol de '+N+' llaves, potencial Φ = '+f(potencial(copia(T)),2)+'. Elige una llave y pulsa «Paso» (un paso del biselado) o «Iniciar» (todos). Buscar la 1 en la cadena cuesta 14 rotaciones, pero deja el árbol casi a la mitad de altura.';
+  }
+  sp.textContent=t;
+}
+function cargaOp(){
+  if(!cola.length)return false;
+  var k=cola.shift();var prof=profundidad(copia(T),k,0),s=tamDe(copia(T),k),phi0=potencial(copia(T));
+  var o=biselar(k);o.prof=prof;o.s=s;o.phi0=phi0;op=o;idx=0;return true;
+}
+function termina(){
+  var phi1=potencial(copia(T));
+  var amort=op.rot+phi1-op.phi0,cota=3*(log2(N)-log2(op.s))+1;
+  total.real+=op.rot;total.n++;
+  hist.push({k:op.k,prof:op.prof,real:op.rot,phi0:op.phi0,phi1:phi1,amort:amort,cota:cota,s:op.s});
+  mostrar(copia(T),op.k);op=null;idx=0;histo();lectura();
+}
+function avanza(){
+  if(!op){
+    if(!cola.length){if(jugando){parar();return;}armaCola();}
+    if(!cargaOp()){parar();return;}
+    if(!op.pasos.length){termina();return;}
+  }
+  if(idx<op.pasos.length){mostrar(op.pasos[idx].arbol,op.k);idx++;lectura();}
+  if(idx>=op.pasos.length){termina();}
+}
+function armaCola(){
+  var s=$('#a4l1-sec').value,k=Math.max(1,Math.min(N,parseInt($('#a4l1-llave').value,10)||1)),i,r;
+  if(s==='una')cola=[k];
+  else if(s==='orden'){cola=[];for(i=1;i<=N;i++)cola.push(i);}
+  else if(s==='repetida'){cola=[];for(i=0;i<10;i++)cola.push(k);}
+  else{r=azar(semilla);cola=[];for(i=0;i<20;i++)cola.push(1+Math.floor(r()*N));}
+}
+function parar(){jugando=false;var b=$('#a4l1-play');b.textContent='Iniciar';b.setAttribute('aria-pressed','false');}
+function reinicia(){
+  parar();T=construye($('#a4l1-ini').value);op=null;idx=0;cola=[];hist=[];total={real:0,n:0,phi0:potencial(copia(T))};
+  mostrar(copia(T),-1);histo();lectura();
+}
+$('#a4l1-paso').addEventListener('click',function(){parar();avanza();});
+$('#a4l1-play').addEventListener('click',function(){
+  if(jugando){parar();return;}
+  if(!op&&!cola.length)armaCola();
+  this.textContent='Pausa';this.setAttribute('aria-pressed','true');jugando=true;ultimo=performance.now();
+  (function bucle(t){if(!jugando)return;if(t-ultimo>(cola.length>1?260:600)){ultimo=t;avanza();}if(jugando)requestAnimationFrame(bucle);})(ultimo);
+});
+$('#a4l1-rs').addEventListener('click',reinicia);
+$('#a4l1-ini').addEventListener('change',reinicia);
+$('#a4l1-sec').addEventListener('change',function(){if(!op)cola=[];});
+$('#a4l1-llave').addEventListener('change',function(){if(!op)cola=[];});
+$('#a4l1-sem').addEventListener('click',function(){semilla+=1;$('#a4l1-sec').value='azar';if(!op)cola=[];lectura();});
+reinicia();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="04-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+//[LOGICA]
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var P=0.5,MAXN=32;
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function log2(x){return Math.log(x)/Math.LN2;}
+function Lista(r){this.r=r;this.cab={k:null,h:MAXN,sig:[]};for(var i=0;i<MAXN;i++)this.cab.sig.push(null);this.niv=1;this.n=0;}
+Lista.prototype.nivelAlAzar=function(){var h=1,m='';while(h<MAXN&&this.r()<P){h++;m+='C';}return {h:h,monedas:m+'X'};};
+Lista.prototype.pred=function(k,ev){
+  var prev=[],x=this.cab,pasos=0,i,y;
+  for(i=0;i<MAXN;i++)prev.push(this.cab);
+  for(i=this.niv-1;i>=0;i--){
+    while((y=x.sig[i])){pasos++;var menor=y.k<k;if(ev)ev.push({i:i,x:x,y:y,menor:menor});if(menor)x=y;else break;}
+    if(ev&&!x.sig[i])ev.push({i:i,x:x,y:null,menor:false});
+    prev[i]=x;
+  }
+  return {prev:prev,pasos:pasos};
+};
+Lista.prototype.busca=function(k,ev){var p=this.pred(k,ev),y=p.prev[0].sig[0];return {hallada:!!y&&y.k===k,pasos:p.pasos+1,y:y};};
+Lista.prototype.inserta=function(k){
+  var p=this.pred(k),y=p.prev[0].sig[0];
+  if(y&&y.k===k)return null;
+  var a=this.nivelAlAzar(),nodo={k:k,h:a.h,monedas:a.monedas,sig:[]},i;
+  if(a.h>this.niv)this.niv=a.h;
+  for(i=0;i<a.h;i++){nodo.sig.push(p.prev[i].sig[i]);p.prev[i].sig[i]=nodo;}
+  this.n++;return nodo;
+};
+Lista.prototype.nodos=function(){var o=[],x=this.cab.sig[0];while(x){o.push(x);x=x.sig[0];}return o;};
+Lista.prototype.porNivel=function(){var c=[],i;for(i=0;i<this.niv;i++)c.push(0);this.nodos().forEach(function(x){for(var j=0;j<x.h;j++)c[j]++;});return c;};
+//[/LOGICA]
+var L,semilla=42,ev=null,idx=0,jugando=false,ultimo=0,expo=null;
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(t!==undefined)e.textContent=t;return e;}
+function parar(){jugando=false;var b=$('#a4l2-play');b.textContent='Buscar';b.setAttribute('aria-pressed','false');}
+function dibuja(){
+  var svg=$('#a4l2-svg');svg.textContent='';
+  var ns=L.nodos(),NIV=Math.max(L.niv,3),ch=24,top=14,W=640,cw=Math.min(34,(W-60)/(ns.length+1)),H=top+NIV*ch+30;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  var col=new Map();col.set(L.cab,0);ns.forEach(function(x,i){col.set(x,i+1);});
+  var X=function(x){return 14+col.get(x)*cw;},Y=function(i){return top+(NIV-1-i)*ch;};
+  var enCamino=new Set(),actual=null,comp=null,fin=null;
+  if(ev){for(var j=0;j<idx&&j<ev.length;j++){var e=ev[j];enCamino.add(e.i+':'+col.get(e.x));}
+    if(idx>0&&idx<=ev.length){actual=ev[idx-1];}
+    if(idx>=ev.length)fin=ev.length?ev[ev.length-1]:null;}
+  var i,j2;
+  // enlaces
+  [L.cab].concat(ns).forEach(function(x){for(i=0;i<x.h&&i<L.niv;i++){
+    var y=x.sig[i],xe=X(x)+(x===L.cab?cw-8:cw-8),xf=y?X(y):W-8;
+    svg.appendChild(el('line',{x1:X(x)+cw-8,y1:Y(i)+ch/2-2,x2:y?X(y):W-10,y2:Y(i)+ch/2-2,style:'stroke:var(--muted);stroke-width:1.4'+(y?'':';stroke-dasharray:3 3')}));
+  }});
+  // celdas
+  [L.cab].concat(ns).forEach(function(x){
+    for(i=0;i<Math.min(x.h,L.niv);i++){
+      var on=enCamino.has(i+':'+col.get(x)),esAct=actual&&actual.i===i&&actual.x===x,esComp=actual&&actual.y===x&&actual.i===i;
+      var fill='var(--accent-soft)',st='var(--accent)';
+      if(x===L.cab){fill='var(--paper)';st='var(--muted)';}
+      if(on){fill='var(--warm-soft)';st='var(--warm)';}
+      if(ev&&idx>=ev.length&&ev.hallada&&x===ev.y){fill='var(--good-soft)';st='var(--good)';}
+      if(esAct){fill='var(--warm)';st='var(--warm)';}
+      if(esComp){st='var(--warm)';}
+      svg.appendChild(el('rect',{x:X(x),y:Y(i),width:cw-8,height:ch-4,rx:4,style:'fill:'+fill+';stroke:'+st+';stroke-width:'+(esComp||esAct?2.4:1.3)}));
+      svg.appendChild(el('text',{x:X(x)+(cw-8)/2,y:Y(i)+ch/2+2,'text-anchor':'middle','font-size':x===L.cab?8:10.5,'font-weight':700,style:'font-family:var(--f-mono);fill:'+(esAct?'var(--card)':'var(--ink)')},x===L.cab?'−∞':String(x.k)));
+    }
+  });
+  for(i=0;i<NIV;i++)svg.appendChild(el('text',{x:2,y:Y(i)+ch/2+2,'font-size':8.5,style:'fill:var(--muted);font-family:var(--f-mono)'},'N'+(i+1)));
+  niveles(L.porNivel(),L.n,false);
+}
+function niveles(c,n,exp){
+  var svg=$('#a4l2-niv');svg.textContent='';
+  $('#a4l2-tit').textContent=(exp?'Experimento: ':'Lista actual: ')+'llaves por nivel (barras) y lo esperado, n / 2^(nivel − 1) (raya naranja)';
+  var W=640,base=118,top=14,mx=Math.max(1,c[0],n),k=Math.min(c.length,14),sc=(base-top)/mx,bw=Math.min(34,(W-60)/Math.max(k,1)-8);
+  svg.appendChild(el('line',{x1:30,y1:base,x2:W-10,y2:base,style:'stroke:var(--line)'}));
+  for(var i=0;i<k;i++){
+    var x=44+i*(bw+8),e=n/Math.pow(2,i);
+    svg.appendChild(el('rect',{x:x,y:base-c[i]*sc,width:bw,height:Math.max(1,c[i]*sc),style:'fill:var(--accent)'}));
+    svg.appendChild(el('line',{x1:x-3,y1:base-e*sc,x2:x+bw+3,y2:base-e*sc,style:'stroke:var(--warm);stroke-width:2.6'}));
+    svg.appendChild(el('text',{x:x+bw/2,y:base-c[i]*sc-3,'text-anchor':'middle','font-size':9.5,'font-weight':700,style:'fill:var(--ink);font-family:var(--f-mono)'},String(c[i])));
+    svg.appendChild(el('text',{x:x+bw/2,y:base+12,'text-anchor':'middle','font-size':9.5,style:'fill:var(--muted);font-family:var(--f-mono)'},'N'+(i+1)));
+  }
+}
+function lectura(t){var out=$('#a4l2-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);sp.textContent=t;}
+function base(){
+  var n=L.n,cota=2*log2(Math.max(n,2))+2;
+  return 'La lista tiene '+n+' llaves en '+L.niv+' niveles (esperado: a lo sumo log₂ n + 2 = '+f(log2(Math.max(n,2))+2,2)+'); la cota esperada para una búsqueda es '+f(cota,1)+' comparaciones (2 log₂ n + 2).';
+}
+function arma(k){ev=[];var r=L.busca(k,ev);ev.hallada=r.hallada;ev.pasos=r.pasos;ev.y=r.y;idx=0;}
+function textoPaso(){
+  if(!ev)return base();
+  if(idx===0)return 'Buscando la llave '+ev.k+'. '+base();
+  var e=ev[idx-1];
+  if(idx>=ev.length)return 'Fin: la llave '+ev.k+(ev.hallada?' está en la lista':' no está en la lista')+'. Comparaciones con llaves: '+ev.pasos+' (la última es la de igualdad), contra una esperanza de '+f(2*log2(Math.max(L.n,2))+2,1)+' = 2 log₂ n + 2 y un máximo posible de '+L.n+'. La búsqueda recorrió '+(function(){var s=new Set();ev.forEach(function(q){s.add(q.i);});return s.size;})()+' niveles.';
+  if(!e.y)return 'Nivel N'+(e.i+1)+': no hay siguiente llave; se baja un nivel.';
+  return 'Nivel N'+(e.i+1)+': ¿'+e.y.k+' < '+ev.k+'? '+(e.menor?'Sí: se avanza hasta '+e.y.k+'.':'No: se baja un nivel.')+' Comparaciones hasta ahora: '+ev.slice(0,idx).filter(function(q){return q.y;}).length+'.';
+}
+function avanza(){
+  if(!ev||idx>=ev.length){var k=Math.max(1,Math.min(99,parseInt($('#a4l2-llave').value,10)||1));arma(k);ev.k=k;if(!ev.length){return;}}
+  idx++;dibuja();lectura(textoPaso());
+  if(idx>=ev.length)parar();
+}
+function inserta(k){
+  parar();ev=null;expo=null;
+  if(L.n>=24){lectura('El dibujo admite hasta 24 llaves. Pulsa «Reiniciar» o prueba el experimento de 1.000 títulos.');return;}
+  var x=L.inserta(k);
+  dibuja();
+  if(!x){lectura('La llave '+k+' ya está en la lista.');return;}
+  lectura('Se insertó la llave '+k+'. Monedas: '+x.monedas.split('').map(function(c){return c==='C'?'cara':'cruz';}).join(', ')+' → altura '+x.h+'. '+base());
+}
+function reinicia(){
+  parar();ev=null;expo=null;L=new Lista(azar(semilla));
+  for(var k=1;k<=16;k++)L.inserta(k);
+  dibuja();lectura('Semilla '+semilla+': los títulos 1 a 16 insertados en orden (el peor orden para un árbol sin balancear). '+base());
+}
+function experimento(){
+  parar();ev=null;var M=new Lista(azar(semilla)),N=1000,k,s=0,mx=0;
+  for(k=1;k<=N;k++)M.inserta(k);
+  for(k=1;k<=N;k++){var p=M.busca(k).pasos;s+=p;if(p>mx)mx=p;}
+  var c=M.porNivel();dibuja();niveles(c,N,true);
+  lectura('1.000 títulos en orden creciente, semilla '+semilla+': '+M.niv+' niveles (esperado a lo sumo '+f(log2(N)+2,2)+'); comparaciones por búsqueda: media '+f(s/N,2)+', máxima '+mx+' (esperanza 2 log₂ n + 2 = '+f(2*log2(N)+2,2)+'). Un árbol sin balancear con esa entrada tendría altura 1.000. Con la semilla 42 salen 13 niveles y media 20,01.');
+}
+$('#a4l2-ins').addEventListener('click',function(){inserta(Math.max(1,Math.min(99,parseInt($('#a4l2-llave').value,10)||1)));});
+$('#a4l2-paso').addEventListener('click',function(){parar();avanza();});
+$('#a4l2-play').addEventListener('click',function(){
+  if(jugando){parar();return;}
+  if(!ev||idx>=ev.length){var k=Math.max(1,Math.min(99,parseInt($('#a4l2-llave').value,10)||1));arma(k);ev.k=k;idx=0;dibuja();}
+  this.textContent='Pausa';this.setAttribute('aria-pressed','true');jugando=true;ultimo=performance.now();
+  (function bucle(t){if(!jugando)return;if(t-ultimo>550){ultimo=t;avanza();}if(jugando)requestAnimationFrame(bucle);})(ultimo);
+});
+$('#a4l2-exp').addEventListener('click',experimento);
+$('#a4l2-sem').addEventListener('click',function(){semilla+=1;reinicia();});
+$('#a4l2-rs').addEventListener('click',function(){semilla=42;reinicia();});
+reinicia();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="04-lab-3"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+//[LOGICA]
+var sigId,almacen,vers;
+function mk(k,l,r,v){var n={id:sigId++,k:k,l:l,r:r,v:v};almacen.push(n);return n;}
+function ins(x,k,v){
+  if(!x)return mk(k,null,null,v);
+  if(k===x.k)return x;
+  if(k<x.k){var a=ins(x.l,k,v);return a===x.l?x:mk(x.k,a,x.r,v);}
+  var b=ins(x.r,k,v);return b===x.r?x:mk(x.k,x.l,b,v);
+}
+function minimo(x){while(x.l)x=x.l;return x;}
+function borra(x,k,v){
+  if(!x)return null;
+  if(k<x.k){var a=borra(x.l,k,v);return a===x.l?x:mk(x.k,a,x.r,v);}
+  if(k>x.k){var b=borra(x.r,k,v);return b===x.r?x:mk(x.k,x.l,b,v);}
+  if(!x.l)return x.r;
+  if(!x.r)return x.l;
+  var m=minimo(x.r);return mk(m.k,x.l,borra(x.r,m.k,v),v);
+}
+function recoge(x,o){if(x){recoge(x.l,o);o.push(x);recoge(x.r,o);}return o;}
+function altura(x){return x?1+Math.max(altura(x.l),altura(x.r)):0;}
+function inicia(){
+  sigId=1;almacen=[];vers=[{raiz:null,de:-1,op:'árbol vacío'}];
+  [8,4,12,2,6,10,14].forEach(function(k){var a=vers.length-1;vers.push({raiz:ins(vers[a].raiz,k,vers.length),de:a,op:'insertar '+k});});
+}
+//[/LOGICA]
+var sel=0;
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(t!==undefined)e.textContent=t;return e;}
+function miles(x){return String(x).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function dibuja(){
+  var svg=$('#a4l3-svg');svg.textContent='';
+  var ns=recoge(vers[sel].raiz,[]),pos=new Map(),i=0,maxd=0;
+  (function rec(x,d){if(!x)return;rec(x.l,d+1);pos.set(x,{i:i++,d:d});if(d>maxd)maxd=d;rec(x.r,d+1);})(vers[sel].raiz,0);
+  var dy=Math.min(46,200/Math.max(maxd,1)),H=40+maxd*dy+24,n=Math.max(ns.length,2);
+  svg.setAttribute('viewBox','0 0 640 '+H);
+  var X=function(x){return 30+pos.get(x).i*(580/Math.max(n-1,6));},Y=function(x){return 24+pos.get(x).d*dy;};
+  if(!ns.length){svg.appendChild(el('text',{x:320,y:H/2,'text-anchor':'middle','font-size':13,style:'fill:var(--muted)'},'Árbol vacío'));return;}
+  ns.forEach(function(x){[x.l,x.r].forEach(function(h){if(h)svg.appendChild(el('line',{x1:X(x),y1:Y(x),x2:X(h),y2:Y(h),style:'stroke:var(--muted);stroke-width:1.5'}));});});
+  ns.forEach(function(x){
+    var nuevo=x.v===sel;
+    svg.appendChild(el('circle',{cx:X(x),cy:Y(x),r:13,style:'fill:'+(nuevo?'var(--warm-soft)':'var(--accent-soft)')+';stroke:'+(nuevo?'var(--warm)':'var(--accent)')+';stroke-width:2'}));
+    svg.appendChild(el('text',{x:X(x),y:Y(x)+4,'text-anchor':'middle','font-size':12,'font-weight':700,style:'fill:var(--ink);font-family:var(--f-mono)'},String(x.k)));
+    svg.appendChild(el('text',{x:X(x),y:Y(x)+26,'text-anchor':'middle','font-size':9.5,style:'fill:var(--muted);font-family:var(--f-mono)'},'v'+x.v));
+  });
+}
+function lectura(){
+  var out=$('#a4l3-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var v=vers[sel],ns=recoge(v.raiz,[]),nuevos=ns.filter(function(x){return x.v===sel;}).length,comp=ns.length-nuevos;
+  var copia=0,i;for(i=1;i<vers.length;i++)copia+=recoge(vers[i].raiz,[]).length;
+  var t='Versión '+sel+(sel>0?' ('+v.op+', a partir de la versión '+v.de+')':' (vacía)')+': '+ns.length+' llaves, altura '+altura(v.raiz)+'. ';
+  if(sel>0)t+='La operación creó '+nuevos+' nodo'+(nuevos===1?'':'s')+' (a lo sumo la altura del árbol: el camino de la raíz hasta ahí) y comparte '+comp+'. ';
+  t+='En total hay '+almacen.length+' nodos guardados en '+(vers.length-1)+' versiones; copiar cada versión entera habría guardado '+miles(copia)+'.';
+  sp.textContent=t;
+}
+function almacenVista(){
+  var c=$('#a4l3-alm');c.textContent='';
+  var en=new Set(recoge(vers[sel].raiz,[]).map(function(x){return x.id;}));
+  almacen.forEach(function(x){var s=document.createElement('span');s.textContent=x.k+'·v'+x.v;if(x.v===sel)s.className='nu';else if(en.has(x.id))s.className='en';c.appendChild(s);});
+}
+function todo(){var r=$('#a4l3-ver');r.max=String(vers.length-1);r.value=String(sel);$('#a4l3-vn').textContent=String(sel);dibuja();almacenVista();lectura();}
+function nueva(op){
+  var k=Math.max(1,Math.min(99,parseInt($('#a4l3-llave').value,10)||1)),base=vers[sel],r;
+  var ns=recoge(base.raiz,[]);
+  if(op==='ins'){
+    if(ns.some(function(x){return x.k===k;})){fija('La llave '+k+' ya está en la versión '+sel+': no se crea una versión nueva.');return;}
+    if(ns.length>=15){fija('El dibujo admite hasta 15 llaves por versión. Borra alguna o reinicia.');return;}
+    r=ins(base.raiz,k,vers.length);
+  }else{
+    if(!ns.some(function(x){return x.k===k;})){fija('La llave '+k+' no está en la versión '+sel+': no se crea una versión nueva.');return;}
+    r=borra(base.raiz,k,vers.length);
+  }
+  vers.push({raiz:r,de:sel,op:(op==='ins'?'insertar ':'borrar ')+k});sel=vers.length-1;todo();
+}
+function fija(t){var out=$('#a4l3-out');out.textContent='';var sp=document.createElement('span');sp.textContent=t;out.appendChild(sp);}
+$('#a4l3-ins').addEventListener('click',function(){nueva('ins');});
+$('#a4l3-del').addEventListener('click',function(){nueva('del');});
+$('#a4l3-ver').addEventListener('input',function(){sel=parseInt(this.value,10);todo();});
+$('#a4l3-prev').addEventListener('click',function(){if(sel>0){sel--;todo();}});
+$('#a4l3-sig').addEventListener('click',function(){if(sel<vers.length-1){sel++;todo();}});
+$('#a4l3-rs').addEventListener('click',function(){inicia();sel=vers.length-1;todo();});
+inicia();sel=vers.length-1;todo();
+})();
+</script>
+</body>
+</html>

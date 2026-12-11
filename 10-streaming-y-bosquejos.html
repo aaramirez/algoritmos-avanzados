@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Datos masivos · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="streaming-y-bosquejos">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 10 DE 11</span><h1>Algoritmos para datos masivos: *streaming* y bosquejos</h1><p class="lede">La biblioteca recibe alrededor de un millón de consultas al día, y el equipo de búsqueda quiere saber cuáles son los títulos más pedidos, cuántas veces se pidió cada uno y cuántos lectores distintos entraron, sin guardar cada consulta. Este capítulo muestra cómo responder con una sola pasada y una memoria diminuta: una muestra uniforme, los elementos frecuentes de Misra-Gries, las frecuencias aproximadas de Count-Min, el conteo de distintos de HyperLogLog (HLL) y el segundo momento (estimador **AMS**, por las iniciales de Alon, Matias y Szegedy). Cada uno cambia un poco de exactitud por mucho espacio, y el final demuestra por qué ese cambio no se puede evitar.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>El modelo de flujo de datos: una pasada y memoria sublineal</h2><div class="prose"><p>Hay preguntas que se hacen sobre datos que no caben donde se necesita, o que no se quieren guardar. La biblioteca recibe alrededor de un millón de consultas al día. El equipo de búsqueda quiere un tablero con tres cifras: qué títulos se piden más, cuántas veces se buscó cada título y cuántos lectores distintos hubo. Guardar el registro completo de cada consulta, solo para contar, es caro; y si la plataforma crece, el registro de un mes ya no cabe en memoria.</p></div><div class="analogia"><b>Imagínalo así</b><p>El portero de un estadio ve pasar a cada hincha una sola vez, y solo tiene una libreta pequeña. No puede apuntar a todos. Si quiere saber cuántos entraron con camiseta roja, le basta un contador; si quiere saber cuántos hinchas distintos entraron, o cuál es la camiseta más frecuente, necesita ingenio: decidir en el momento qué anotar y qué olvidar, de modo que la libreta pequeña responda con un error que se puede acotar.</p></div><div class="prose"><p>El <b>modelo de flujo de datos</b> (<i>data stream model</i>) formaliza el portero. Llega una secuencia <span class="math">a_1, a_2, \dots, a_n</span> de elementos de un universo de <span class="math">m</span> valores (aquí, títulos o lectores). El algoritmo:</p><ul><li>ve cada elemento <b>una sola vez</b>, en el orden en que llega (una pasada);</li><li>procesa cada elemento en tiempo muy pequeño (casi constante);</li><li>guarda un <b>estado</b> de <b>memoria sublineal</b> (<i>sublinear memory</i>): mucho menor que <span class="math">n</span> y que <span class="math">m</span>, idealmente <span class="math">O(\log^{c} n)</span> o una constante que no crece con el flujo;</li><li>al final, o en cualquier momento, responde una pregunta sobre el flujo.</li></ul><p>Las preguntas se expresan con el <b>vector de frecuencias</b> (<i>frequency vector</i>) <span class="math">f</span>, donde <span class="math">f(x)</span> es cuántas veces apareció <span class="math">x</span>. Los <b>momentos de frecuencia</b> (<i>frequency moments</i>) <span class="math">F_p = \sum_x f(x)^p</span> resumen su forma: <span class="math">F_0</span> es el número de elementos distintos, <span class="math">F_1 = n</span> es la longitud y <span class="math">F_2 = \sum_x f(x)^2</span> mide qué tan desigual es la distribución. Las preguntas de la biblioteca son: <span class="math">f(x)</span> para un título (Count-Min), los <span class="math">x</span> con <span class="math">f(x)</span> grande (Misra-Gries) y <span class="math">F_0</span> (HyperLogLog).</p></div><figure class="fig fig-esquema" id="10-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 330" style="min-width:820px" role="img" aria-label="El modelo de flujo de datos. Las 100.000 consultas de la biblioteca pasan una sola vez por una memoria muy pequeña que mantiene un resumen: un Count-Min de 272 por 5 contadores, un HyperLogLog de 1.024 registros de 5 bits, un reservorio de unas pocas consultas. Del resumen salen las respuestas aproximadas: cuántas veces se pidió un título, cuántos títulos distintos hubo, qué títulos son frecuentes." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f101-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f101-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f101-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f101-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">EL MODELO DE FLUJO: UNA PASADA, MEMORIA MUCHO MENOR QUE LOS DATOS</text>
+<rect x="30" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="38" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">1</text>
+<rect x="48" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="56" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">7</text>
+<rect x="66" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="74" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">1</text>
+<rect x="84" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="92" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">3</text>
+<rect x="102" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="110" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">2</text>
+<rect x="120" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="128" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">1</text>
+<rect x="138" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="146" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">15</text>
+<rect x="156" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="164" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">1</text>
+<rect x="174" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="182" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">2</text>
+<rect x="192" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="200" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">8</text>
+<rect x="210" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="218" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">1</text>
+<rect x="228" y="100" width="16" height="30" rx="3" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="236" y="120" class="t t-xs t-mono" text-anchor="middle" style="font-size:9px">4</text>
+<text x="30" y="90" class="t t-s t-b" text-anchor="start">flujo: 100.000 consultas, cada una pasa una vez</text>
+<text x="30" y="150" class="t t-b" text-anchor="start">…</text>
+<line x1="250" y1="115" x2="330" y2="115" style="stroke:var(--muted);stroke-width:2.4" marker-end="url(#f101-m)"/>
+<rect x="335" y="60" width="250" height="150" rx="12" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="460" y="84" class="t t-b" text-anchor="middle" style="fill:var(--accent)">memoria sublineal</text>
+<text x="460" y="106" class="t t-s" text-anchor="middle">Count-Min: 272 × 5 contadores</text>
+<text x="460" y="126" class="t t-s" text-anchor="middle">HyperLogLog: 1.024 registros de 5 bits</text>
+<text x="460" y="146" class="t t-s" text-anchor="middle">Misra-Gries: k contadores</text>
+<text x="460" y="166" class="t t-s" text-anchor="middle">reservorio: k elementos</text>
+<text x="460" y="192" class="t t-xs t-m" text-anchor="middle">cada consulta se procesa en tiempo constante</text>
+<line x1="590" y1="115" x2="670" y2="115" style="stroke:var(--muted);stroke-width:2.4" marker-end="url(#f101-m)"/>
+<rect x="675" y="60" width="200" height="150" rx="12" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:2"/>
+<text x="775" y="84" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">respuestas con error acotado</text>
+<text x="775" y="108" class="t t-s" text-anchor="middle">¿cuántas veces se pidió el 10?</text>
+<text x="775" y="128" class="t t-s" text-anchor="middle">¿cuántos títulos distintos?</text>
+<text x="775" y="148" class="t t-s" text-anchor="middle">¿cuáles son los más pedidos?</text>
+<text x="775" y="168" class="t t-s" text-anchor="middle">una muestra uniforme</text>
+<text x="775" y="192" class="t t-xs t-m" text-anchor="middle">no se puede volver a mirar los datos</text>
+<rect x="30" y="240" width="840" height="62" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="262" class="t t-b" text-anchor="middle">Se cambia exactitud por espacio: el error está acotado y la memoria no crece con el flujo.</text>
+<text x="450" y="284" class="t t-s t-m" text-anchor="middle">Contar exacto los 1.000 títulos cabe en unos 4 kB; con mil millones de visitantes distintos ya no cabe, y el bosquejo sigue ocupando lo mismo.</text>
+</svg></div><figcaption><b>El modelo de flujo.</b> A la izquierda, las consultas pasan una vez. En el centro, la memoria pequeña con un resumen de cada tipo (el tamaño de cada uno es el de los laboratorios). A la derecha, las respuestas aproximadas con error acotado. No se puede volver a mirar los datos.</figcaption></figure><div class="prose"><p>Un matiz honesto: contar exacto los 1.000 títulos de los ejemplos del curso cabe en unos 4 kB, y no hace falta ningún bosquejo. La ventaja aparece a escala: con 75.000 títulos todavía es poco, pero con miles de millones de identificadores distintos (lectores, direcciones, sesiones) la tabla exacta ya no cabe, y el bosquejo sigue ocupando lo mismo. Los laboratorios usan 1.000 títulos para que se pueda comparar cada estimación con la verdad.</p><p>Casi todos los algoritmos del capítulo son <b>aleatorizados</b> (usan funciones hash escogidas al azar; el <a href="03-hashing-avanzado.html">capítulo 3</a> dio la teoría) y devuelven una respuesta cuyo error se garantiza con alta probabilidad. Esa es la forma del patrón: un <b>bosquejo</b> (<i>sketch</i>) es un resumen de tamaño fijo del que se puede leer una respuesta aproximada.</p></div></section>
+<section><h2>Muestreo de reservorio</h2><div class="prose"><p>La pregunta más simple: guardar una <b>muestra uniforme</b> de <span class="math">k</span> elementos del flujo sin saber de antemano cuántos van a llegar. Sirve para inspeccionar consultas reales, calcular un promedio o medir la distribución. Si se supiera <span class="math">n</span>, bastaría elegir <span class="math">k</span> posiciones al azar; sin saberlo, el <b>muestreo de reservorio</b> (<i>reservoir sampling</i>) de <b>Vitter (1985)</b>, que es el «algoritmo R» que Knuth atribuye a Alan Waterman, lo resuelve así:</p><ol class="steps"><li><span>Los primeros <span class="math">k</span> elementos entran al reservorio.</span></li><li><span>Al llegar el elemento número <span class="math">i &gt; k</span>, se sortea un entero <span class="math">j</span> entre <span class="math">0</span> y <span class="math">i - 1</span>. Si <span class="math">j &lt; k</span>, el elemento nuevo <b>reemplaza</b> al que ocupa el lugar <span class="math">j</span>; si no, se descarta.</span></li></ol><p>Es decir, el elemento <span class="math">i</span> entra con probabilidad <span class="math">k/i</span>, y entra al lugar de uno de los <span class="math">k</span> con igual probabilidad.</p></div><div class="enunciado enunciado-teorema" id="reservorio"><p class="enunciado-t"><b>Teorema 10.1</b> <span class="nombre">(el reservorio es uniforme)</span></p><p>Después de procesar <span class="math">n \ge k</span> elementos, cada uno de ellos está en el reservorio con probabilidad exactamente <span class="math">k/n</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#reservorio">Teorema 10.1</a></summary><p>Por inducción sobre el número de elementos procesados <span class="math">i \ge k</span>. Con <span class="math">i = k</span> todos están, probabilidad <span class="math">1 = k/k</span>. Supón que tras <span class="math">i - 1</span> elementos cada uno de ellos está con probabilidad <span class="math">k/(i-1)</span> y procesa el elemento <span class="math">i</span>.</p><ul><li>El elemento <span class="math">i</span> entra con probabilidad <span class="math">k/i</span> por construcción.</li><li>Un elemento <span class="math">x</span> anterior sobrevive si estaba y no lo desplazan. Lo desplaza el elemento <span class="math">i</span> solo si entra (<span class="math">k/i</span>) y además cae justo en el lugar de <span class="math">x</span> (<span class="math">1/k</span>): probabilidad <span class="math">1/i</span>. Entonces</li></ul><div class="math-display">\Pr[x \text{ está tras } i] = \frac{k}{i-1}\left(1 - \frac1i\right) = \frac{k}{i-1}\cdot\frac{i-1}{i} = \frac{k}{i}. \qquad \blacksquare</div><p class="qed" aria-hidden="true">∎</p></details><figure class="fig fig-esquema" id="10-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:840px" role="img" aria-label="Muestreo de reservorio con k = 3 sobre un flujo de diez consultas A a J. Las tres primeras entran directo. Cada consulta siguiente, la i-ésima, sortea un entero j entre 0 e i menos 1 y, si j es menor que 3, ocupa el lugar j del reservorio: entra con probabilidad 3 sobre i. Al final el reservorio tiene A, H y J, y cada consulta tenía la misma probabilidad, 3 sobre 10, de estar ahí." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f102-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f102-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f102-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f102-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">MUESTREO DE RESERVORIO (k = 3, SEMILLA 42): LA CONSULTA i ENTRA CON PROBABILIDAD k/i</text>
+<text x="136" y="56" class="t t-s t-m" text-anchor="end">llega</text>
+<text x="136" y="92" class="t t-s t-m" text-anchor="end">entra con prob.</text>
+<text x="136" y="124" class="t t-s t-m" text-anchor="end">sorteo j</text>
+<text x="136" y="200" class="t t-b" text-anchor="end">reservorio</text>
+<rect x="154" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="185" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">A</text>
+<text x="185" y="92" class="t t-s t-mono" text-anchor="middle">1</text>
+<text x="185" y="124" class="t t-m" text-anchor="middle">—</text>
+<rect x="156" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="185" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="156" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="156" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="224" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="255" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">B</text>
+<text x="255" y="92" class="t t-s t-mono" text-anchor="middle">1</text>
+<text x="255" y="124" class="t t-m" text-anchor="middle">—</text>
+<rect x="226" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="255" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="226" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="255" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="226" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="294" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="325" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">C</text>
+<text x="325" y="92" class="t t-s t-mono" text-anchor="middle">1</text>
+<text x="325" y="124" class="t t-m" text-anchor="middle">—</text>
+<rect x="296" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="325" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="296" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="325" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="296" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="325" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">C</text>
+<rect x="364" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="395" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">D</text>
+<text x="395" y="92" class="t t-s t-mono" text-anchor="middle">3/4</text>
+<text x="395" y="124" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--warm)">j = 2</text>
+<rect x="366" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="395" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="366" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="395" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="366" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="395" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">D</text>
+<text x="395" y="270" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">entra</text>
+<rect x="434" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="465" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">E</text>
+<text x="465" y="92" class="t t-s t-mono" text-anchor="middle">3/5</text>
+<text x="465" y="124" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--warm)">j = 2</text>
+<rect x="436" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="465" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="436" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="465" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="436" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="465" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="465" y="270" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">entra</text>
+<rect x="504" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="535" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">F</text>
+<text x="535" y="92" class="t t-s t-mono" text-anchor="middle">3/6</text>
+<text x="535" y="124" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--muted)">j = 5</text>
+<rect x="506" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="535" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="506" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="535" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="506" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="535" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="535" y="270" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">no entra</text>
+<rect x="574" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="605" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">G</text>
+<text x="605" y="92" class="t t-s t-mono" text-anchor="middle">3/7</text>
+<text x="605" y="124" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--muted)">j = 4</text>
+<rect x="576" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="605" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="576" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="605" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">B</text>
+<rect x="576" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="605" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="605" y="270" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">no entra</text>
+<rect x="644" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="675" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">H</text>
+<text x="675" y="92" class="t t-s t-mono" text-anchor="middle">3/8</text>
+<text x="675" y="124" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--warm)">j = 1</text>
+<rect x="646" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="675" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="646" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="675" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">H</text>
+<rect x="646" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="675" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="675" y="270" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">entra</text>
+<rect x="714" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="745" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">I</text>
+<text x="745" y="92" class="t t-s t-mono" text-anchor="middle">3/9</text>
+<text x="745" y="124" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--muted)">j = 4</text>
+<rect x="716" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="745" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="716" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="745" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">H</text>
+<rect x="716" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="745" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">E</text>
+<text x="745" y="270" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">no entra</text>
+<rect x="784" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="815" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">J</text>
+<text x="815" y="92" class="t t-s t-mono" text-anchor="middle">3/10</text>
+<text x="815" y="124" class="t t-s t-b t-mono" text-anchor="middle" style="fill:var(--warm)">j = 2</text>
+<rect x="786" y="150" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="815" y="171" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">A</text>
+<rect x="786" y="184" width="58" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="815" y="205" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">H</text>
+<rect x="786" y="218" width="58" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="815" y="239" class="t t-b t-mono" text-anchor="middle" style="font-size:14px">J</text>
+<text x="815" y="270" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">entra</text>
+<rect x="30" y="296" width="840" height="48" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="316" class="t t-b" text-anchor="middle">La consulta i sobrevive hasta el final con probabilidad (3/i)·(i/(i+1))·…·((n−1)/n) = 3/n: todas por igual.</text>
+<text x="450" y="334" class="t t-s t-m" text-anchor="middle">Naranja: casilla que cambió en ese paso.</text>
+</svg></div><figcaption><b>Muestreo de reservorio con <span class="math">k</span> = 3.</b> Un flujo de diez consultas A a J con la semilla 42. Las tres primeras entran; de la D en adelante se sortea <span class="math">j</span> y, si es menor que 3, ocupa ese lugar (naranja). Al final quedan A, H y J. Como cada consulta tenía <span class="math">k/i</span> de entrar y luego sobrevivía por los factores <span class="math">i/(i+1) \cdots (n-1)/n</span>, las diez tenían la misma probabilidad, <span class="math">3/10</span>, de terminar ahí.</figcaption></figure><div class="prose"><p>El reservorio tiene memoria <span class="math">k</span> sin importar <span class="math">n</span>. Una muestra uniforme estima fracciones: si en un reservorio de 1.000 consultas el título 1 aparece 130 veces, el 13 % de todas las consultas son suyas, con un error que baja como <span class="math">1/\sqrt{k}</span> (por las cotas de Chernoff del <a href="02-algoritmos-aleatorizados.html">capítulo 2</a>). Lo que no puede hacer una muestra es encontrar elementos raros ni contar distintos, y para eso están los siguientes bosquejos.</p></div></section>
+<section><h2>Elementos frecuentes: Misra-Gries</h2><div class="prose"><p>Un <b>elemento frecuente</b> (<i>heavy hitter</i>) es uno que aparece muchas veces, digamos más de una fracción <span class="math">1/(k+1)</span> del flujo. Encontrarlos exactamente exigiría un contador por elemento. <b>Misra y Gries (1982)</b> hallaron una forma con solo <span class="math">k</span> contadores. El algoritmo mantiene un diccionario de a lo más <span class="math">k</span> pares (elemento, contador):</p><ol class="steps"><li><span>Si llega <span class="math">x</span> y ya tiene contador, se suma 1.</span></li><li><span>Si no lo tiene y hay lugar, se crea con 1.</span></li><li><span>Si no lo tiene y no hay lugar, <b>se resta 1 a todos los contadores</b>, se eliminan los que llegan a 0 y <b>se descarta</b> <span class="math">x</span>.</span></li></ol><p>La estimación de <span class="math">f(x)</span> es su contador (0 si no está).</p></div><div class="enunciado enunciado-teorema" id="misra-gries"><p class="enunciado-t"><b>Teorema 10.2</b> <span class="nombre">(error de Misra-Gries)</span></p><p>Con <span class="math">k</span> contadores, la estimación <span class="math">\hat f(x)</span> cumple, para todo elemento <span class="math">x</span> de un flujo de longitud <span class="math">n</span>:</p><div class="math-display">f(x) - \frac{n}{k+1} \;\le\; \hat f(x) \;\le\; f(x).</div><p>Por tanto todo elemento con <span class="math">f(x) &gt; n/(k+1)</span> tiene un contador positivo al final.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#misra-gries">Teorema 10.2</a></summary><p>Nunca sobra: un contador solo sube cuando <span class="math">x</span> aparece, así que <span class="math">\hat f(x) \le f(x)</span>.</p><p>Sea <span class="math">D</span> el número de veces que ocurrió el paso 3 (la resta). En cada una de esas veces desaparecen <span class="math">k + 1</span> ocurrencias de elementos <b>distintos</b>: una de cada uno de los <span class="math">k</span> elementos de los contadores (todos bajan 1) y la del elemento nuevo, que se descarta. Como cada ocurrencia del flujo se descarta a lo más una vez, <span class="math">(k+1)\,D \le n</span>, es decir, <span class="math">D \le n/(k+1)</span>.</p><p>Ahora cuenta lo que pierde un elemento <span class="math">x</span> concreto. Una ocurrencia de <span class="math">x</span> no llega al contador solo en un paso 3 en que <span class="math">x</span> es el nuevo, y un contador de <span class="math">x</span> baja solo en un paso 3 en que <span class="math">x</span> ya estaba. Esos dos casos son excluyentes en cada paso 3, así que <span class="math">x</span> pierde a lo más 1 por cada paso 3: <span class="math">f(x) - \hat f(x) \le D \le n/(k+1)</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><figure class="fig fig-esquema" id="10-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 340" style="min-width:840px" role="img" aria-label="Misra-Gries con k = 2 contadores sobre el flujo A B A C A D A B A E. Cuando llega un elemento nuevo y los dos contadores están ocupados, se resta 1 a todos y se descarta el nuevo; eso ocurre dos veces, con C y con B. Al final los contadores dicen A: 3 y E: 1. A aparece de verdad 5 veces: la estimación se queda corta por 2, que es el número de restas y es menor que n/(k+1) = 3,3." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f103-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f103-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f103-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f103-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">MISRA-GRIES (k = 2): CUANDO NO HAY LUGAR, SE RESTA 1 A TODOS Y SE DESCARTA EL NUEVO</text>
+<text x="116" y="56" class="t t-s t-m" text-anchor="end">llega</text>
+<text x="116" y="150" class="t t-b" text-anchor="end">contadores</text>
+<rect x="134" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="165" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">A</text>
+<rect x="136" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="165" y="123" class="t t-b t-mono" text-anchor="middle">A : 1</text>
+<rect x="136" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="204" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="235" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">B</text>
+<rect x="206" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="235" y="123" class="t t-b t-mono" text-anchor="middle">A : 1</text>
+<rect x="206" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="235" y="163" class="t t-b t-mono" text-anchor="middle">B : 1</text>
+<rect x="274" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="305" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">A</text>
+<rect x="276" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="305" y="123" class="t t-b t-mono" text-anchor="middle">A : 2</text>
+<rect x="276" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="305" y="163" class="t t-b t-mono" text-anchor="middle">B : 1</text>
+<rect x="344" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="375" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">C</text>
+<rect x="346" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="375" y="123" class="t t-b t-mono" text-anchor="middle">A : 1</text>
+<rect x="346" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<text x="375" y="204" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">sin lugar:</text>
+<text x="375" y="218" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">−1 a todos</text>
+<rect x="414" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="445" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">A</text>
+<rect x="416" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="445" y="123" class="t t-b t-mono" text-anchor="middle">A : 2</text>
+<rect x="416" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="484" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="515" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">D</text>
+<rect x="486" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="515" y="123" class="t t-b t-mono" text-anchor="middle">A : 2</text>
+<rect x="486" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="515" y="163" class="t t-b t-mono" text-anchor="middle">D : 1</text>
+<rect x="554" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="585" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">A</text>
+<rect x="556" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="585" y="123" class="t t-b t-mono" text-anchor="middle">A : 3</text>
+<rect x="556" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="585" y="163" class="t t-b t-mono" text-anchor="middle">D : 1</text>
+<rect x="624" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="655" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">B</text>
+<rect x="626" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="655" y="123" class="t t-b t-mono" text-anchor="middle">A : 2</text>
+<rect x="626" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<text x="655" y="204" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">sin lugar:</text>
+<text x="655" y="218" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">−1 a todos</text>
+<rect x="694" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="725" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">A</text>
+<rect x="696" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="725" y="123" class="t t-b t-mono" text-anchor="middle">A : 3</text>
+<rect x="696" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;stroke-dasharray:5 4"/>
+<rect x="764" y="38" width="62" height="28" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="795" y="58" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">E</text>
+<rect x="766" y="100" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="795" y="123" class="t t-b t-mono" text-anchor="middle">A : 3</text>
+<rect x="766" y="140" width="58" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="795" y="163" class="t t-b t-mono" text-anchor="middle">E : 1</text>
+<rect x="30" y="246" width="840" height="78" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="268" class="t t-b" text-anchor="middle">Cada resta borra 3 ocurrencias distintas (las 2 de los contadores y la nueva): como mucho n/(k+1) restas.</text>
+<text x="450" y="288" class="t t-s" text-anchor="middle">Real: A 5, B 2, C 1, D 1, E 1. Estimado: A 3, E 1, lo demás 0. Nunca sobra; a A le faltan 2 = número de restas.</text>
+<text x="450" y="308" class="t t-s t-m" text-anchor="middle">Todo elemento que aparece más de n/(k+1) = 3,3 veces termina con un contador positivo: A.</text>
+</svg></div><figcaption><b>Misra-Gries con <span class="math">k</span> = 2.</b> En el flujo A B A C A D A B A E, la C y la segunda B llegan con los dos contadores ocupados: se resta 1 a todos y se descartan (columnas naranja). Hubo <span class="math">D</span> = 2 restas, así que a cada título le faltan a lo más 2 en su cuenta (a la A, que apareció 5 veces, le quedan 3). El límite <span class="math">n/(k+1)</span> = 3,3.</figcaption></figure><div class="prose"><p>Con las 100.000 consultas de la biblioteca y <span class="math">k</span> = 10 contadores, la garantía dice que todo título con más de <span class="math">100.000/11 \approx 9.091</span> consultas está entre los contadores: solo el título 1 (13.190 consultas) pasa ese umbral, y efectivamente aparece. El algoritmo es honesto con lo que promete: su estimación del título 1 queda en 4.511, a 8.679 de la realidad, <b>dentro</b> del margen de 9.091. La garantía es de peor caso y con pocos contadores es burda; sirve para encontrar candidatos, que una segunda pasada (o un Count-Min) puede afinar. Para detectar los elementos con más del 1 % hacen falta <span class="math">k = 99</span> contadores, sin importar cuántos millones de consultas lleguen.</p></div></section>
+<section><h2>Count-Min y Count-Sketch: frecuencias aproximadas con error acotado</h2><div class="prose"><p>Misra-Gries responde quiénes son los frecuentes; <b>Count-Min</b> (<i>Count-Min sketch</i>, <b>Cormode y Muthukrishnan, 2005</b>) responde <b>cuántas veces apareció cualquier elemento</b>, también los raros. Es una tabla de <span class="math">d</span> filas y <span class="math">w</span> columnas de contadores, con una función hash por fila:</p><ul><li><b>Actualizar</b> <span class="math">x</span>: para cada fila <span class="math">i</span>, sumar 1 en la celda <span class="math">C[i][h_i(x)]</span>.</li><li><b>Consultar</b> <span class="math">x</span>: devolver el <b>mínimo</b> de las celdas <span class="math">C[i][h_i(x)]</span>.</li></ul></div><div class="enunciado enunciado-teorema" id="count-min"><p class="enunciado-t"><b>Teorema 10.3</b> <span class="nombre">(garantía de Count-Min (Cormode y Muthukrishnan, 2005))</span></p><p>Sea <span class="math">N</span> la longitud del flujo, y sean <span class="math">w = \lceil e/\varepsilon \rceil</span> columnas y <span class="math">d = \lceil \ln(1/\delta) \rceil</span> filas, con funciones <span class="math">h_i</span> escogidas de una familia universal e independientes entre filas. Entonces la estimación cumple siempre <span class="math">\hat f(x) \ge f(x)</span> y, con probabilidad al menos <span class="math">1 - \delta</span>,</p><div class="math-display">\hat f(x) \le f(x) + \varepsilon N.</div><p>Usa <span class="math">O\!\left(\tfrac1\varepsilon \ln\tfrac1\delta\right)</span> contadores.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#count-min">Teorema 10.3</a></summary><p><b>Nunca subestima.</b> Cada ocurrencia de <span class="math">x</span> suma 1 en la celda <span class="math">C[i][h_i(x)]</span> de cada fila, así que cada celda vale al menos <span class="math">f(x)</span> y el mínimo también.</p><p><b>Sobreestima poco.</b> Fija una fila <span class="math">i</span> y escribe la celda como <span class="math">f(x) + Y_i</span>, con <span class="math">Y_i = \sum_{y \ne x} f(y)\,\mathbf{1}[h_i(y) = h_i(x)]</span> el exceso por choques. Por universalidad, <span class="math">\Pr[h_i(y) = h_i(x)] \le 1/w</span> para <span class="math">y \ne x</span>, y por linealidad de la esperanza</p><div class="math-display">\mathbb{E}[Y_i] \le \frac1w \sum_{y \ne x} f(y) \le \frac Nw \le \frac{\varepsilon N}{e}.</div><p>Como <span class="math">Y_i \ge 0</span>, la desigualdad de Markov (capítulo 2) da <span class="math">\Pr[Y_i &gt; \varepsilon N] \le \tfrac{1}{e}</span>. El mínimo de las <span class="math">d</span> filas pasa de <span class="math">\varepsilon N</span> solo si <b>todas</b> las filas pasan, y las filas son independientes:</p><div class="math-display">\Pr[\hat f(x) &gt; f(x) + \varepsilon N] \le \left(\tfrac1e\right)^{d} = e^{-d} \le \delta. \qquad \blacksquare</div><p class="qed" aria-hidden="true">∎</p></details><figure class="fig fig-esquema" id="10-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 380" style="min-width:840px" role="img" aria-label="Matriz de Count-Min con 3 filas y 8 columnas después del flujo de títulos 1 2 1 3 1 2 4 1. Cada fila tiene su propia función hash y cada consulta suma 1 en una celda por fila. Para estimar el título 1 se leen sus tres celdas, 7, 5 y 4, y se toma el mínimo: 4, el valor real. Para el título 3 las celdas son 7, 1 y 1: la primera está inflada por choques con los títulos 1 y 2, pero el mínimo da 1, el valor real." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f104-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f104-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f104-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f104-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">COUNT-MIN (w = 8, d = 3): CADA FILA SUMA, EL MÍNIMO DE LAS FILAS RESPONDE</text>
+<text x="138" y="60" class="t t-s t-m" text-anchor="end">columna →</text>
+<text x="178" y="60" class="t t-s t-m" text-anchor="middle">0</text>
+<text x="234" y="60" class="t t-s t-m" text-anchor="middle">1</text>
+<text x="290" y="60" class="t t-s t-m" text-anchor="middle">2</text>
+<text x="346" y="60" class="t t-s t-m" text-anchor="middle">3</text>
+<text x="402" y="60" class="t t-s t-m" text-anchor="middle">4</text>
+<text x="458" y="60" class="t t-s t-m" text-anchor="middle">5</text>
+<text x="514" y="60" class="t t-s t-m" text-anchor="middle">6</text>
+<text x="570" y="60" class="t t-s t-m" text-anchor="middle">7</text>
+<text x="138" y="101" class="t t-s t-mono" text-anchor="end">fila 1: h1(x) mod 8</text>
+<rect x="152" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="178" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">1</text>
+<rect x="208" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="234" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="264" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="290" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="320" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.8"/>
+<text x="346" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">7</text>
+<text x="346" y="87" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent);font-size:9px">1 y 3</text>
+<rect x="376" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="402" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="432" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="458" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="488" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="514" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="544" y="72" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="570" y="108" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<text x="138" y="153" class="t t-s t-mono" text-anchor="end">fila 2: h2(x) mod 8</text>
+<rect x="152" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.8"/>
+<text x="178" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">5</text>
+<text x="178" y="139" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent);font-size:9px">título 1</text>
+<rect x="208" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="234" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="264" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="290" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="320" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="346" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="376" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="402" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="432" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="458" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">2</text>
+<rect x="488" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.8"/>
+<text x="514" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">1</text>
+<text x="514" y="139" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm);font-size:9px">título 3</text>
+<rect x="544" y="124" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="570" y="160" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<text x="138" y="205" class="t t-s t-mono" text-anchor="end">fila 3: h3(x) mod 8</text>
+<rect x="152" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="178" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">2</text>
+<rect x="208" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.8"/>
+<text x="234" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">1</text>
+<text x="234" y="191" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm);font-size:9px">título 3</text>
+<rect x="264" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="290" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="320" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="346" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="376" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.8"/>
+<text x="402" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">4</text>
+<text x="402" y="191" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent);font-size:9px">título 1</text>
+<rect x="432" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="458" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">1</text>
+<rect x="488" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="514" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<rect x="544" y="176" width="52" height="48" rx="5" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="570" y="212" class="t t-b t-mono" text-anchor="middle" style="font-size:15px">0</text>
+<text x="616" y="96" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">título 1: 7, 5, 4</text>
+<text x="616" y="114" class="t t-s" text-anchor="start" style="fill:var(--accent)">mínimo = 4 (real 4)</text>
+<text x="616" y="168" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">título 3: 7, 1, 1</text>
+<text x="616" y="186" class="t t-s" text-anchor="start" style="fill:var(--warm)">mínimo = 1 (real 1)</text>
+<text x="150" y="270" class="t t-s t-mono" text-anchor="start">flujo:  1  2  1  3  1  2  4  1   (títulos 1: 4 veces, 2: 2, 3: 1, 4: 1)</text>
+<rect x="30" y="290" width="840" height="74" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="312" class="t t-b" text-anchor="middle">Un choque solo puede sumar: la celda nunca vale menos que el conteo real, así que el mínimo nunca subestima.</text>
+<text x="450" y="332" class="t t-s" text-anchor="middle">La columna 3 de la fila 1 recibe a los títulos 1, 2 y 3 (4 + 2 + 1 = 7): inflada, pero las otras filas corrigen.</text>
+<text x="450" y="352" class="t t-s t-m" text-anchor="middle">Con w = ⌈e/ε⌉ columnas y d = ⌈ln(1/δ)⌉ filas, el error es ≤ εN con probabilidad ≥ 1 − δ.</text>
+</svg></div><figcaption><b>Count-Min con <span class="math">w</span> = 8 y <span class="math">d</span> = 3.</b> Después de los pedidos 1 2 1 3 1 2 4 1, cada fila guarda sumas. El título 1 lee 7, 5 y 4 y responde el mínimo, 4. El título 3 lee 7, 1 y 1: la celda de la fila 1 está inflada por los choques con 1 y 2, pero el mínimo da 1. Un choque solo puede sumar, nunca restar.</figcaption></figure><div class="prose"><p>En la biblioteca, con <span class="math">w</span> = 272 (<span class="math">\varepsilon = e/272 \approx 0{,}01</span>) y <span class="math">d</span> = 5 (<span class="math">\delta = e^{-5} \approx 0{,}0067</span>), son 1.360 contadores. Sobre las 100.000 consultas: el título 1 se pidió 13.190 veces y el bosquejo dice 13.270; el 10, 1.332 y dice 1.363. El error máximo sobre los 1.000 títulos es 299, bien por debajo de la cota <span class="math">\varepsilon N \approx 1.000</span> (999 exacto), y ninguno la pasa. (La cota es de peor caso en <span class="math">N</span>, no en la frecuencia del título: un título raro con 15 consultas puede salir con error de 200 sobre 15, relativo enorme; Count-Min promete bien los frecuentes, no los raros.) Además, el teorema supone funciones hash de una familia universal (capítulo 3); el código usa <code>hash32</code>, una función práctica que no es universal demostrada, y por eso se comprueba contra la cuenta exacta.</p><p><b>Count-Sketch</b> (<i>Count-Sketch</i>, <b>Charikar, Chen y Farach-Colton, 2002</b>) cambia una idea: cada fila usa además un signo aleatorio <span class="math">g_i(x) \in \{+1, -1\}</span>, suma <span class="math">g_i(x)</span> en vez de 1 y la estimación es la <b>mediana</b> de <span class="math">g_i(x) \cdot C[i][h_i(x)]</span>. Los choques ahora se cancelan en promedio (la estimación no tiene sesgo) y el error queda acotado por <span class="math">\varepsilon \lVert f \rVert_2</span> en vez de <span class="math">\varepsilon N = \varepsilon \lVert f \rVert_1</span>. Como <span class="math">\lVert f \rVert_2 \ll \lVert f \rVert_1</span> cuando hay pocos frecuentes, es mejor en distribuciones sesgadas, a costa de <span class="math">O(1/\varepsilon^2)</span> contadores por fila y de poder subestimar. Pide independencia de a 2 para las funciones <span class="math">h_i</span> y de a 4 para los signos <span class="math">g_i</span>, las «2 y 4 vías» del capítulo 3.</p></div><div class="lab" id="10-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Las consultas de la biblioteca como flujo: Count-Min estima cuántas veces se buscó cada título; mueve el ancho y la profundidad y mira el error</h3></div><p class="hint">El flujo son 100.000 consultas con distribución de <b>Zipf</b> (<i>Zipf distribution</i>: pocos títulos concentran casi todo el tráfico) sobre 1.000 títulos. Con los valores del curso (<span class="math">w</span> = 272, <span class="math">d</span> = 5) el título 1 estima 13.270 contra 13.190 reales y el error máximo es 299. La gráfica pone el error de cada título contra la cota <span class="math">\varepsilon N</span> (línea verde). Baja <span class="math">w</span> y la cota sube y los errores crecen; baja <span class="math">d</span> a 1 y empiezan a aparecer títulos (naranja) que pasan la cota, siempre menos de los <span class="math">\delta \cdot 1.000</span> que permite la teoría (la desigualdad de Markov es holgada). Escribe un número de título para ver su real y su estimado.</p><style>
+[id="10-lab-1"] .a10l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="10-lab-1"] .a10l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="10-lab-1"] .a10l1-pan{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:700px){[id="10-lab-1"] .a10l1-pan{grid-template-columns:minmax(0,1fr)}}
+[id="10-lab-1"] svg.a10l1-svg{width:100%;height:auto;display:block}
+[id="10-lab-1"] .a10l1-tbl{border-collapse:collapse;font:500 .78rem var(--f-mono);width:100%}
+[id="10-lab-1"] .a10l1-tbl th,[id="10-lab-1"] .a10l1-tbl td{border:1px solid var(--line);padding:2px 6px;text-align:right}
+[id="10-lab-1"] .a10l1-tbl th{font:600 .64rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="10-lab-1"] .a10l1-tbl tr.s td{background:var(--accent-soft)}
+[id="10-lab-1"] .a10l1-inp{width:100%;font:600 .95rem var(--f-mono);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);box-sizing:border-box}
+</style>
+<div class="ctls">
+  <div class="ctl"><label for="a10l1-w">Ancho (w): columnas por fila</label><output id="a10l1-wo">272</output>
+    <input type="range" id="a10l1-w" min="8" max="1000" step="1" value="272"></div>
+  <div class="ctl"><label for="a10l1-d">Profundidad (d): número de filas</label><output id="a10l1-do">5</output>
+    <input type="range" id="a10l1-d" min="1" max="8" step="1" value="5"></div>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="a10l1-ini">Valores del curso (272 × 5)</button>
+  <button type="button" id="a10l1-chico">Chico (40 × 2)</button>
+  <button type="button" id="a10l1-sem">Otro flujo (otra semilla)</button>
+</div>
+<div class="a10l1-pan">
+  <div class="a10l1-caja"><span class="a10l1-rot">Error de Count-Min en cada título (estimado − real); la línea verde es la cota ε·N</span>
+    <svg class="a10l1-svg" id="a10l1-svg" viewBox="0 0 600 280" role="img" aria-label="Error del Count-Min por título, de 1 a 1000, con la cota epsilon por N"></svg></div>
+  <div class="a10l1-caja"><span class="a10l1-rot">Consulta un título</span>
+    <label for="a10l1-t" style="font:600 .8rem var(--f-display);color:var(--muted)">Número de título (1 a 1.000)</label>
+    <input class="a10l1-inp" id="a10l1-t" type="number" min="1" max="1000" step="1" value="1" aria-label="Número de título a consultar">
+    <table class="a10l1-tbl" id="a10l1-tbl" style="margin-top:8px" aria-label="Real y estimado de algunos títulos"></table></div>
+</div>
+<div class="readout texto" id="a10l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El flujo son 100.000 consultas con distribución de Zipf (<i>Zipf distribution</i>, <i>s</i> = 1: pocos títulos concentran casi todo el tráfico) sobre 1.000 títulos: el título 1 se pide unas 13.190 veces y el 1.000, unas 15. La fila <i>i</i> usa <code>hash32(x, i)</code> del curso, módulo <i>w</i> (una familia práctica, no universal demostrada). Con ε = e/<i>w</i> y δ = e<sup>−<i>d</i></sup>, la teoría promete que cada título tiene error ≤ ε·N con probabilidad ≥ 1 − δ, y que el error nunca es negativo. Cada contador se cuenta de 4 bytes.</p></div></section>
+<section><h2>Contar distintos: Flajolet-Martin y HyperLogLog</h2><div class="prose"><p>¿Cuántos lectores distintos entraron hoy? Contarlos exacto exige recordar a cada uno, para no contarlo dos veces. La idea de <b>Flajolet y Martin (1985)</b> es increíblemente simple: si los identificadores pasan por una función hash que los vuelve <b>bits uniformes</b>, entonces el número de ceros seguidos al inicio del hash cuenta algo sobre cuántos hay. Una moneda que cae cara en cada tirada tiene probabilidad <span class="math">2^{-r}</span> de <span class="math">r</span> caras seguidas; si se ve una racha de 20, probablemente se tiraron del orden de un millón de veces.</p><p>Llama <span class="math">\rho(h)</span> a la <b>posición del primer 1</b> en el hash <span class="math">h</span> (1 si empieza con 1, 2 si empieza con 01, etc.). Para un elemento, <span class="math">\Pr[\rho \ge r] = 2^{-(r-1)}</span>. Con <span class="math">n</span> elementos distintos, el número esperado de ellos con <span class="math">\rho \ge r</span> es <span class="math">n/2^{r-1}</span>, que baja de 1 justo cuando <span class="math">r \approx \log_2 n</span>. Entonces el <b>máximo <span class="math">\rho</span> visto</b> es un estimador de <span class="math">\log_2 n</span>, y basta <b>un entero de 5 bits</b> como estado. Los repetidos no cambian nada: el mismo elemento da el mismo hash.</p><p>Un solo máximo es muy ruidoso (puede errar por un factor de 2 o más). <b>HyperLogLog</b> (<b>HLL</b>), de <b>Flajolet, Fusy, Gandouet y Meunier (2007)</b>, lo arregla con <b>promedio estocástico</b> (<i>stochastic averaging</i>): los primeros <span class="math">b</span> bits del hash eligen uno de <span class="math">m = 2^b</span> <b>registros</b>, cada registro guarda el mayor <span class="math">\rho</span> de los hashes que le tocaron (de los bits restantes), y la estimación combina los registros con una <b>media armónica</b> (<i>harmonic mean</i>, que amortigua los registros afortunados):</p><div class="math-display">\hat n = \alpha_m\, m^2 \Big/ \sum_{j=1}^{m} 2^{-M[j]}, \qquad \alpha_m \approx \frac{0{,}7213}{1 + 1{,}079/m}.</div><p>La aproximación de <span class="math">\alpha_m</span> vale para <span class="math">m \ge 128</span>; para registros más pequeños el artículo da valores exactos (<span class="math">\alpha_{16} = 0{,}673</span>, <span class="math">\alpha_{32} = 0{,}697</span>, <span class="math">\alpha_{64} = 0{,}709</span>).</p><p>El resultado central del artículo es el error: el <b>error estándar relativo</b> es aproximadamente</p><div class="math-display">\frac{1{,}04}{\sqrt{m}},</div><p>con memoria <span class="math">m</span> registros de unos 5 bits (el nombre viene de que el estado crece como <span class="math">\log\log n</span>). Para pocos distintos hay una corrección de <b>rango pequeño</b>: si la estimación es a lo más <span class="math">2{,}5\,m</span> y hay registros en cero, se usa en su lugar el conteo lineal <span class="math">m \ln(m/V)</span>, con <span class="math">V</span> los registros vacíos.</p></div><figure class="fig fig-esquema" id="10-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:840px" role="img" aria-label="HyperLogLog con 16 registros, Arriba, el hash de 32 bits del identificador 2: los primeros 4 bits eligen el registro 3 y la posición del primer 1 en los bits restantes es 5, Abajo, los 16 registros después de procesar 40 identificadores distintos, con valores de 1 a 5, El estimador usa la media armónica de 2 elevado a cada registro y da 43,6 contra 40 reales," xmlns="http://www.w3.org/2000/svg"><defs><marker id="f105-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f105-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f105-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f105-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">HYPERLOGLOG (b = 4, 16 REGISTROS): EL HASH ELIGE UN REGISTRO Y APORTA SU PRIMER 1</text>
+<text x="30" y="54" class="t t-s t-b" text-anchor="start">un identificador (el 2) pasa por hash32(2, 0):</text>
+<rect x="31" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="43" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="57" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="69" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="83" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="95" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="109" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="121" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="135" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="147" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="161" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="173" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="187" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="199" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="213" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="225" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="239" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="251" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="265" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="277" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="291" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="303" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="317" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="329" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="343" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="355" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="369" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="381" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="395" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="407" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="421" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="433" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="447" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="459" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="473" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="485" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="499" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="511" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="525" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="537" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="551" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="563" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="577" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="589" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="603" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="615" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="629" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="641" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="655" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="667" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="681" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="693" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="707" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="719" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="733" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="745" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="759" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="771" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="785" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="797" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="811" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="823" y="85" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="837" y="66" width="24" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="849" y="85" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<text x="30" y="114" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">primeros 4 bits = 0011 → registro 3</text>
+<text x="238" y="114" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">primer 1 en la posición 5 de los bits restantes → ρ = 5</text>
+<text x="30" y="156" class="t t-s t-b" text-anchor="start">los 16 registros después de 40 identificadores distintos (cada uno guarda el mayor ρ visto):</text>
+<rect x="32" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="56" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">3</text>
+<text x="56" y="226" class="t t-xs t-m" text-anchor="middle">0</text>
+<rect x="84" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="108" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">1</text>
+<text x="108" y="226" class="t t-xs t-m" text-anchor="middle">1</text>
+<rect x="136" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="160" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">2</text>
+<text x="160" y="226" class="t t-xs t-m" text-anchor="middle">2</text>
+<rect x="188" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="212" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">5</text>
+<text x="212" y="226" class="t t-xs t-m" text-anchor="middle">3</text>
+<rect x="240" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="264" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">3</text>
+<text x="264" y="226" class="t t-xs t-m" text-anchor="middle">4</text>
+<rect x="292" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="316" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">4</text>
+<text x="316" y="226" class="t t-xs t-m" text-anchor="middle">5</text>
+<rect x="344" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="368" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">2</text>
+<text x="368" y="226" class="t t-xs t-m" text-anchor="middle">6</text>
+<rect x="396" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="420" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">1</text>
+<text x="420" y="226" class="t t-xs t-m" text-anchor="middle">7</text>
+<rect x="448" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="472" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">2</text>
+<text x="472" y="226" class="t t-xs t-m" text-anchor="middle">8</text>
+<rect x="500" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="524" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">3</text>
+<text x="524" y="226" class="t t-xs t-m" text-anchor="middle">9</text>
+<rect x="552" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="576" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">1</text>
+<text x="576" y="226" class="t t-xs t-m" text-anchor="middle">10</text>
+<rect x="604" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="628" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">1</text>
+<text x="628" y="226" class="t t-xs t-m" text-anchor="middle">11</text>
+<rect x="656" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="680" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">3</text>
+<text x="680" y="226" class="t t-xs t-m" text-anchor="middle">12</text>
+<rect x="708" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="732" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">4</text>
+<text x="732" y="226" class="t t-xs t-m" text-anchor="middle">13</text>
+<rect x="760" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="784" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">4</text>
+<text x="784" y="226" class="t t-xs t-m" text-anchor="middle">14</text>
+<rect x="812" y="172" width="48" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="836" y="198" class="t t-b t-mono" text-anchor="middle" style="font-size:16px">1</text>
+<text x="836" y="226" class="t t-xs t-m" text-anchor="middle">15</text>
+<text x="30" y="250" class="t t-xs t-m" text-anchor="start">registro →</text>
+<rect x="30" y="270" width="840" height="112" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="294" class="t t-s" text-anchor="middle">Un registro con valor v dice «vi algo con v−1 ceros seguidos»: eso pasa con probabilidad 2^−v por identificador.</text>
+<text x="450" y="316" class="t t-b" text-anchor="middle">Estimación = α · m² / Σ 2^(−registro)  (media armónica)  con m = 16 y α = 0,7213/(1 + 1,079/m) ≈ 0,676 →</text>
+<text x="450" y="338" class="t t-b" text-anchor="middle" style="fill:var(--accent)">43,6 contra 40 reales</text>
+<text x="450" y="362" class="t t-s t-m" text-anchor="middle">El error típico es 1,04/√m: con 1.024 registros, 3,25 %; con 16, 26 %.</text>
+</svg></div><figcaption><b>HyperLogLog con 16 registros.</b> Arriba, el hash de un identificador: sus primeros 4 bits dicen el registro 3 y el primer 1 de los bits restantes está en la posición 5. Abajo, los 16 registros tras 40 identificadores distintos; el estimador da 43,6 contra 40 reales (con la aproximación de <span class="math">\alpha_m</span>, que a rigor vale desde <span class="math">m = 128</span>). Con <span class="math">m</span> = 16 el error típico es 26 %; con 1.024 registros, 3,25 %.</figcaption></figure><div class="prose"><p>En la biblioteca, con <span class="math">b</span> = 10 (1.024 registros de 5 bits, <b>640 bytes</b>), el error típico es <span class="math">1{,}04/32 = 3{,}25\ \%</span>. Con 20.000 distintos estima 19.040 (−4,80 %), dentro de dos desviaciones típicas; con 1.000.000, estima 1.014.924 (+1,49 %). Con solo <span class="math">b</span> = 4 (16 registros) el error típico sube a 26 % y la estimación de 20.000 sale 23.472 (+17,36 %; con 16 registros el código usa la aproximación de <span class="math">\alpha_m</span>, no el valor exacto 0,673, y el error es del orden de lo que predice la fórmula). Como en Count-Min, la garantía de HLL supone hashes bien repartidos; <code>hash32</code> es una función práctica y por eso cada estimación se compara con la cuenta exacta. Un millón de lectores distintos cabe en 640 bytes, y dos bosquejos se <b>funden</b> tomando el máximo de cada registro: el de cada día se une con el de los demás para dar el del mes, sin volver a ver los datos.</p></div><div class="lab" id="10-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>HyperLogLog: cuenta visitantes distintos con unos cientos de bytes y compara el error con la fórmula</h3></div><p class="hint">Elige cuántos visitantes distintos hay (200 a 200.000) y cuántos bits <span class="math">b</span> de registro. La rejilla muestra los registros; la banda verde, el error típico <span class="math">1{,}04/\sqrt{m}</span>, y la raya azul, el error de este conjunto. Con los valores del curso estima 19.040 (−4,80 %). «Otro conjunto de visitantes» cambia los identificadores; «Repetir 30 veces» los cambia treinta veces y marca cada error: unos dos tercios caen dentro de una desviación típica. Baja <span class="math">b</span> a 4 y mira la banda abrirse; sube a 12 y se cierra.</p><style>
+[id="10-lab-2"] .a10l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="10-lab-2"] .a10l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="10-lab-2"] .a10l2-pan{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:700px){[id="10-lab-2"] .a10l2-pan{grid-template-columns:minmax(0,1fr)}}
+[id="10-lab-2"] svg.a10l2-svg{width:100%;height:auto;display:block}
+</style>
+<div class="ctls">
+  <div class="ctl"><label for="a10l2-n">Visitantes distintos (n)</label><output id="a10l2-no">20.000</output>
+    <input type="range" id="a10l2-n" min="200" max="530" step="1" value="430"></div>
+  <div class="ctl"><label for="a10l2-b">Bits de registro (b): m = 2^b registros</label><output id="a10l2-bo">10</output>
+    <input type="range" id="a10l2-b" min="4" max="12" step="1" value="10"></div>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="a10l2-ini">Valores del curso (20.000, b = 10)</button>
+  <button type="button" id="a10l2-otro">Otro conjunto de visitantes</button>
+  <button type="button" id="a10l2-rep">Repetir 30 veces</button>
+</div>
+<div class="a10l2-pan">
+  <div class="a10l2-caja"><span class="a10l2-rot">Los registros: más oscuro = registro con un ρ mayor (un hash con más ceros seguidos)</span>
+    <svg class="a10l2-svg" id="a10l2-reg" viewBox="0 0 520 260" role="img" aria-label="Rejilla de los registros de HyperLogLog coloreados por su valor"></svg></div>
+  <div class="a10l2-caja"><span class="a10l2-rot">Error de la estimación frente al error típico 1,04/√m</span>
+    <svg class="a10l2-svg" id="a10l2-err" viewBox="0 0 400 260" role="img" aria-label="Error relativo de la estimación sobre un eje con las bandas de una y dos desviaciones típicas"></svg></div>
+</div>
+<div class="readout texto" id="a10l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada visitante es un entero; <code>hash32(x, 0)</code> da 32 bits: los primeros <i>b</i> eligen el registro y la posición del primer 1 en los demás, ρ, se guarda si es el mayor visto. La estimación es la media armónica de los 2<sup>ρ</sup> con la constante α y, para pocos distintos, la corrección de rango pequeño (conteo lineal de los registros en cero). «Otro conjunto» cambia los identificadores (otro desplazamiento) y «Repetir 30 veces» los cambia 30 veces y grafica cada error. Cada registro necesita 5 bits.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Corre Count-Min y HyperLogLog sobre las 100.000 consultas y compara cada estimación con la cuenta exacta</h3></div><p>Usa la carpeta <code>avanzados</code> y <code>biblioteca.py</code> del capítulo 1. Guarda este programa como <code>bosquejos.py</code>. Solo usa la biblioteca estándar y tarda unos segundos: el flujo es el <code>consultas_zipf</code> del curso, el mismo de los laboratorios.</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""bosquejos.py: Count-Min y HyperLogLog sobre el flujo de consultas de la biblioteca (capítulo 10).</span>
+<span class="ln"></span>
+<span class="ln">Uso: python bosquejos.py        (importa biblioteca.py, que está en la misma carpeta; tarda unos segundos)</span>
+<span class="ln">"""</span>
+<span class="ln">import math</span>
+<span class="ln">from collections import Counter</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import azar, consultas_zipf, hash32</span>
+<span class="ln"></span>
+<span class="ln">flujo = consultas_zipf(100_000, 1000, 42)  # 100.000 consultas sobre los títulos 1 a 1.000</span>
+<span class="ln">real = Counter(flujo)  # la respuesta exacta, solo para comparar: un bosquejo no la guarda</span>
+<span class="ln">N = len(flujo)</span>
+<span class="ln">print(f"El flujo: {N:,} consultas, {len(real)} títulos distintos. Título 1: {real[1]}, título 10: {real[10]}")</span>
+<span class="ln"></span>
+<span class="ln"># --- 1. Muestreo de reservorio: 5 consultas escogidas con la misma probabilidad ---------------------------</span>
+<span class="ln">r = azar(42)</span>
+<span class="ln">reservorio = []</span>
+<span class="ln">for i, x in enumerate(flujo):  # i = cuántas consultas había antes de esta</span>
+<span class="ln">    if i &lt; 5:</span>
+<span class="ln">        reservorio.append(x)</span>
+<span class="ln">    else:</span>
+<span class="ln">        j = int(r() * (i + 1))  # un entero al azar entre 0 e i</span>
+<span class="ln">        if j &lt; 5:</span>
+<span class="ln">            reservorio[j] = x  # la consulta nueva entra con probabilidad 5/(i+1)</span>
+<span class="ln">print("\nReservorio de 5 consultas:", reservorio)</span>
+<span class="ln"></span>
+<span class="ln"># --- 2. Misra-Gries: los títulos frecuentes con k contadores -----------------------------------------------</span>
+<span class="ln">K = 10</span>
+<span class="ln">cont = {}</span>
+<span class="ln">for x in flujo:</span>
+<span class="ln">    if x in cont:</span>
+<span class="ln">        cont[x] += 1</span>
+<span class="ln">    elif len(cont) &lt; K:</span>
+<span class="ln">        cont[x] = 1</span>
+<span class="ln">    else:  # no hay lugar: se resta 1 a todos y se descartan los que llegan a 0</span>
+<span class="ln">        cont = {y: c - 1 for y, c in cont.items() if c &gt; 1}</span>
+<span class="ln">print(f"\nMisra-Gries con {K} contadores (error máximo n/(k+1) = {N / (K + 1):.0f}):")</span>
+<span class="ln">for x, c in sorted(cont.items(), key=lambda p: -p[1])[:4]:</span>
+<span class="ln">    print(f"  título {x}: estima {c}, real {real[x]}, falta {real[x] - c} (nunca sobra)")</span>
+<span class="ln">frecuentes = [x for x in real if real[x] &gt; N / (K + 1)]</span>
+<span class="ln">print(f"  títulos con más de n/(k+1) consultas: {frecuentes}; todos están en los contadores: "</span>
+<span class="ln">      f"{all(x in cont for x in frecuentes)}")</span>
+<span class="ln"></span>
+<span class="ln"># --- 3. Count-Min: w columnas y d filas ----------------------------------------------------------------------</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def count_min(flujo, w, d):</span>
+<span class="ln">    tabla = [[0] * w for _ in range(d)]</span>
+<span class="ln">    for x in flujo:</span>
+<span class="ln">        for i in range(d):</span>
+<span class="ln">            tabla[i][hash32(x, i + 1) % w] += 1  # la fila i usa la función i + 1 de la familia</span>
+<span class="ln"></span>
+<span class="ln">    def estimar(x):</span>
+<span class="ln">        return min(tabla[i][hash32(x, i + 1) % w] for i in range(d))  # el mínimo de las d filas</span>
+<span class="ln"></span>
+<span class="ln">    return estimar</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">w, d = 272, 5  # epsilon = e/w ≈ 0,01 y delta = e^-d ≈ 0,0067</span>
+<span class="ln">estimar = count_min(flujo, w, d)</span>
+<span class="ln">eps, delta = math.e / w, math.exp(-d)</span>
+<span class="ln">errores = {x: estimar(x) - real[x] for x in real}</span>
+<span class="ln">print(f"\nCount-Min con w = {w}, d = {d} ({w * d} contadores): epsilon = {eps:.4f}, delta = {delta:.4f}")</span>
+<span class="ln">print(f"  título 1: estima {estimar(1)}, real {real[1]};  título 10: estima {estimar(10)}, real {real[10]}")</span>
+<span class="ln">print(f"  error máximo {max(errores.values())} (la cota eps*N es {eps * N:.0f}); "</span>
+<span class="ln">      f"mínimo {min(errores.values())} (nunca subestima); títulos con error &gt; eps*N: "</span>
+<span class="ln">      f"{sum(e &gt; eps * N for e in errores.values())} de {len(real)}")</span>
+<span class="ln"></span>
+<span class="ln"># --- 4. HyperLogLog: contar distintos con 2**b registros -----------------------------------------------------</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def hyperloglog(ids, b):</span>
+<span class="ln">    m = 1 &lt;&lt; b</span>
+<span class="ln">    reg = [0] * m</span>
+<span class="ln">    for x in ids:</span>
+<span class="ln">        h = hash32(x, 0)</span>
+<span class="ln">        j = h &gt;&gt; (32 - b)  # los primeros b bits dicen qué registro</span>
+<span class="ln">        resto = (h &lt;&lt; b) &amp; 0xFFFFFFFF  # los bits que quedan</span>
+<span class="ln">        rho = (32 - b + 1) if resto == 0 else 33 - resto.bit_length()  # posición del primer 1</span>
+<span class="ln">        reg[j] = max(reg[j], rho)</span>
+<span class="ln">    alfa = 0.7213 / (1 + 1.079 / m)</span>
+<span class="ln">    e = alfa * m * m / sum(2.0 ** -v for v in reg)</span>
+<span class="ln">    ceros = reg.count(0)</span>
+<span class="ln">    if e &lt;= 2.5 * m and ceros:</span>
+<span class="ln">        e = m * math.log(m / ceros)  # corrección para pocos distintos</span>
+<span class="ln">    return e</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">print("\nHyperLogLog:")</span>
+<span class="ln">for n, b in ((20_000, 10), (1_000_000, 10), (20_000, 4)):</span>
+<span class="ln">    est = hyperloglog(range(1, n + 1), b)</span>
+<span class="ln">    print(f"  {n:&gt;9,} distintos, b = {b:2d} ({1 &lt;&lt; b} registros): estima {est:,.0f} "</span>
+<span class="ln">          f"({100 * (est - n) / n:+.2f} %); error típico 1,04/raíz(m) = {104 / math.sqrt(1 &lt;&lt; b):.2f} %")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 93 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y córrelo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>cd $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>py bosquejos.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 bosquejos.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> el flujo tiene 100.000 consultas y 1.000 títulos distintos (título 1: 13.190). Misra-Gries con 10 contadores deja al título 1 en 4.511, a 8.679 del real pero dentro del margen de 9.091, y confirma que el único título por encima del umbral está en los contadores. Count-Min con 272 × 5 contadores da 13.270 para el título 1 y 1.363 para el 10, un error máximo de 299 (la cota es ≈ 1.000: 999 exacto), mínimo 0 (nunca subestima) y <b>0 títulos</b> que pasen la cota. HyperLogLog con 1.024 registros estima 19.040 para 20.000 (−4,80 %) y 1.014.924 para un millón (+1,49 %), ambos dentro de dos veces el error típico de 3,25 %; con 16 registros el error sube a +17,36 %. Cambia <code>w</code> a 40 o <code>d</code> a 1 y mira cómo crece el error.</p></div></section>
+<section><h2>El segundo momento con AMS (Alon, Matias y Szegedy, 1996)</h2><div class="prose"><p><span class="math">F_2 = \sum_x f(x)^2</span> mide qué tan desigual es la distribución: vale <span class="math">N</span> si todos aparecen una vez y <span class="math">N^2</span> si hay un solo elemento. También es el tamaño de una <b>autounión</b> (<i>self-join</i>) en una base de datos, y el optimizador necesita estimarlo antes de ejecutar. El estimador <b>AMS</b> (por las iniciales de <b>Alon, Matias y Szegedy, 1996</b>) abrió el área con este problema (sus autores ganaron el premio Gödel de 2005): estimarlo con una cantidad pequeña de contadores.</p><p>La idea es un solo contador y signos al azar. Sea <span class="math">s : \text{universo} \to \{+1, -1\}</span> una función de signos. Mantén</p><div class="math-display">Z = \sum_{i=1}^{N} s(a_i) = \sum_x s(x)\, f(x),</div><p>que se actualiza sumando <span class="math">s(a_i)</span> por cada elemento: un entero de <span class="math">O(\log N)</span> bits. Entonces:</p></div><div class="enunciado enunciado-teorema" id="ams"><p class="enunciado-t"><b>Teorema 10.4</b> <span class="nombre">(el estimador AMS)</span></p><p>Si los signos <span class="math">s(x)</span> son independientes de a pares y de media 0, entonces <span class="math">\mathbb{E}[Z^2] = F_2</span>. Si son independientes de a cuatro, <span class="math">\mathrm{Var}[Z^2] \le 2\,F_2^2</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#ams">Teorema 10.4</a></summary><p>Desarrolla el cuadrado:</p><div class="math-display">Z^2 = \sum_x s(x)^2 f(x)^2 + \sum_{x \ne y} s(x)s(y)\, f(x)f(y) = F_2 + \sum_{x \ne y} s(x)s(y)\, f(x)f(y),</div><p>porque <span class="math">s(x)^2 = 1</span>. Con independencia de a pares y media 0, <span class="math">\mathbb{E}[s(x)s(y)] = \mathbb{E}[s(x)]\,\mathbb{E}[s(y)] = 0</span> para <span class="math">x \ne y</span>: los términos cruzados desaparecen y <span class="math">\mathbb{E}[Z^2] = F_2</span>. Para la varianza hay que calcular <span class="math">\mathbb{E}[Z^4]</span>, que involucra productos de cuatro signos; con independencia de a cuatro solo sobreviven los términos donde los índices se aparean, y la cuenta da <span class="math">\mathrm{Var}[Z^2] = 2\bigl(F_2^2 - F_4\bigr) \le 2F_2^2</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Una sola copia es ruidosa (la desviación típica es de orden <span class="math">F_2</span>). Con <span class="math">O(1/\varepsilon^2)</span> copias independientes y el promedio, Chebyshev (capítulo 2) baja la varianza a <span class="math">\varepsilon^2 F_2^2</span> y la estimación queda a <span class="math">\pm \varepsilon F_2</span> con probabilidad 3/4. Con la <b>mediana</b> de <span class="math">O(\log (1/\delta))</span> de esos promedios, la probabilidad sube a <span class="math">1 - \delta</span> por Chernoff. Esa estructura, <b>media de muchas copias y mediana de las medias</b>, es el truco estándar para pasar de «con probabilidad 3/4» a «con probabilidad tan alta como se quiera». El espacio total es <span class="math">O\!\left(\tfrac{1}{\varepsilon^2}\log\tfrac1\delta\,(\log N + \log m)\right)</span> bits. Los signos con independencia de a cuatro salen de un polinomio de grado 3 sobre un cuerpo finito, así que se guardan con <span class="math">O(\log m)</span> bits.</p></div></section>
+<section><h2>Cotas inferiores por complejidad de comunicación</h2><div class="prose"><p>Todos los bosquejos cambian exactitud por espacio. ¿Podría ser que con más ingenio se contara <b>exacto</b> en poco espacio? No, y la demostración es de las más elegantes de la teoría de datos masivos: una reducción desde un problema de <b>comunicación</b>.</p><p>En la <b>complejidad de comunicación</b> (<i>communication complexity</i>) dos partes, A y B, tienen cada una un dato (A tiene <span class="math">x</span>, B tiene <span class="math">y</span>) y quieren calcular una función de ambos mandándose la menor cantidad de bits. El problema clásico es la <b>disjunción</b> (<i>set disjointness</i>): <span class="math">x, y \subseteq \{1, \dots, n\}</span>, y hay que decidir si <span class="math">x \cap y = \emptyset</span>.</p></div><div class="enunciado enunciado-teorema" id="disj"><p class="enunciado-t"><b>Teorema 10.5</b> <span class="nombre">(la disjunción es difícil (Kalyanasundaram y Schnitger; Razborov, 1992))</span></p><p>Todo protocolo que decide la disjunción de subconjuntos de <span class="math">\{1, \dots, n\}</span> con probabilidad de error acotada (por ejemplo 1/3), incluso aleatorizado, comunica <span class="math">\Omega(n)</span> bits.</p></div><div class="enunciado enunciado-teorema" id="f0-exacto"><p class="enunciado-t"><b>Teorema 10.6</b> <span class="nombre">(contar distintos exacto cuesta Ω(n) bits)</span></p><p>Todo algoritmo de flujo (también aleatorizado, con probabilidad de error 1/3) que calcule exactamente el número <span class="math">F_0</span> de elementos distintos usa <span class="math">\Omega(n)</span> bits de memoria en el peor caso.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#f0-exacto">Teorema 10.6</a></summary><p>Supón un algoritmo de flujo con <span class="math">S</span> bits de memoria que calcula <span class="math">F_0</span> exacto. Con él, la parte A y la parte B deciden la disjunción así: A corre el algoritmo sobre los elementos de <span class="math">x</span> y le <b>manda a B el estado de la memoria</b>, <span class="math">S</span> bits; B continúa el algoritmo desde ese estado con los elementos de <span class="math">y</span> y lee <span class="math">F_0 = |x \cup y|</span>. Como</p><div class="math-display">|x \cap y| = |x| + |y| - |x \cup y|,</div><p>los conjuntos son disjuntos si y solo si <span class="math">F_0 = |x| + |y|</span> (A manda además <span class="math">|x|</span>, otros <span class="math">\log n</span> bits). Es un protocolo de <span class="math">S + \log n</span> bits para la disjunción, y por el teorema anterior debe ser <span class="math">\Omega(n)</span>. Luego <span class="math">S = \Omega(n)</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><figure class="fig fig-esquema" id="10-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:840px" role="img" aria-label="La cota inferior por complejidad de comunicación. La parte A tiene un subconjunto x de los títulos 1 a n y la parte B, otro y. A corre un algoritmo de flujo sobre sus elementos y le manda a B el estado de memoria, de S bits; B sigue con los suyos y obtiene el número de distintos. La intersección es vacía si y solo si ese número es igual a la suma de los tamaños. Entonces un algoritmo de S bits da un protocolo de S bits para la disjunción, que necesita al menos del orden de n bits." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f106-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f106-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f106-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f106-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b t-m" text-anchor="start">DE UN ALGORITMO DE FLUJO A UN PROTOCOLO DE COMUNICACIÓN</text>
+<rect x="40" y="70" width="230" height="120" rx="12" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+<text x="155" y="92" class="t t-b" text-anchor="middle" style="fill:var(--accent)">parte A</text>
+<text x="155" y="116" class="t t-mono t-s" text-anchor="middle">x = {1, 3, 5, 6}</text>
+<text x="155" y="138" class="t t-s" text-anchor="middle">corre el algoritmo de flujo</text>
+<text x="155" y="156" class="t t-s" text-anchor="middle">sobre los elementos de x</text>
+<rect x="630" y="70" width="230" height="120" rx="12" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:2"/>
+<text x="745" y="92" class="t t-b" text-anchor="middle" style="fill:var(--good)">parte B</text>
+<text x="745" y="116" class="t t-mono t-s" text-anchor="middle">y = {2, 3, 8}</text>
+<text x="745" y="138" class="t t-s" text-anchor="middle">sigue desde ese estado</text>
+<text x="745" y="156" class="t t-s" text-anchor="middle">con los elementos de y</text>
+<rect x="340" y="100" width="220" height="60" rx="10" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2"/>
+<text x="450" y="124" class="t t-b" text-anchor="middle" style="fill:var(--warm)">estado de memoria</text>
+<text x="450" y="144" class="t t-mono t-b" text-anchor="middle">S bits</text>
+<line x1="270" y1="130" x2="336" y2="130" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f106-w)"/>
+<line x1="564" y1="130" x2="628" y2="130" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f106-w)"/>
+<text x="450" y="84" class="t t-xs t-b t-m" text-anchor="middle">única comunicación</text>
+<text x="450" y="222" class="t t-b" text-anchor="middle">La parte B lee el número de distintos F₀ = |x ∪ y| = 6</text>
+<text x="450" y="246" class="t t-s t-mono" text-anchor="middle">|x| + |y| = 4 + 3 = 7 ≠ 6  ⇒  los conjuntos se cruzan (el 3)</text>
+<rect x="40" y="270" width="820" height="74" rx="10" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="294" class="t t-s" text-anchor="middle">Disjunción: decidir si x ∩ y = ∅ exige Ω(n) bits de comunicación, incluso con azar (Kalyanasundaram y Schnitger; Razborov, 1992).</text>
+<text x="450" y="314" class="t t-s" text-anchor="middle">Luego un algoritmo de flujo que calcule F₀ exacto, aun con azar, usa Ω(n) bits en el peor caso: la exactitud no cabe en poco espacio.</text>
+<text x="450" y="334" class="t t-s t-b" text-anchor="middle">Por eso los bosquejos aceptan un error ε: el cambio de exacto a aproximado es lo que abre la puerta.</text>
+</svg></div><figcaption><b>De un algoritmo de flujo a un protocolo.</b> La parte A corre el algoritmo con su conjunto y manda solo el estado de memoria (S bits); la parte B sigue desde ahí. Si el algoritmo contara distintos exacto, el protocolo decidiría la disjunción con S bits de comunicación, que la teoría prohíbe por debajo de <span class="math">n</span>.</figcaption></figure><div class="prose"><p>La moraleja es la del patrón: <b>la exactitud no cabe en poco espacio, el error sí</b>. Para pasar de un resultado a otro hay que aceptar <span class="math">\pm \varepsilon</span>, y entonces aparecen las cotas más finas: aproximar <span class="math">F_0</span> a <span class="math">1 \pm \varepsilon</span> necesita del orden de <span class="math">1/\varepsilon^2</span> bits, y HyperLogLog con <span class="math">m</span> registros logra <span class="math">\varepsilon \approx 1/\sqrt{m}</span>, es decir, casi exactamente eso. Lo mismo vale para los momentos de orden alto: <span class="math">F_p</span> con <span class="math">p &gt; 2</span> exige espacio polinomial en <span class="math">n</span>, y los bosquejos de arriba no pueden extenderse a ellos. Las cotas inferiores no son un detalle: dicen cuándo dejar de buscar un mejor algoritmo.</p></div><div class="ml"><b>En la práctica</b><p>Los bosquejos viven dentro de las bases de datos y de los sistemas de monitoreo. <b>Redis</b> guarda un HyperLogLog por llave en a lo más 12 kB con error estándar de 0,81 % (<code>PFADD</code>, <code>PFCOUNT</code>, <code>PFMERGE</code>); <b>BigQuery</b> calcula <code>APPROX_COUNT_DISTINCT</code> con HyperLogLog++, la variante de Google con correcciones de sesgo y representación dispersa para pocos distintos; <b>Apache DataSketches</b> ofrece Count-Min, HyperLogLog y muestreo de reservorio como biblioteca abierta, y <b>Redis Stack</b> trae Count-Min y <i>top-k</i> listos. Los enrutadores y los sistemas de detección de ataques los usan para encontrar «los <span class="math">k</span> flujos más pesados» sin guardar una entrada por conexión. Todos comparten la misma disciplina: se dice el error y la probabilidad de antemano, y los bosquejos se <b>funden</b> (se suman las tablas, se toma el máximo de los registros), de modo que cada servidor puede resumir su parte y un coordinador junta los resúmenes.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Un flujo se ve una vez y no cabe en memoria; un <b>bosquejo</b> es un estado de tamaño fijo, escogido con funciones hash al azar, que responde con un error acotado: Misra-Gries encuentra los frecuentes con error <span class="math">n/(k+1)</span>, Count-Min estima cada frecuencia con error <span class="math">\varepsilon N</span> y probabilidad <span class="math">1-\delta</span> con <span class="math">O(\tfrac1\varepsilon\ln\tfrac1\delta)</span> contadores, HyperLogLog cuenta distintos con error <span class="math">1{,}04/\sqrt m</span> en <span class="math">m</span> registros pequeños, y el reservorio da una muestra uniforme. La cota de comunicación demuestra que ese cambio es inevitable. <b>Un bosquejo responde con error acotado usando memoria mucho menor que los datos: se cambia exactitud por espacio.</b> El capítulo 11 cambia otra vez de pregunta: los datos caben, pero el problema es exponencial, y se busca el parámetro que concentre la dificultad.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Con el muestreo de reservorio de <span class="math">k</span> = 3, ¿con qué probabilidad entra a la muestra la consulta número 12? ¿Con cuál está en la muestra al final de un flujo de 100 consultas?</summary><p>Entra con <span class="math">3/12 = 1/4</span>. Al final, 100 consultas después, esa y cualquier otra está con <span class="math">3/100</span>: es uniforme.</p></details><details><summary>Misra-Gries con <span class="math">k</span> = 4 contadores sobre un flujo de 10.000 elementos. ¿Qué título está garantizado en los contadores y cuánto puede faltarle a un contador?</summary><p>Todo título con más de <span class="math">10.000/5 = 2.000</span> apariciones. A cualquier título le falta a lo más 2.000 en su contador, y nunca le sobra.</p></details><details><summary>En Count-Min, ¿por qué la estimación nunca es menor que la frecuencia real, y cómo se elige el número de filas para una probabilidad de fallo <span class="math">\delta</span> = 1 %?</summary><p>Cada celda recibe todas las ocurrencias del título más los choques, y los choques solo suman; el mínimo sigue siendo <span class="math">\ge f(x)</span>. Con <span class="math">d = \lceil \ln(1/0{,}01) \rceil = 5</span> filas, <span class="math">e^{-5} \approx 0{,}0067 \le 0{,}01</span>.</p></details><details><summary>Un HyperLogLog con 4.096 registros, ¿cuál es su error típico y cuántos bytes ocupa a 5 bits por registro?</summary><p><span class="math">1{,}04/\sqrt{4096} = 1{,}04/64 \approx 1{,}6\ \%</span>, y <span class="math">4.096 \cdot 5/8 = 2.560</span> bytes.</p></details><details><summary>¿Por qué se toma la mediana de promedios en AMS y no solo el promedio?</summary><p>El promedio, por Chebyshev, da error acotado con probabilidad constante (3/4). La mediana de varios promedios independientes eleva esa probabilidad a <span class="math">1-\delta</span> con solo <span class="math">O(\log 1/\delta)</span> repeticiones, porque basta que más de la mitad de los promedios acierte (Chernoff).</p></details><details><summary>¿Qué muestra la reducción desde la disjunción?</summary><p>Que un algoritmo de flujo con <span class="math">S</span> bits para <span class="math">F_0</span> exacto da un protocolo de comunicación de <span class="math">S</span> bits (el estado de memoria) para decidir si dos conjuntos se cruzan, y la disjunción necesita <span class="math">\Omega(n)</span> bits: luego <span class="math">S = \Omega(n)</span>.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>Los <b>filtros de Bloom</b> del <a href="03-hashing-avanzado.html">capítulo 3</a> también son bosquejos (de un conjunto). ¿Qué tienen en común con Count-Min y en qué se diferencia el <b>filtro de Bloom con conteo</b> (<i>counting Bloom filter</i>)?<small>Pista: busca «counting Bloom filter» y «Count-Min sketch as generalization of Bloom filter».</small></li><li>El <b>bosquejo de cuantiles</b> (<i>quantile sketch</i>) estima la mediana o el percentil 99 de un flujo, por ejemplo la latencia de las consultas. ¿Cómo funcionan <b>GK</b> (Greenwald y Khanna) y <b>t-digest</b>?<small>Pista: busca «Greenwald Khanna quantile summary» y «t-digest Dunning».</small></li><li><b>KMV</b> (<i>k minimum values</i>) y <b>MinHash</b> (capítulo 3) estiman distintos y similitud con la misma idea. ¿En qué se parece el bosquejo de los <span class="math">k</span> mínimos hashes a HyperLogLog y qué operaciones de conjuntos admite que HLL no?<small>Pista: busca «k minimum values sketch cardinality» y «Theta sketch intersection».</small></li><li>¿Qué es el modelo <b>turnstile</b> (con inserciones y borrados) y por qué Count-Sketch lo soporta y Misra-Gries no?<small>Pista: busca «turnstile streaming model linear sketch».</small></li><li>En 2010, Kane, Nelson y Woodruff dieron un algoritmo de <b>espacio óptimo</b> para contar distintos. ¿Qué mejora sobre HyperLogLog en teoría y por qué casi nadie lo usa en la práctica?<small>Pista: busca «optimal algorithm for the distinct elements problem Kane Nelson Woodruff».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://algo.inria.fr/flajolet/Publications/FlFuGaMe07.pdf" target="_blank" rel="noopener">Flajolet, Fusy, Gandouet y Meunier, «HyperLogLog: the analysis of a near-optimal cardinality estimation algorithm» (2007) <small>el artículo, con el análisis del error 1,04/√m, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch" target="_blank" rel="noopener">Count-min sketch (Wikipedia) <small>la estructura, su análisis y las referencias a Cormode y Muthukrishnan (2005), en inglés</small></a><a class="vid" href="https://www.tau.ac.il/~nogaa/PDFS/amsz4.pdf" target="_blank" rel="noopener">Alon, Matias y Szegedy, «The Space Complexity of Approximating the Frequency Moments» <small>el artículo que abrió el área, en inglés</small></a><a class="vid" href="https://research.google/pubs/hyperloglog-in-practice-algorithmic-engineering-of-a-state-of-the-art-cardinality-estimation-algorithm/" target="_blank" rel="noopener">Heule, Nunkesser y Hall, «HyperLogLog in Practice» (2013) <small>HyperLogLog++ en Google, en inglés</small></a><a class="vid" href="https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/" target="_blank" rel="noopener">Redis: HyperLogLog <small>el HyperLogLog de producción, con sus 12 kB y su error de 0,81 %, en inglés</small></a><a class="vid" href="https://datasketches.apache.org/" target="_blank" rel="noopener">Apache DataSketches <small>biblioteca abierta de bosquejos, con documentación, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Misra%E2%80%93Gries_heavy_hitters_algorithm" target="_blank" rel="noopener">Algoritmo de Misra-Gries (Wikipedia) <small>variantes y referencias, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="10-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function miles(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+function fmix32(h){h>>>=0;h^=h>>>16;h=Math.imul(h,0x85EBCA6B)>>>0;h^=h>>>13;h=Math.imul(h,0xC2B2AE35)>>>0;h^=h>>>16;return h>>>0;}
+function hash32(x,i){return fmix32((x+Math.imul(i,0x9E3779B9))>>>0);}
+function consultasZipf(n,titulos,semilla){
+  var acum=[],s=0,i;for(i=1;i<=titulos;i++){s+=1/i;acum.push(s);}
+  var r=azar(semilla),out=new Array(n);
+  for(var k=0;k<n;k++){var u=r()*s,lo=0,hi=titulos-1;while(lo<hi){var m=(lo+hi)>>1;if(acum[m]>=u)hi=m;else lo=m+1;}out[k]=lo+1;}
+  return out;
+}
+var T=1000,N=100000,semilla=42,real,H=[];
+for(var x=0;x<=T;x++){H.push([]);for(var i=0;i<=8;i++)H[x].push(x>0?hash32(x,i):0);}
+function cargaFlujo(){real=new Array(T+1).fill(0);consultasZipf(N,T,semilla).forEach(function(v){real[v]++;});}
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(t!==undefined)e.textContent=t;return e;}
+function pinta(){
+  var w=+$('#a10l1-w').value,d=+$('#a10l1-d').value;$('#a10l1-wo').textContent=w;$('#a10l1-do').textContent=d;
+  // tabla del Count-Min: se arma con los conteos reales (equivale a procesar el flujo)
+  var tab=[];for(var i=0;i<d;i++)tab.push(new Float64Array(w));
+  for(var x=1;x<=T;x++)for(i=0;i<d;i++)tab[i][H[x][i+1]%w]+=real[x];
+  function est(x){var m=Infinity;for(var i=0;i<d;i++)m=Math.min(m,tab[i][H[x][i+1]%w]);return m;}
+  var eps=Math.E/w,delta=Math.exp(-d),cota=eps*N,errMax=0,errMin=Infinity,sobre=0,errs=[];
+  for(x=1;x<=T;x++){var e=est(x)-real[x];errs.push(e);if(e>errMax)errMax=e;if(e<errMin)errMin=e;if(e>cota)sobre++;}
+  var svg=$('#a10l1-svg');svg.textContent='';
+  var X0=48,X1=590,Y0=246,Y1=18,ymax=Math.max(cota,errMax)*1.12||1;
+  var X=function(i){return X0+(X1-X0)*(i-1)/(T-1);},Y=function(v){return Y0-(Y0-Y1)*v/ymax;};
+  [0,.25,.5,.75,1].forEach(function(q){var v=ymax*q;svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y(v),y2:Y(v),stroke:'var(--line)','stroke-width':.5}));svg.appendChild(el('text',{x:X0-5,y:Y(v)+4,'text-anchor':'end','font-size':10,fill:'var(--muted)'},miles(v)));});
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y0,y2:Y0,stroke:'var(--ink)','stroke-width':1.2}));
+  [1,250,500,750,1000].forEach(function(t){svg.appendChild(el('text',{x:X(t),y:Y0+14,'text-anchor':t===1000?'end':'middle','font-size':10,fill:'var(--muted)'},miles(t)));});
+  svg.appendChild(el('text',{x:X1,y:Y0+30,'text-anchor':'end','font-size':11,fill:'var(--muted)'},'título (1 = el más pedido)'));
+  errs.forEach(function(e,i){var c=e>cota?'var(--warm)':'var(--accent)';svg.appendChild(el('line',{x1:X(i+1),x2:X(i+1),y1:Y0,y2:Y(e),stroke:c,'stroke-width':Math.max(.7,(X1-X0)/T*.9)}));});
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y(cota),y2:Y(cota),stroke:'var(--good)','stroke-width':2,'stroke-dasharray':'6 4'}));
+  svg.appendChild(el('text',{x:X1,y:Y(cota)-5,'text-anchor':'end','font-size':11,'font-weight':700,fill:'var(--good)'},'cota ε·N = '+miles(cota)));
+  var tsel=Math.max(1,Math.min(T,Math.round(+$('#a10l1-t').value)||1));
+  svg.appendChild(el('circle',{cx:X(tsel),cy:Y(errs[tsel-1]),r:4.5,fill:'none',stroke:'var(--ink)','stroke-width':1.6}));
+  // tabla
+  var tb=$('#a10l1-tbl');tb.textContent='';
+  var hr=document.createElement('tr');['título','real','estimado','error'].forEach(function(t){var th=document.createElement('th');th.textContent=t;hr.appendChild(th);});tb.appendChild(hr);
+  var lista=[1,2,10,100,1000];if(lista.indexOf(tsel)<0)lista.push(tsel);lista.sort(function(a,b){return a-b;});
+  lista.forEach(function(t){var tr=document.createElement('tr');if(t===tsel)tr.className='s';[miles(t),miles(real[t]),miles(est(t)),miles(est(t)-real[t])].forEach(function(v){var td=document.createElement('td');td.textContent=v;tr.appendChild(td);});tb.appendChild(tr);});
+  // lectura
+  var out=$('#a10l1-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  sp.textContent='w = '+w+', d = '+d+': '+miles(w*d)+' contadores ('+f(w*d*4/1024,1)+' kB; contar exacto estos '+miles(T)+' títulos cabe en 3,9 kB, el bosquejo gana cuando los títulos son millones). ε = e/w = '+f(eps,4)+' y δ = e^−d = '+f(delta,4)+': la teoría promete error ≤ ε·N = '+miles(cota)+' con probabilidad ≥ '+f(1-delta,4)+'. En el laboratorio: error máximo '+miles(errMax)+', error mínimo '+miles(errMin)+' ('+(errMin>=0?'nunca subestima':'¡subestimó!')+') y '+sobre+' de '+miles(T)+' títulos pasan la cota (la teoría deja hasta '+f(delta*T,1)+').';
+}
+function reflujo(){cargaFlujo();pinta();}
+$('#a10l1-w').addEventListener('input',pinta);$('#a10l1-d').addEventListener('input',pinta);$('#a10l1-t').addEventListener('input',pinta);
+$('#a10l1-ini').addEventListener('click',function(){$('#a10l1-w').value=272;$('#a10l1-d').value=5;semilla=42;reflujo();});
+$('#a10l1-chico').addEventListener('click',function(){$('#a10l1-w').value=40;$('#a10l1-d').value=2;pinta();});
+$('#a10l1-sem').addEventListener('click',function(){semilla++;reflujo();});
+reflujo();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="10-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function miles(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+function fmix32(h){h>>>=0;h^=h>>>16;h=Math.imul(h,0x85EBCA6B)>>>0;h^=h>>>13;h=Math.imul(h,0xC2B2AE35)>>>0;h^=h>>>16;return h>>>0;}
+function hash32(x,i){return fmix32((x+Math.imul(i,0x9E3779B9))>>>0);}
+function hll(n,b,desp){
+  var m=1<<b,reg=new Uint8Array(m);
+  for(var k=1;k<=n;k++){
+    var h=hash32((k+desp)>>>0,0),j=h>>>(32-b),resto=(h<<b)>>>0,rho=resto===0?32-b+1:Math.clz32(resto)+1;
+    if(rho>reg[j])reg[j]=rho;
+  }
+  var alfa=0.7213/(1+1.079/m),z=0,ceros=0;
+  for(var q=0;q<m;q++){z+=Math.pow(2,-reg[q]);if(reg[q]===0)ceros++;}
+  var e=alfa*m*m/z;
+  if(e<=2.5*m&&ceros>0)e=m*Math.log(m/ceros);
+  return{reg:reg,est:e,ceros:ceros};
+}
+function nDe(v){var p=Math.pow(10,v/100),mag=Math.pow(10,Math.floor(Math.log10(p))-1);return Math.round(p/mag)*mag;}
+var desp=0,semilla=1,serie=[];
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(t!==undefined)e.textContent=t;return e;}
+function pinta(){
+  var n=nDe(+$('#a10l2-n').value),b=+$('#a10l2-b').value,m=1<<b;
+  $('#a10l2-no').textContent=miles(n);$('#a10l2-bo').textContent=b;
+  var R=hll(n,b,desp),err=(R.est-n)/n,sig=1.04/Math.sqrt(m);
+  // registros
+  var svg=$('#a10l2-reg');svg.textContent='';
+  var cols=m<=64?Math.min(m,16):64,filas=Math.ceil(m/cols),cw=Math.min(m<=64?30:14,500/cols),ch=Math.min(cw,236/filas),mx=1;
+  for(var q=0;q<m;q++)if(R.reg[q]>mx)mx=R.reg[q];
+  for(q=0;q<m;q++){
+    var cx=10+(q%cols)*cw,cy=10+Math.floor(q/cols)*ch,v=R.reg[q];
+    svg.appendChild(el('rect',{x:cx,y:cy,width:Math.max(1,cw-1),height:Math.max(1,ch-1),fill:v===0?'var(--paper)':'var(--accent)',opacity:v===0?1:0.12+0.88*v/mx,stroke:'var(--line)','stroke-width':.3}));
+    if(m<=64&&cw>=12)svg.appendChild(el('text',{x:cx+cw/2,y:cy+ch/2+4,'text-anchor':'middle','font-size':Math.min(10,cw-3),fill:v/mx>.5?'var(--card)':'var(--ink)','font-family':'var(--f-mono)'},String(v)));
+  }
+  svg.appendChild(el('text',{x:10,y:250,'font-size':11,fill:'var(--muted)'},m+' registros · valor máximo '+mx+' · '+R.ceros+' en cero'));
+  // error
+  var s2=$('#a10l2-err');s2.textContent='';
+  var X0=30,X1=380,YC=130,lim=Math.max(3.4*sig,Math.abs(err)*1.1,.03);
+  var X=function(v){return X0+(X1-X0)*(v+lim)/(2*lim);};
+  s2.appendChild(el('rect',{x:X(-2*sig),y:60,width:X(2*sig)-X(-2*sig),height:140,fill:'var(--good-soft)',opacity:.55}));
+  s2.appendChild(el('rect',{x:X(-sig),y:60,width:X(sig)-X(-sig),height:140,fill:'var(--good-soft)'}));
+  s2.appendChild(el('line',{x1:X0,x2:X1,y1:YC,y2:YC,stroke:'var(--ink)','stroke-width':1.2}));
+  s2.appendChild(el('line',{x1:X(0),x2:X(0),y1:56,y2:204,stroke:'var(--ink)','stroke-width':1.2}));
+  [[-2*sig,'−2σ'],[-sig,'−σ'],[sig,'+σ'],[2*sig,'+2σ']].forEach(function(p){s2.appendChild(el('text',{x:X(p[0]),y:216,'text-anchor':'middle','font-size':11,fill:'var(--good)'},p[1]));s2.appendChild(el('text',{x:X(p[0]),y:230,'text-anchor':'middle','font-size':10,fill:'var(--muted)'},f(100*p[0],1)+' %'));});
+  s2.appendChild(el('text',{x:X(0),y:50,'text-anchor':'middle','font-size':11,fill:'var(--ink)'},'real (error 0)'));
+  serie.forEach(function(e,i){s2.appendChild(el('circle',{cx:X(e),cy:YC-14+(i%5)*7,r:3.2,fill:'var(--warm)',opacity:.75}));});
+  s2.appendChild(el('line',{x1:X(err),x2:X(err),y1:70,y2:190,stroke:'var(--accent)','stroke-width':3}));
+  s2.appendChild(el('text',{x:Math.min(Math.max(X(err),50),360),y:30,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'var(--accent)'},'este conjunto: '+(err>=0?'+':'−')+f(Math.abs(err)*100,2)+' %'));
+  // lectura
+  var out=$('#a10l2-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var t='Con '+miles(n)+' visitantes distintos y m = '+miles(m)+' registros ('+miles(m*5/8)+' bytes a 5 bits cada uno) la estimación es '+miles(R.est)+' ('+(err>=0?'+':'−')+f(Math.abs(err)*100,2)+' %). El error típico de la teoría es 1,04/√m = '+f(sig*100,2)+' %: lo normal es caer dentro de la banda verde oscura (una desviación típica, unas 2 de cada 3 veces) y casi siempre dentro de la clara (dos).';
+  if(serie.length){var ss=0;serie.forEach(function(e){ss+=e*e;});var rms=Math.sqrt(ss/serie.length),d2=serie.filter(function(e){return Math.abs(e)<=sig;}).length;t+=' En '+serie.length+' conjuntos distintos: error cuadrático medio '+f(rms*100,2)+' % y '+d2+' de '+serie.length+' dentro de ±σ.';}
+  sp.textContent=t;
+}
+function nuevoDesp(){var r=azar(semilla++);desp=Math.floor(r()*0x7fffffff);}
+$('#a10l2-n').addEventListener('input',function(){serie=[];pinta();});
+$('#a10l2-b').addEventListener('input',function(){serie=[];pinta();});
+$('#a10l2-ini').addEventListener('click',function(){$('#a10l2-n').value=430;$('#a10l2-b').value=10;desp=0;serie=[];pinta();});
+$('#a10l2-otro').addEventListener('click',function(){nuevoDesp();serie=[];pinta();});
+$('#a10l2-rep').addEventListener('click',function(){
+  var n=nDe(+$('#a10l2-n').value),b=+$('#a10l2-b').value;serie=[];
+  for(var i=0;i<30;i++){nuevoDesp();serie.push((hll(n,b,desp).est-n)/n);}
+  pinta();
+});
+pinta();
+})();
+</script>
+</body>
+</html>

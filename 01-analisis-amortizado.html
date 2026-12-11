@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Análisis amortizado · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="analisis-amortizado">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 01 DE 11</span><h1>Análisis amortizado</h1><p class="lede">Biblioteca Ejemplo guarda sus listas en arreglos que crecen y agrupa las ediciones de un mismo libro con un bosque de conjuntos. En ambos casos hay operaciones que, sueltas, parecen carísimas, y sin embargo el sistema anda de prisa. Este capítulo enseña a medir el costo de una secuencia de operaciones en lugar del de una sola: tres métodos (agregado, contable y del potencial), su aplicación al arreglo dinámico, al contador binario y a la pila, y la demostración de que la unión-búsqueda con dos heurísticas cuesta casi una constante por operación. Aquí también se prepara la carpeta de prácticas de todo el curso y se publica `biblioteca.py`, la base de los scripts.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Por qué el peor caso de una operación engaña: el arreglo dinámico que se duplica</h2><div class="prose"><p>El equipo de búsqueda de Biblioteca Ejemplo guarda en un <b>arreglo dinámico</b> (<i>dynamic array</i>, uno que crece cuando se llena) los títulos que cada lector va consultando durante su sesión. Nadie sabe de antemano cuántos serán, así que el arreglo crece: empieza con capacidad 1 y, cada vez que se llena, se pide uno del doble de tamaño y se copian los elementos. Mirada una por una, la peor inserción copia todo el arreglo: cuesta <span class="math">O(n)</span>. Si el análisis se quedara ahí, un millón de inserciones costaría, «en el peor caso», un millón por un millón. Es una cota correcta y completamente engañosa: la inserción cara casi nunca ocurre, y cuando ocurre ha dejado espacio libre para muchas baratas.</p></div><div class="analogia"><b>Imagínalo así</b><p>La revisión anual de un auto cuesta mucho de golpe. Quien la paga cuando llega el día ve un mes carísimo entre once baratos. Quien aparta una cuota cada mes en una alcancía ve un gasto parejo, y la revisión sale de lo ahorrado. El costo <b>amortizado</b> es esa cuota: lo que se cobra por operación, de modo que lo ahorrado en las baratas pague las caras. Lo que importa es el total de la secuencia, no el peor mes.</p></div><div class="prose"><p>El <b>análisis amortizado</b> (<i>amortized analysis</i>) formaliza la alcancía. Dada una secuencia de <span class="math">n</span> operaciones sobre una estructura que parte vacía, si en el peor caso (sobre todas las secuencias posibles de ese largo) el costo total es <span class="math">T(n)</span>, el <b>costo amortizado</b> (<i>amortized cost</i>) por operación es <span class="math">T(n)/n</span>. No hay probabilidad en la definición: la garantía vale para <b>cada</b> secuencia, no en promedio sobre algunas. Fue Robert Tarjan quien la sistematizó en «Amortized computational complexity» (1985, <i>SIAM Journal on Algebraic and Discrete Methods</i>), con las técnicas que siguen.</p><p>Con el arreglo que se duplica, el costo de cada inserción es 1 (escribir) más el tamaño del arreglo si estaba lleno (copiar). Las primeras 16 inserciones (n.º es el número de la inserción) cuestan</p><div class="tbl"><table><thead><tr><th>n.º</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td>costo</td><td>1</td><td>2</td><td>3</td><td>1</td><td>5</td><td>1</td><td>1</td><td>1</td></tr><tr><td>n.º</td><td><b>9</b></td><td><b>10</b></td><td><b>11</b></td><td><b>12</b></td><td><b>13</b></td><td><b>14</b></td><td><b>15</b></td><td><b>16</b></td></tr><tr><td>costo</td><td>9</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr></tbody></table></div><p>para un total de 31, menos que <span class="math">3 \cdot 16 = 48</span>. El capítulo 4 de <a href="https://aaramirez.github.io/algoritmos/04-estructuras-lineales.html" target="_blank" rel="noopener">Algoritmos y estructuras de datos</a> ya mostró que el costo es menor que 3 por inserción; aquí se formaliza ese «menos de 3» con tres métodos distintos y se aplica a otras estructuras.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Prepara la carpeta <code>avanzados</code> y comprueba la base común del curso</h3></div><p>Todos los scripts de las prácticas viven en una carpeta <code>avanzados</code>, con un entorno virtual de Python y un archivo <code>biblioteca.py</code> que da los mismos números que los laboratorios del navegador: el generador de azar <code>mulberry32</code>, la función hash del curso y los datos de Biblioteca Ejemplo. Necesitas Python 3.9 o más reciente. En los demás capítulos se agregan los scripts de cada tema y, desde el capítulo 6, una biblioteca más (<code>networkx</code>, después <code>scipy</code>).</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>New-Item -ItemType Directory -Force $HOME\avanzados | Out-Null</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Set-Location $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>py -m venv .venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>mkdir -p ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -m venv .venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>biblioteca.py</code> dentro de esa carpeta (con cualquier editor de texto):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""biblioteca.py: los datos comunes del curso «Algoritmos avanzados» (Biblioteca Ejemplo).</span>
+<span class="ln"></span>
+<span class="ln">Es la base de los scripts de las prácticas (carpeta `avanzados`). Da los mismos números que los</span>
+<span class="ln">laboratorios del navegador: el mismo azar (mulberry32), el mismo hash y los mismos datos, de modo</span>
+<span class="ln">que un resultado del script se puede comparar con el del laboratorio. Solo usa la biblioteca</span>
+<span class="ln">estándar. `python biblioteca.py` imprime unas cifras de comprobación.</span>
+<span class="ln"></span>
+<span class="ln">Contenido:</span>
+<span class="ln">  azar(semilla)        generador mulberry32: función que da floats en [0, 1)</span>
+<span class="ln">  fmix32, fnv1a        el mezclador final de MurmurHash3 y FNV-1a de 32 bits (sobre UTF-8)</span>
+<span class="ln">  hash32(x, i)         la función i de la familia de hash del curso, para un entero x</span>
+<span class="ln">  FRASE, PALABRA       los textos de los capítulos de cadenas</span>
+<span class="ln">  CONSULTAS            la secuencia de 20 consultas sobre los títulos A a G (cachés)</span>
+<span class="ln">  BARRIOS, AVENIDAS    la ciudad del curso (8 barrios, 14 avenidas con su largo en km)</span>
+<span class="ln">  consultas_zipf(...)  un flujo de consultas con distribución de Zipf (s = 1)</span>
+<span class="ln">"""</span>
+<span class="ln">from bisect import bisect_left</span>
+<span class="ln">from functools import lru_cache</span>
+<span class="ln"></span>
+<span class="ln">M32 = 0xFFFFFFFF  # máscara de 32 bits: Python no desborda, así que se recorta a mano</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def azar(semilla=42):</span>
+<span class="ln">    """Generador mulberry32: devuelve una función que da floats en [0, 1).</span>
+<span class="ln"></span>
+<span class="ln">    Es un generador pequeño y rápido, con semilla de 32 bits. El curso lo usa en todas partes</span>
+<span class="ln">    (también en JavaScript) para que una misma semilla dé la misma secuencia en el navegador</span>
+<span class="ln">    y en Python.</span>
+<span class="ln">    """</span>
+<span class="ln">    estado = [semilla &amp; M32]</span>
+<span class="ln"></span>
+<span class="ln">    def imul(a, b):</span>
+<span class="ln">        return (a * b) &amp; M32</span>
+<span class="ln"></span>
+<span class="ln">    def siguiente():</span>
+<span class="ln">        estado[0] = (estado[0] + 0x6D2B79F5) &amp; M32</span>
+<span class="ln">        t = estado[0]</span>
+<span class="ln">        t = imul(t ^ (t &gt;&gt; 15), t | 1)</span>
+<span class="ln">        t ^= (t + imul(t ^ (t &gt;&gt; 7), t | 61)) &amp; M32</span>
+<span class="ln">        return ((t ^ (t &gt;&gt; 14)) &amp; M32) / 4294967296</span>
+<span class="ln"></span>
+<span class="ln">    return siguiente</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def fmix32(h):</span>
+<span class="ln">    """Mezclador final de MurmurHash3 (32 bits): cada bit de la entrada cambia a todos los de la salida."""</span>
+<span class="ln">    h &amp;= M32</span>
+<span class="ln">    h ^= h &gt;&gt; 16</span>
+<span class="ln">    h = (h * 0x85EBCA6B) &amp; M32</span>
+<span class="ln">    h ^= h &gt;&gt; 13</span>
+<span class="ln">    h = (h * 0xC2B2AE35) &amp; M32</span>
+<span class="ln">    h ^= h &gt;&gt; 16</span>
+<span class="ln">    return h</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def fnv1a(texto):</span>
+<span class="ln">    """FNV-1a de 32 bits sobre los bytes UTF-8 del texto."""</span>
+<span class="ln">    h = 0x811C9DC5</span>
+<span class="ln">    for b in texto.encode("utf-8"):</span>
+<span class="ln">        h ^= b</span>
+<span class="ln">        h = (h * 0x01000193) &amp; M32</span>
+<span class="ln">    return h</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def hash32(x, i):</span>
+<span class="ln">    """La función i de la familia del curso, para un entero x de 32 bits.</span>
+<span class="ln"></span>
+<span class="ln">    hash32(x, 1), hash32(x, 2), … son las funciones que usan el filtro de Bloom, MinHash,</span>
+<span class="ln">    Count-Min, HyperLogLog y el hashing cuckoo. Es una familia práctica, no una familia</span>
+<span class="ln">    universal demostrada (la teoría de Carter y Wegman está en el capítulo 3).</span>
+<span class="ln">    """</span>
+<span class="ln">    return fmix32((x + i * 0x9E3779B9) &amp; M32)</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">FRASE = "tres tristes tigres tragaban trigo en un trigal"   # 47 caracteres</span>
+<span class="ln">PALABRA = "banana"                                          # se le agrega el centinela «$» donde haga falta</span>
+<span class="ln">CONSULTAS = list("ABCDABEABCDEFAGABCDE")  # siete títulos A-G, 20 consultas</span>
+<span class="ln"></span>
+<span class="ln"># La ciudad del curso: barrios y avenidas (origen, destino, kilómetros).</span>
+<span class="ln">BARRIOS = ["C", "P", "M", "V", "D", "R", "E", "B"]</span>
+<span class="ln">AVENIDAS = [("C", "P", 3), ("C", "M", 2), ("C", "V", 4), ("C", "D", 5), ("P", "M", 4), ("P", "B", 6),</span>
+<span class="ln">            ("M", "V", 3), ("V", "D", 2), ("V", "R", 4), ("D", "E", 3), ("R", "E", 5), ("R", "B", 2),</span>
+<span class="ln">            ("E", "B", 6), ("M", "R", 7)]</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def consultas_zipf(n=100_000, titulos=1000, semilla=42):</span>
+<span class="ln">    """Flujo de n consultas Zipf (s = 1) sobre los títulos 1..titulos: el título 1 es el más pedido."""</span>
+<span class="ln">    acum, s = [], 0.0</span>
+<span class="ln">    for i in range(1, titulos + 1):</span>
+<span class="ln">        s += 1 / i</span>
+<span class="ln">        acum.append(s)</span>
+<span class="ln">    r = azar(semilla)</span>
+<span class="ln">    return [bisect_left(acum, r() * s) + 1 for _ in range(n)]</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">if __name__ == "__main__":</span>
+<span class="ln">    flujo = consultas_zipf()</span>
+<span class="ln">    print("Zipf: título 1", flujo.count(1), "título 2", flujo.count(2), "título 10", flujo.count(10),</span>
+<span class="ln">          "título 1000", flujo.count(1000))</span>
+<span class="ln">    print("hash32(fnv1a('banana'), 1) =", hash32(fnv1a("banana"), 1))</span>
+<span class="ln"></span>
+<span class="ln">    @lru_cache(maxsize=4)</span>
+<span class="ln">    def pedir(titulo):</span>
+<span class="ln">        return titulo</span>
+<span class="ln"></span>
+<span class="ln">    for t in CONSULTAS:</span>
+<span class="ln">        pedir(t)</span>
+<span class="ln">    print("lru_cache(maxsize=4) sobre CONSULTAS:", pedir.cache_info())</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 108 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>py biblioteca.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 biblioteca.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> tres líneas. La primera cuenta un flujo de 100.000 consultas con distribución de Zipf sobre los títulos 1 a 1.000: el título 1 aparece 13.190 veces, el 2 aparece 6.718, el 10 aparece 1.332 y el 1.000 aparece solo 15 (unos pocos títulos reciben casi todo el tráfico, como en cualquier biblioteca real). La segunda es el hash de <code>banana</code>: <b>265979990</b>, un número que se repite en cualquier máquina porque la función es determinista. La tercera es la caché de Python con capacidad 4 sobre la secuencia de 20 consultas de los títulos A a G: <code>CacheInfo(hits=5, misses=15, maxsize=4, currsize=4)</code>. Esa cifra reaparece en el capítulo 9.</p></div></section>
+<section><h2>El método agregado</h2><div class="prose"><p>El <b>método agregado</b> (<i>aggregate method</i>) es el más directo: se acota el costo total <span class="math">T(n)</span> de cualquier secuencia de <span class="math">n</span> operaciones y se divide entre <span class="math">n</span>. Todas las operaciones reciben el mismo costo amortizado, sea cual sea su costo real.</p><p>Para el arreglo que se duplica, las copias ocurren cuando el tamaño es <span class="math">1, 2, 4, \dots, 2^k</span>, con <span class="math">2^k &lt; n</span>, y cada una copia tantos elementos como el tamaño. Las copias suman una serie geométrica:</p><div class="math-display">1 + 2 + 4 + \dots + 2^k = 2^{k+1} - 1 &lt; 2n,</div><p>porque <span class="math">2^k \le n - 1</span>. Las <span class="math">n</span> escrituras cuestan <span class="math">n</span> en total, así que <span class="math">T(n) &lt; n + 2n = 3n</span> y el costo amortizado es menor que 3, para toda secuencia de inserciones.</p><p>El mismo argumento sirve para cualquier factor de crecimiento <span class="math">g &gt; 1</span>. Si el arreglo se multiplica por <span class="math">g</span> al llenarse, los tamaños copiados crecen al menos por el factor <span class="math">g</span> en cada vuelta, y el último no pasa de <span class="math">n</span>; la suma de todos es a lo más <span class="math">n(1 + 1/g + 1/g^2 + \cdots) = n\,g/(g-1)</span>. El costo amortizado queda acotado por</p><div class="math-display">1 + \frac{g}{g-1} = \frac{2g-1}{g-1}.</div><p>Con <span class="math">g = 2</span> es 3; con <span class="math">g = 1{,}5</span>, 4; con <span class="math">g = 4</span>, <span class="math">2{,}33</span>. Cuanto más cerca de 1 está <span class="math">g</span>, más seguido se copia y más sube la cota (con <span class="math">g \to 1</span> crece sin límite). Cuanto mayor es <span class="math">g</span>, menos copias, pero más memoria vacía: con <span class="math">g = 4</span> el arreglo puede estar vacío en tres cuartos de su capacidad. Es una disyuntiva de ingeniería entre tiempo y espacio que cada lenguaje resuelve a su manera (ver el recuadro del final).</p><p>¿Y si, en vez de multiplicar, el arreglo sumara una constante <span class="math">k</span> a su capacidad? Los tamaños copiados serían <span class="math">1, 1 + k, 1 + 2k, \dots</span>, y su suma ronda <span class="math">n^2/(2k)</span>: el costo amortizado crece con <span class="math">n</span>. Crecer en proporción, no en cantidad fija, es lo que hace que la serie sea geométrica y la suma, lineal. El laboratorio deja moverse entre las dos formas de crecer.</p></div><div class="lab" id="01-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El arreglo dinámico: mueve el factor de crecimiento y mira el costo de cada inserción y el costo amortizado acumulado</h3></div><p class="hint">Arriba, una barra por inserción: azules las baratas (costo 1) y naranjas las que copian. Abajo, el costo total acumulado frente a la cota <span class="math">(2g-1)/(g-1)</span> por inserción, en verde. Con factor 2 y 16 inserciones sale el total 31 del capítulo (la cota da 48); con factor 1,5 sale 54. Sube <span class="math">n</span> a 300 y mira cómo el promedio se estabiliza por debajo de la cota. Cambia a «Se le suma una constante»: el promedio ya no se estabiliza y crece con <span class="math">n</span>. Pulsa «Iniciar» para verlo inserción por inserción.</p><style>
+[id="01-lab-1"] .a1l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="01-lab-1"] .a1l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="01-lab-1"] svg text{font-family:var(--f-display)}
+[id="01-lab-1"] svg.a1l1-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="01-lab-1"] .a1l1-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
+[id="01-lab-1"] .a1l1-res div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--paper)}
+[id="01-lab-1"] .a1l1-res b{display:block;font:700 1.15rem var(--f-mono)}
+[id="01-lab-1"] .a1l1-res span{font:600 .68rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+</style>
+<div class="opciones">
+  <label>Cómo crece el arreglo al llenarse
+    <select id="a1l1-modo">
+      <option value="mul" selected>Se multiplica la capacidad por un factor</option>
+      <option value="sum">Se le suma una constante</option>
+    </select>
+  </label>
+</div>
+<div class="ctls">
+  <div class="ctl"><label for="a1l1-g" id="a1l1-gl">Factor de crecimiento g</label><output id="a1l1-go">2,00</output>
+    <input type="range" id="a1l1-g" min="1.25" max="4" step="0.05" value="2"></div>
+  <div class="ctl"><label for="a1l1-n">Inserciones n</label><output id="a1l1-no">16</output>
+    <input type="range" id="a1l1-n" min="4" max="300" step="1" value="16"></div>
+</div>
+<div class="btns" role="group" aria-label="Control de la animación">
+  <button type="button" class="primary" id="a1l1-paso">Paso</button>
+  <button type="button" id="a1l1-play" aria-pressed="false">Iniciar</button>
+  <button type="button" id="a1l1-fin">Hasta el final</button>
+  <button type="button" id="a1l1-rs">Reiniciar</button>
+</div>
+<div class="a1l1-caja"><span class="a1l1-rot">Arriba, el costo real de cada inserción; abajo, el costo total acumulado frente a la cota</span>
+  <svg class="a1l1-svg" id="a1l1-svg" viewBox="0 0 640 430" role="img" aria-label="Costo de cada inserción de un arreglo dinámico y costo total acumulado frente a la cota teórica"></svg></div>
+<div class="a1l1-res">
+  <div><span>Costo total</span><b id="a1l1-tot">—</b></div>
+  <div><span>Promedio por inserción</span><b id="a1l1-prom">—</b></div>
+  <div><span>Cota amortizada</span><b id="a1l1-cota">—</b></div>
+  <div><span>La más cara</span><b id="a1l1-max">—</b></div>
+</div>
+<div class="readout texto" id="a1l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Escribir un elemento cuesta 1 y copiar un elemento al arreglo nuevo cuesta 1. La capacidad inicial es 1; al llenarse pasa a max(c + 1, ⌊c·g⌋) o a c + k. Con g = 2 y 16 inserciones el total es 31, menos que 3·16 = 48. La cota (2g − 1)/(g − 1) es asintótica: con el redondeo a enteros el promedio puede rebasarla por unas centésimas con n pequeño.</p></div><div class="prose"><p>El método agregado es simple, pero tiene un límite: asigna el mismo costo a todas las operaciones. Cuando una estructura tiene varias operaciones con costos distintos (apilar, desapilar y vaciar de golpe, por ejemplo), conviene cobrar un precio diferente a cada una. De eso se encargan los otros dos métodos.</p></div></section>
+<section><h2>El método contable: pagar por adelantado</h2><div class="prose"><p>El <b>método contable</b> (<i>accounting method</i>) es la alcancía de la analogía. A cada operación se le <b>cobra</b> un costo amortizado <span class="math">\hat{c}</span> que puede ser mayor o menor que su costo real <span class="math">c</span>. Si cobra de más, la diferencia se deposita como <b>crédito</b> (monedas) sobre elementos de la estructura; si cobra de menos, la operación gasta crédito ya depositado. La regla de oro: el <b>banco</b> (la suma de los créditos) nunca queda negativo. Si se cumple, el costo real total no pasa del cobrado,</p><div class="math-display">\sum c_i \;\le\; \sum \hat{c}_i,</div><p>porque en todo momento lo gastado es lo cobrado menos lo que queda en el banco.</p><p>Para el arreglo dinámico se cobran <b>3 monedas</b> por inserción: 1 paga escribir el elemento y las otras 2 se depositan. La figura sigue las 16 inserciones: las barras son el costo real y la línea azul, el saldo del banco, que termina en 17.</p></div><figure class="fig fig-comparacion" id="01-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Las monedas del método contable en el arreglo dinámico que se duplica. Cada una de las 16 inserciones paga 3 monedas. Las barras muestran el costo real de cada inserción: 1 2 3 1 5 1 1 1 9 1 1 1 1 1 1 1, con un total de 31. La línea azul es el saldo del banco después de cada inserción: 2 3 3 5 3 5 7 9 3 5 7 9 11 13 15 17. Nunca baja de cero: lo cobrado, 48, siempre cubre lo gastado, y la diferencia final, 17, es el potencial." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f11-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f11-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f11-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f11-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">MÉTODO CONTABLE: SE COBRAN 3 MONEDAS POR INSERCIÓN Y EL BANCO NUNCA QUEDA EN ROJO</text>
+<line x1="90" y1="340" x2="820" y2="340" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="344" class="t t-xs" text-anchor="end" style="fill:var(--muted)">0</text>
+<line x1="90" y1="299.5" x2="820" y2="299.5" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="303.5" class="t t-xs" text-anchor="end" style="fill:var(--muted)">3</text>
+<line x1="90" y1="259" x2="820" y2="259" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="263" class="t t-xs" text-anchor="end" style="fill:var(--muted)">6</text>
+<line x1="90" y1="218.5" x2="820" y2="218.5" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="222.5" class="t t-xs" text-anchor="end" style="fill:var(--muted)">9</text>
+<line x1="90" y1="178" x2="820" y2="178" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="182" class="t t-xs" text-anchor="end" style="fill:var(--muted)">12</text>
+<line x1="90" y1="137.5" x2="820" y2="137.5" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="141.5" class="t t-xs" text-anchor="end" style="fill:var(--muted)">15</text>
+<line x1="90" y1="97" x2="820" y2="97" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="101" class="t t-xs" text-anchor="end" style="fill:var(--muted)">18</text>
+<text x="40" y="200" class="t t-xs t-m" text-anchor="middle" transform="rotate(-90 40 200)">monedas</text>
+<rect x="112" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="122" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1</text>
+<text x="122" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="157" y="313" width="20" height="27" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="167" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">2</text>
+<text x="167" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">2</text>
+<rect x="202" y="299.5" width="20" height="40.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="212" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">3</text>
+<text x="212" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">3</text>
+<rect x="247" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="257" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">4</text>
+<text x="257" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="292" y="272.5" width="20" height="67.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="302" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">5</text>
+<text x="302" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">5</text>
+<rect x="337" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="347" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">6</text>
+<text x="347" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="382" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="392" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">7</text>
+<text x="392" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="427" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="437" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">8</text>
+<text x="437" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="472" y="218.5" width="20" height="121.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="482" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">9</text>
+<text x="482" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">9</text>
+<rect x="517" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="527" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">10</text>
+<text x="527" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="562" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="572" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">11</text>
+<text x="572" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="607" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="617" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">12</text>
+<text x="617" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="652" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="662" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">13</text>
+<text x="662" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="697" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="707" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">14</text>
+<text x="707" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="742" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="752" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">15</text>
+<text x="752" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="787" y="326.5" width="20" height="13.5" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="797" y="357" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">16</text>
+<text x="797" y="374" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<text x="80" y="357" class="t t-xs" text-anchor="end" style="fill:var(--muted)">n.º</text>
+<text x="80" y="374" class="t t-xs t-b" text-anchor="end" style="fill:var(--warm)">costo</text>
+<line x1="90" y1="299.5" x2="820" y2="299.5" style="stroke:var(--good);stroke-width:1.6;stroke-dasharray:5 4"/>
+<text x="818" y="294.5" class="t t-s t-b" text-anchor="end" style="fill:var(--good)">se cobran 3 por inserción</text>
+<path d="M122.0 313.0 L167.0 299.5 L212.0 299.5 L257.0 272.5 L302.0 299.5 L347.0 272.5 L392.0 245.5 L437.0 218.5 L482.0 299.5 L527.0 272.5 L572.0 245.5 L617.0 218.5 L662.0 191.5 L707.0 164.5 L752.0 137.5 L797.0 110.5" style="fill:none;stroke:var(--accent);stroke-width:2.5"/>
+<circle cx="122" cy="313" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="167" cy="299.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="212" cy="299.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="257" cy="272.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="302" cy="299.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="347" cy="272.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="392" cy="245.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="437" cy="218.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="482" cy="299.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="527" cy="272.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="572" cy="245.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="617" cy="218.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="662" cy="191.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="707" cy="164.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="752" cy="137.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="797" cy="110.5" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="789" y="98.5" class="t t-s t-b" text-anchor="end" style="fill:var(--accent)">banco: 17</text>
+<text x="482" y="170" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">la inserción 9 copia 8 y gasta el ahorro: queda 3</text>
+<rect x="110" y="44" width="14" height="12" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="130" y="54" class="t t-s" text-anchor="start">costo real de la inserción</text>
+<line x1="330" y1="50" x2="352" y2="50" style="stroke:var(--accent);stroke-width:2.5"/>
+<circle cx="341" cy="50" r="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="358" y="54" class="t t-s" text-anchor="start">saldo del banco después de cada inserción</text>
+<text x="450" y="412" class="t t-s" text-anchor="middle">Cobrado: 3 × 16 = 48. Gastado: 31. Sobran 17 monedas en el banco, que es el potencial al final.</text>
+</svg></div><figcaption><b>Método contable en el arreglo dinámico.</b> Cada inserción paga 3 monedas (línea verde punteada). Las barras naranjas son el costo real: las inserciones 2, 3, 5 y 9 son las que copian, y la 9 es la más cara, con 9. La línea azul es el saldo del banco después de cada inserción. Baja cuando una inserción cara gasta el ahorro (de 9 a 3 en la inserción 9) pero nunca pasa de cero. Al final sobran 17 monedas: <span class="math">3 \cdot 16 - 31</span>.</figcaption></figure><div class="prose"><p>Hay que demostrar que el banco no se vacía. Se prueba que <b>justo antes de una inserción que copia <span class="math">c</span> elementos, el banco tiene exactamente <span class="math">c + 1</span> monedas</b>. Para <span class="math">c = 1</span> es cierto: la primera inserción cobró 3 y gastó 1, y quedan 2. Si es cierto para una copia de <span class="math">c</span>, esa inserción cobra 3, gasta <span class="math">c + 1</span> (copiar <span class="math">c</span> y escribir 1) y el banco queda en <span class="math">(c + 1) + 3 - (c + 1) = 3</span>. El arreglo pasa a capacidad <span class="math">2c</span> con <span class="math">c + 1</span> elementos y faltan <span class="math">c - 1</span> inserciones sin copia para llenarlo; cada una gasta 1 y deposita 2. Cuando se llena otra vez con <span class="math">2c</span> elementos, el banco vale <span class="math">3 + 2(c - 1) = 2c + 1</span>, que es justo <span class="math">c' + 1</span> para <span class="math">c' = 2c</span>. El banco nunca queda en rojo y el costo amortizado es 3 por inserción, como en el método agregado.</p><p>Dónde conviene este método: cuando es natural imaginar a <b>dónde</b> va cada moneda («una moneda en cada elemento de la segunda mitad del arreglo»). Es muy intuitivo, pero con estructuras complicadas llevar la cuenta de qué moneda está en qué objeto se vuelve un problema de contabilidad. El método del potencial resuelve eso con una sola fórmula.</p></div></section>
+<section><h2>El método del potencial</h2><div class="prose"><p>El <b>método del potencial</b> (<i>potential method</i>) pone todo el banco en una sola función del <b>estado</b> de la estructura. Sea <span class="math">D_i</span> el estado después de la operación <span class="math">i</span>. Una <b>función potencial</b> <span class="math">\Phi</span> le asigna a cada estado un número real tal que <span class="math">\Phi(D_0) = 0</span> y <span class="math">\Phi(D_i) \ge 0</span> para todo <span class="math">i</span>. El costo amortizado de la operación <span class="math">i</span> es</p><div class="math-display">\hat{c}_i = c_i + \Phi(D_i) - \Phi(D_{i-1}).</div><p>Una operación cara que <b>baja</b> el potencial paga con él; una barata que lo <b>sube</b> guarda para después. Es exactamente el banco de la sección anterior, ahora escrito como una función del estado.</p></div><div class="enunciado enunciado-teorema" id="c1-potencial"><p class="enunciado-t"><b>Teorema 1.1</b> <span class="nombre">(costo real y costo amortizado)</span></p><p>Si <span class="math">\Phi(D_0) = 0</span> y <span class="math">\Phi(D_n) \ge 0</span>, entonces <span class="math">\sum_{i=1}^{n} c_i \le \sum_{i=1}^{n} \hat{c}_i</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c1-potencial">Teorema 1.1</a></summary><p>Sumando la definición de <span class="math">\hat{c}_i</span> sobre <span class="math">i = 1, \dots, n</span>, los potenciales se anulan de a pares (suma telescópica):</p><div class="math-display">\sum_{i=1}^{n} \hat{c}_i = \sum_{i=1}^{n} c_i + \sum_{i=1}^{n} \bigl(\Phi(D_i) - \Phi(D_{i-1})\bigr) = \sum_{i=1}^{n} c_i + \Phi(D_n) - \Phi(D_0) = \sum_{i=1}^{n} c_i + \Phi(D_n).</div><p>Como <span class="math">\Phi(D_n) \ge 0</span>, el costo real no supera la suma de los amortizados. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p><b>El potencial del arreglo dinámico.</b> Sean <span class="math">t</span> el número de elementos y <span class="math">c</span> la capacidad. Se elige</p><div class="math-display">\Phi = 2t - c + 1.</div><p>Para ver que sirve hay que comprobar dos cosas.</p><p><i>El potencial es no negativo y vale 0 al principio.</i> Al inicio <span class="math">t = 0</span>, <span class="math">c = 1</span> y <span class="math">\Phi = 0</span>. Después de la primera copia, el arreglo siempre tiene más de la mitad llena: una copia deja <span class="math">t = c/2 + 1</span> y <span class="math">t</span> solo crece hasta llenar <span class="math">c</span>. Entonces <span class="math">t \ge c/2</span> y <span class="math">\Phi = 2t - c + 1 \ge 1</span> (cuando <span class="math">c = 1</span>, <span class="math">\Phi = 2t \ge 0</span>).</p><p><i>El costo amortizado es 3.</i> Hay dos casos.</p><ul><li><b>Inserción sin copia</b> (<span class="math">t &lt; c</span>): <span class="math">c_i = 1</span>, el tamaño sube en 1 y la capacidad no cambia, así que <span class="math">\Delta\Phi = +2</span> y <span class="math">\hat{c}_i = 1 + 2 = 3</span>.</li><li><b>Inserción con copia</b> (<span class="math">t = c</span>): se copian <span class="math">t</span> elementos y se escribe 1, así que <span class="math">c_i = t + 1</span>. Antes, <span class="math">\Phi = 2t - t + 1 = t + 1</span>. Después, el tamaño es <span class="math">t + 1</span> y la capacidad <span class="math">2t</span>, y <span class="math">\Phi = 2(t+1) - 2t + 1 = 3</span>. Entonces <span class="math">\Delta\Phi = 3 - (t + 1) = 2 - t</span> y <span class="math">\hat{c}_i = (t + 1) + (2 - t) = 3</span>.</li></ul><p>En los dos casos <span class="math">\hat{c}_i = 3</span>, y por el teorema <span class="math">\sum c_i \le 3n</span>. Es el mismo 3 de los otros dos métodos y la misma cuenta de la figura: con <span class="math">n = 16</span>, <span class="math">\sum \hat{c}_i = 48 = 31 + \Phi(D_{16})</span> y <span class="math">\Phi(D_{16}) = 2 \cdot 16 - 16 + 1 = 17</span>. El saldo del banco de la figura 1 es, inserción por inserción, el potencial.</p></div><figure class="fig fig-esquema" id="01-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:760px" role="img" aria-label="El potencial paga la copia. Antes de la novena inserción el arreglo tiene capacidad 8 y está lleno con 8 elementos: el potencial 2 por tamaño menos capacidad más 1 vale 9. La inserción copia los 8 elementos a un arreglo de capacidad 16 y escribe el noveno, con costo real 9. Después el tamaño es 9, la capacidad 16 y el potencial 3: bajó 6. El costo amortizado es 9 más menos 6, es decir 3." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f12-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f12-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f12-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f12-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL POTENCIAL Φ = 2·TAMAÑO − CAPACIDAD + 1 BAJA JUSTO LO QUE CUESTA LA COPIA</text>
+<text x="450" y="52" class="t t-s t-b" text-anchor="middle">Antes de la inserción 9: el arreglo está lleno</text>
+<rect x="140" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="158" y="86" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="180" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="198" y="86" class="t t-s t-b" text-anchor="middle">2</text>
+<rect x="220" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="238" y="86" class="t t-s t-b" text-anchor="middle">3</text>
+<rect x="260" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="278" y="86" class="t t-s t-b" text-anchor="middle">4</text>
+<rect x="300" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="318" y="86" class="t t-s t-b" text-anchor="middle">5</text>
+<rect x="340" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="358" y="86" class="t t-s t-b" text-anchor="middle">6</text>
+<rect x="380" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="398" y="86" class="t t-s t-b" text-anchor="middle">7</text>
+<rect x="420" y="66" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="438" y="86" class="t t-s t-b" text-anchor="middle">8</text>
+<text x="128" y="86" class="t t-s" text-anchor="end" style="fill:var(--muted)">capacidad 8</text>
+<text x="472" y="80" class="t t-s" text-anchor="start" style="fill:var(--muted)">tamaño 8</text>
+<text x="472" y="95" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">Φ = 2·8 − 8 + 1 = 9</text>
+<line x1="450" y1="106" x2="450" y2="150" style="stroke:var(--warm);stroke-width:2" marker-end="url(#f12-w)"/>
+<text x="462" y="124" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">copiar 8 y escribir 1: costo real 9</text>
+<text x="462" y="140" class="t t-s" text-anchor="start" style="fill:var(--warm)">(8 de esos 9 salen del ahorro)</text>
+<text x="450" y="168" class="t t-s t-b" text-anchor="middle">Después: capacidad 16, tamaño 9</text>
+<rect x="84" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="102" y="202" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="124" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="142" y="202" class="t t-s t-b" text-anchor="middle">2</text>
+<rect x="164" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="182" y="202" class="t t-s t-b" text-anchor="middle">3</text>
+<rect x="204" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="222" y="202" class="t t-s t-b" text-anchor="middle">4</text>
+<rect x="244" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="262" y="202" class="t t-s t-b" text-anchor="middle">5</text>
+<rect x="284" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="302" y="202" class="t t-s t-b" text-anchor="middle">6</text>
+<rect x="324" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="342" y="202" class="t t-s t-b" text-anchor="middle">7</text>
+<rect x="364" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="382" y="202" class="t t-s t-b" text-anchor="middle">8</text>
+<rect x="404" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="422" y="202" class="t t-s t-b" text-anchor="middle">9</text>
+<rect x="444" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4"/>
+<rect x="484" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4"/>
+<rect x="524" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4"/>
+<rect x="564" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4"/>
+<rect x="604" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4"/>
+<rect x="644" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4"/>
+<rect x="684" y="182" width="36" height="30" rx="3" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4"/>
+<text x="732" y="197" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">Φ = 2·9 − 16 + 1 = 3</text>
+<rect x="120" y="240" width="660" height="150" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="264" class="t t t-b" text-anchor="middle">Costo amortizado de esa inserción: ĉ = c + ΔΦ</text>
+<text x="450" y="292" class="t t t-b" text-anchor="middle" style="fill:var(--warm)">ĉ = 9 + (3 − 9) = 9 − 6 = 3</text>
+<text x="450" y="320" class="t t-s" text-anchor="middle">En una inserción común (sin copia): c = 1 y ΔΦ = +2, así que ĉ = 3.</text>
+<text x="450" y="342" class="t t-s" text-anchor="middle">Suma sobre toda la secuencia: Σĉ = Σc + Φ(final) − Φ(inicial), y Φ ≥ 0 = Φ(inicial) da Σc ≤ Σĉ.</text>
+<text x="450" y="364" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">Aquí: Σĉ = 48 = 31 + 17, con Φ(16) = 2·16 − 16 + 1 = 17.</text>
+</svg></div><figcaption><b>La inserción 9 vista con el potencial.</b> Arriba, el arreglo de capacidad 8, lleno: <span class="math">\Phi = 2 \cdot 8 - 8 + 1 = 9</span>. La inserción copia los 8 elementos y escribe el noveno (costo real 9), y deja un arreglo de capacidad 16 con 9 elementos: <span class="math">\Phi = 2 \cdot 9 - 16 + 1 = 3</span>. El potencial bajó 6 y el costo amortizado es <span class="math">9 - 6 = 3</span>. La caja inferior resume las dos cuentas y el total.</figcaption></figure><div class="prose"><p>La ventaja del potencial es que la prueba se reduce a <b>dos cálculos locales</b> por operación (cuánto cuesta y cuánto cambia <span class="math">\Phi</span>), sin mirar la historia. La dificultad es la otra: encontrar la función. No hay receta; la regla práctica es que <span class="math">\Phi</span> mida el <b>trabajo adelantado</b> (los unos de un contador, los elementos de una pila, los elementos de la segunda mitad de un arreglo) y que baje justo cuando una operación lo gasta.</p></div></section>
+<section><h2>El contador binario y la pila con vaciado múltiple</h2><div class="prose"><p>Dos clásicos para practicar con los tres métodos.</p><p><b>El contador binario.</b> Un contador de <span class="math">k</span> bits parte de cero y se incrementa <span class="math">n</span> veces; el costo de un incremento es el número de bits que voltea. Pasar de 7 a 8 (<code>0111</code> a <code>1000</code>) voltea 4; pasar de 8 a 9, 1. En el peor caso un incremento cuesta <span class="math">k</span>, y el análisis ingenuo da <span class="math">O(nk)</span>. Con el método agregado: el bit <span class="math">i</span> (contando desde 0) cambia cada <span class="math">2^i</span> incrementos, o sea <span class="math">\lfloor n/2^i \rfloor</span> veces, y la suma sobre todos los bits es menor que <span class="math">n \sum_{i \ge 0} 2^{-i} = 2n</span>.</p><p>Con el potencial, sea <span class="math">\Phi</span> el <b>número de unos</b> del contador. Un incremento que voltea <span class="math">t</span> unos a cero y un cero a uno cuesta <span class="math">c = t + 1</span>; el potencial cambia en <span class="math">\Delta\Phi = 1 - t</span>. Entonces</p><div class="math-display">\hat{c} = (t + 1) + (1 - t) = 2,</div><p>para todo incremento. Como <span class="math">\Phi \ge 0</span> y <span class="math">\Phi</span> inicial es 0, los <span class="math">n</span> incrementos cuestan a lo más <span class="math">2n</span> (en la figura, 15 volteos en 8 incrementos, menos que 16). La versión contable es la más corta: cada incremento cobra 2, una moneda paga el cero que pasa a uno y la otra se queda sobre ese uno, para pagar después el volteo de vuelta a cero. Todo uno del contador lleva una moneda.</p></div><figure class="fig fig-comparacion" id="01-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 410" style="min-width:760px" role="img" aria-label="El contador binario de 4 bits contando de 0 a 8. En cada incremento se voltean los unos del final y un cero. Los bits volteados son 1, 2, 1, 3, 1, 2, 1 y 4, con total 15. El potencial es el número de unos: 1, 1, 2, 1, 2, 2, 3, 1. El costo amortizado de cada incremento, costo más variación del potencial, vale siempre 2." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f13-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f13-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f13-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f13-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">CONTADOR BINARIO: CADA INCREMENTO CUESTA LOS BITS QUE VOLTEA; EL POTENCIAL CUENTA LOS UNOS</text>
+<text x="90" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">valor</text>
+<text x="170" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">b3</text>
+<text x="220" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">b2</text>
+<text x="270" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">b1</text>
+<text x="320" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">b0</text>
+<text x="450" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">bits volteados c</text>
+<text x="570" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">Φ = unos</text>
+<text x="650" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">ΔΦ</text>
+<text x="760" y="58" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">ĉ = c + ΔΦ</text>
+<line x1="40" y1="66" x2="860" y2="66" style="stroke:var(--line);stroke-width:1"/>
+<text x="90" y="92" class="t t-s t-b" text-anchor="middle">0 → 1</text>
+<rect x="150" y="74" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="170" y="92" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="200" y="74" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="220" y="92" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="250" y="74" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="270" y="92" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="300" y="74" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="92" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<text x="450" y="92" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<text x="570" y="92" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="650" y="92" class="t t-s" text-anchor="middle">+1</text>
+<text x="760" y="92" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<text x="90" y="128" class="t t-s t-b" text-anchor="middle">1 → 2</text>
+<rect x="150" y="110" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="170" y="128" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="200" y="110" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="220" y="128" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="250" y="110" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="270" y="128" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="300" y="110" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="128" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<text x="450" y="128" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">2</text>
+<text x="570" y="128" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="650" y="128" class="t t-s" text-anchor="middle">+0</text>
+<text x="760" y="128" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<text x="90" y="164" class="t t-s t-b" text-anchor="middle">2 → 3</text>
+<rect x="150" y="146" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="170" y="164" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="200" y="146" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="220" y="164" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="250" y="146" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="270" y="164" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="300" y="146" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="164" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<text x="450" y="164" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<text x="570" y="164" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">2</text>
+<text x="650" y="164" class="t t-s" text-anchor="middle">+1</text>
+<text x="760" y="164" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<text x="90" y="200" class="t t-s t-b" text-anchor="middle">3 → 4</text>
+<rect x="150" y="182" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="170" y="200" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="200" y="182" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="220" y="200" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="250" y="182" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="270" y="200" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="300" y="182" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="200" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<text x="450" y="200" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">3</text>
+<text x="570" y="200" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="650" y="200" class="t t-s" text-anchor="middle">−1</text>
+<text x="760" y="200" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<text x="90" y="236" class="t t-s t-b" text-anchor="middle">4 → 5</text>
+<rect x="150" y="218" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="170" y="236" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="200" y="218" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="220" y="236" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="250" y="218" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="270" y="236" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="300" y="218" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="236" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<text x="450" y="236" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<text x="570" y="236" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">2</text>
+<text x="650" y="236" class="t t-s" text-anchor="middle">+1</text>
+<text x="760" y="236" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<text x="90" y="272" class="t t-s t-b" text-anchor="middle">5 → 6</text>
+<rect x="150" y="254" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="170" y="272" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="200" y="254" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="220" y="272" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="250" y="254" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="270" y="272" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="300" y="254" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="272" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<text x="450" y="272" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">2</text>
+<text x="570" y="272" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">2</text>
+<text x="650" y="272" class="t t-s" text-anchor="middle">+0</text>
+<text x="760" y="272" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<text x="90" y="308" class="t t-s t-b" text-anchor="middle">6 → 7</text>
+<rect x="150" y="290" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="170" y="308" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="200" y="290" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="220" y="308" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="250" y="290" width="40" height="26" rx="3" class="caja" style=""/>
+<text x="270" y="308" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="300" y="290" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="308" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<text x="450" y="308" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<text x="570" y="308" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">3</text>
+<text x="650" y="308" class="t t-s" text-anchor="middle">+1</text>
+<text x="760" y="308" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<text x="90" y="344" class="t t-s t-b" text-anchor="middle">7 → 8</text>
+<rect x="150" y="326" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="170" y="344" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="200" y="326" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="220" y="344" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="250" y="326" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="270" y="344" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<rect x="300" y="326" width="40" height="26" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="320" y="344" class="t t-s t-b t-mono" text-anchor="middle">0</text>
+<text x="450" y="344" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">4</text>
+<text x="570" y="344" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="650" y="344" class="t t-s" text-anchor="middle">−2</text>
+<text x="760" y="344" class="t t t-b" text-anchor="middle" style="fill:var(--good)">2</text>
+<line x1="40" y1="358" x2="860" y2="358" style="stroke:var(--line);stroke-width:1"/>
+<text x="450" y="378" class="t t-s" text-anchor="middle">Total real: 15 bits para 8 incrementos (menos de 2 × 8 = 16). Cada ĉ vale 2: el último volteo 0→1 sube Φ en 1 y los k volteos 1→0 la bajan en k.</text>
+</svg></div><figcaption><b>Contador binario de 4 bits, de 0 a 8.</b> Cada fila es un incremento: en naranja, los bits que se voltean. El costo real <span class="math">c</span> va de 1 a 4. El potencial <span class="math">\Phi</span> es el número de unos y el costo amortizado <span class="math">\hat{c} = c + \Delta\Phi</span> vale 2 en todas las filas. En el paso de 7 a 8 se voltean 4 bits y <span class="math">\Phi</span> baja en 2: la inserción cara se paga con los unos acumulados.</figcaption></figure><div class="prose"><p><b>La pila con vaciado múltiple.</b> Una pila ofrece <code>apilar(x)</code> (costo 1), <code>desapilar()</code> (costo 1) y <code>vaciar(k)</code>, que desapila hasta <span class="math">k</span> elementos (costo igual al número que saca, a lo más el tamaño <span class="math">s</span> de la pila). Una sola <code>vaciar</code> puede costar <span class="math">O(n)</span>. El potencial natural es <span class="math">\Phi = s</span>, el tamaño de la pila, que mide cuánto trabajo queda por hacer. <code>apilar</code> cuesta 1 y sube <span class="math">\Phi</span> en 1: <span class="math">\hat{c} = 2</span>. <code>desapilar</code> cuesta 1 y baja <span class="math">\Phi</span> en 1: <span class="math">\hat{c} = 0</span>. <code>vaciar(k)</code> cuesta <span class="math">m = \min(k, s)</span> y baja <span class="math">\Phi</span> en <span class="math">m</span>: <span class="math">\hat{c} = 0</span>. Cualquier secuencia de <span class="math">n</span> operaciones cuesta a lo más <span class="math">2n</span>, aunque alguna cueste <span class="math">n</span>: para vaciar algo, antes hubo que apilarlo.</p><p>Un aviso: las cotas amortizadas dependen del <b>conjunto de operaciones permitidas</b>. Si el contador también pudiera decrementar, alternar entre 8 y 7 (<code>1000</code> y <code>0111</code>) cuesta 4 volteos en cada paso, para siempre: <span class="math">\Theta(nk)</span> en total. El potencial «número de unos» ya no sirve (bajar de 8 a 7 sube los unos de 1 a 3), y el análisis tendría que rehacerse con otra función.</p></div></section>
+<section><h2>Unión-búsqueda con compresión de caminos y unión por rango: la cota de la inversa de Ackermann (Tarjan, 1975)</h2><div class="prose"><p>La <b>estructura de unión-búsqueda</b> (<i>union-find</i>, también conjuntos disjuntos, <i>disjoint sets</i>) mantiene una partición de <span class="math">n</span> elementos con tres operaciones: <code>crear(x)</code>, <code>buscar(x)</code>, que devuelve el representante del conjunto de <span class="math">x</span>, y <code>unir(a, b)</code>, que junta los conjuntos de <span class="math">a</span> y de <span class="math">b</span>. En Biblioteca Ejemplo sirve para agrupar ediciones: cada vez que alguien declara que dos ediciones son del mismo libro, se unen sus conjuntos, y el sistema pregunta constantemente «¿estas dos ediciones son la misma obra?» con dos búsquedas. Kruskal la usa para detectar ciclos al armar un árbol generador, como se vio en <a href="https://aaramirez.github.io/algoritmos/10-arboles-generadores.html" target="_blank" rel="noopener">Árboles generadores</a>. Se implementa con un <b>bosque</b>: cada conjunto es un árbol, cada nodo apunta a su padre y la raíz es el representante. <code>buscar</code> sube hasta la raíz; <code>unir</code> busca las dos raíces y cuelga una de la otra.</p><p>Sin cuidado, un árbol puede degenerar en una cadena y <code>buscar</code> cuesta <span class="math">O(n)</span>. Dos heurísticas lo arreglan:</p><ul><li><b>Unión por rango</b> (<i>union by rank</i>): cada raíz guarda un <b>rango</b>, una cota de su altura que empieza en 0. Al unir se cuelga la raíz de menor rango de la de mayor rango; si empatan, una cuelga de la otra y el rango de la nueva raíz sube en 1.</li><li><b>Compresión de caminos</b> (<i>path compression</i>): al buscar <span class="math">x</span>, todos los nodos del camino de <span class="math">x</span> a la raíz pasan a apuntar directamente a la raíz.</li></ul></div><figure class="fig fig-esquema" id="01-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="Las dos heurísticas de unión-búsqueda. A la izquierda, unión por rango: al unir un árbol de rango 2 con raíz 1 y otro de rango 1 con raíz 5, la raíz de menor rango, 5, cuelga de la de mayor rango, 1, y la altura no crece. A la derecha, compresión de caminos: la búsqueda de 8 recorre la cadena 8, 7, 6, 5 hasta la raíz 1, y después todos esos nodos apuntan directamente a la raíz." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f14-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f14-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f14-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f14-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">UNIÓN POR RANGO (IZQUIERDA) Y COMPRESIÓN DE CAMINOS (DERECHA)</text>
+<rect x="20" y="40" width="430" height="440" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<rect x="470" y="40" width="410" height="440" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="235" y="64" class="t t-s t-b" text-anchor="middle">unir(4, 6): la raíz de menor rango cuelga de la mayor</text>
+<line x1="94" y1="168" x2="119.8" y2="133.6" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="166" y1="168" x2="140.2" y2="133.6" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="175" y1="225" x2="175" y2="197" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="330" y1="165" x2="330" y2="137" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<circle cx="130" cy="120" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="130" y="124" class="t t-s t-b" text-anchor="middle">1</text>
+<circle cx="85" cy="180" r="14" class="caja" style=""/>
+<text x="85" y="184" class="t t-s t-b" text-anchor="middle">2</text>
+<circle cx="175" cy="180" r="14" class="caja" style=""/>
+<text x="175" y="184" class="t t-s t-b" text-anchor="middle">3</text>
+<circle cx="175" cy="240" r="14" class="caja" style=""/>
+<text x="175" y="244" class="t t-s t-b" text-anchor="middle">4</text>
+<circle cx="330" cy="120" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="330" y="124" class="t t-s t-b" text-anchor="middle">5</text>
+<circle cx="330" cy="180" r="14" class="caja" style=""/>
+<text x="330" y="184" class="t t-s t-b" text-anchor="middle">6</text>
+<text x="130" y="98" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">rango 2</text>
+<text x="330" y="98" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">rango 1</text>
+<text x="40" y="270" class="t t-xs t-b" text-anchor="start" style="fill:var(--muted)">antes</text>
+<line x1="235" y1="282" x2="235" y2="312" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f14-m)"/>
+<line x1="163.14" y1="392.77" x2="235.1" y2="353.19" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="235.13" y1="385.9" x2="244.19" y2="360.98" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="327.2" y1="392.18" x2="264.51" y2="353.86" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="230" y1="435" x2="230" y2="417" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="340" y1="435" x2="340" y2="417" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<circle cx="250" cy="345" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="250" y="349" class="t t-s t-b" text-anchor="middle">1</text>
+<circle cx="150" cy="400" r="14" class="caja" style=""/>
+<text x="150" y="404" class="t t-s t-b" text-anchor="middle">2</text>
+<circle cx="230" cy="400" r="14" class="caja" style=""/>
+<text x="230" y="404" class="t t-s t-b" text-anchor="middle">3</text>
+<circle cx="340" cy="400" r="14" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="340" y="404" class="t t-s t-b" text-anchor="middle">5</text>
+<circle cx="230" cy="450" r="14" class="caja" style=""/>
+<text x="230" y="454" class="t t-s t-b" text-anchor="middle">4</text>
+<circle cx="340" cy="450" r="14" class="caja" style=""/>
+<text x="340" y="454" class="t t-s t-b" text-anchor="middle">6</text>
+<text x="40" y="345" class="t t-xs t-b" text-anchor="start" style="fill:var(--muted)">después</text>
+<text x="40" y="362" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">rango de 1: 2</text>
+<text x="40" y="378" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">altura: sigue en 2</text>
+<text x="675" y="64" class="t t-s t-b" text-anchor="middle">buscar(8): se aplana todo el camino</text>
+<line x1="570" y1="145" x2="570" y2="125" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="570" y1="197" x2="570" y2="177" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="570" y1="249" x2="570" y2="229" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="570" y1="301" x2="570" y2="281" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<circle cx="570" cy="108" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="570" y="112" class="t t-s t-b" text-anchor="middle">1</text>
+<circle cx="570" cy="160" r="14" class="caja" style=""/>
+<text x="570" y="164" class="t t-s t-b" text-anchor="middle">5</text>
+<circle cx="570" cy="212" r="14" class="caja" style=""/>
+<text x="570" y="216" class="t t-s t-b" text-anchor="middle">6</text>
+<circle cx="570" cy="264" r="14" class="caja" style=""/>
+<text x="570" y="268" class="t t-s t-b" text-anchor="middle">7</text>
+<circle cx="570" cy="316" r="14" class="caja" style=""/>
+<text x="570" y="320" class="t t-s t-b" text-anchor="middle">8</text>
+<text x="610" y="200" class="t t-xs t-b" text-anchor="start" style="fill:var(--muted)">antes: la búsqueda recorre</text>
+<text x="610" y="216" class="t t-xs t-b" text-anchor="start" style="fill:var(--muted)">4 aristas hasta la raíz</text>
+<line x1="675" y1="346" x2="675" y2="376" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f14-m)"/>
+<line x1="663.72" y1="451.94" x2="754.45" y2="411.87" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="730.29" y1="447.09" x2="758.33" y2="417.37" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="784.7" y1="443.97" x2="776" y2="420.91" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<line x1="837.5" y1="449.72" x2="784.17" y2="414.39" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f14-a)"/>
+<circle cx="770" cy="405" r="14" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="770" y="409" class="t t-s t-b" text-anchor="middle">1</text>
+<circle cx="650" cy="458" r="14" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="650" y="462" class="t t-s t-b" text-anchor="middle">5</text>
+<circle cx="720" cy="458" r="14" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="720" y="462" class="t t-s t-b" text-anchor="middle">6</text>
+<circle cx="790" cy="458" r="14" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="790" y="462" class="t t-s t-b" text-anchor="middle">7</text>
+<circle cx="850" cy="458" r="14" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="850" y="462" class="t t-s t-b" text-anchor="middle">8</text>
+<text x="490" y="405" class="t t-xs t-b" text-anchor="start" style="fill:var(--muted)">después: todos apuntan</text>
+<text x="490" y="421" class="t t-xs t-b" text-anchor="start" style="fill:var(--muted)">a la raíz (1 arista)</text>
+</svg></div><figcaption><b>Las dos heurísticas.</b> A la izquierda, <code>unir(4, 6)</code>: el árbol de raíz 1 (rango 2) y el de raíz 5 (rango 1); la raíz de menor rango, 5, cuelga de la de mayor, 1, y la altura sigue en 2. A la derecha, <code>buscar(8)</code> sobre una cadena: la búsqueda recorre 4 aristas y, al terminar, 5, 6, 7 y 8 apuntan directamente a la raíz, de modo que la próxima búsqueda de cualquiera de ellos cuesta 1.</figcaption></figure><div class="lab" id="01-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Unión-búsqueda en vivo: une conjuntos y mira cómo la compresión de caminos aplana los árboles</h3></div><p class="hint">Diez ediciones, numeradas de 1 a 10. Pulsa «Secuencia mixta: paso a paso» para ver las 12 operaciones una por una, o arma las tuyas con los selectores a y b. Activa y desactiva el rango y la compresión: la tabla de la derecha muestra, con las mismas operaciones, cuántas aristas recorren las búsquedas en las cuatro configuraciones (en la secuencia mixta, 14, 13, 8 y 6). Prueba también «Cadena unir(1, k)»: sin rango se arma una cadena de altura 9 y las 13 operaciones recorren 71 aristas en total; con rango, 1. La lectura compara la altura con <span class="math">\lfloor \log_2 n \rfloor</span>.</p><style>
+[id="01-lab-2"] .a1l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="01-lab-2"] .a1l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="01-lab-2"] svg text{font-family:var(--f-display)}
+[id="01-lab-2"] svg.a1l2-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="01-lab-2"] .a1l2-pan{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:700px){[id="01-lab-2"] .a1l2-pan{grid-template-columns:minmax(0,1fr)}}
+[id="01-lab-2"] .a1l2-tbl{border-collapse:collapse;font:500 .76rem var(--f-mono);width:100%}
+[id="01-lab-2"] .a1l2-tbl th,[id="01-lab-2"] .a1l2-tbl td{border:1px solid var(--line);padding:3px 6px;text-align:right}
+[id="01-lab-2"] .a1l2-tbl th{font:600 .66rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="01-lab-2"] .a1l2-tbl td:first-child,[id="01-lab-2"] .a1l2-tbl th:first-child{text-align:left}
+[id="01-lab-2"] .a1l2-tbl tr.sel td{background:var(--accent-soft)}
+[id="01-lab-2"] .a1l2-reg{font:500 .76rem var(--f-mono);margin:6px 0 0;color:var(--muted);max-height:6.5em;overflow:auto;word-break:break-word}
+[id="01-lab-2"] .a1l2-sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+[id="01-lab-2"] .a1l2-sel label{display:flex;gap:6px;align-items:center;font:600 .82rem var(--f-display)}
+</style>
+<div class="opciones">
+  <label><input type="checkbox" id="a1l2-rango" checked> Unión por rango</label>
+  <label><input type="checkbox" id="a1l2-comp" checked> Compresión de caminos</label>
+  <label>Elementos (ediciones 1 a n)
+    <select id="a1l2-n"><option value="8">8</option><option value="10" selected>10</option><option value="12">12</option><option value="16">16</option></select>
+  </label>
+</div>
+<div class="a1l2-sel">
+  <label>a <select id="a1l2-a"></select></label>
+  <label>b <select id="a1l2-b"></select></label>
+  <button type="button" class="primary" id="a1l2-unir">unir(a, b)</button>
+  <button type="button" id="a1l2-buscar">buscar(a)</button>
+</div>
+<div class="btns" role="group" aria-label="Secuencias de ejemplo">
+  <button type="button" id="a1l2-pmix">Secuencia mixta: paso a paso</button>
+  <button type="button" id="a1l2-pcad">Cadena unir(1, k): paso a paso</button>
+  <button type="button" id="a1l2-rs">Reiniciar</button>
+</div>
+<div class="a1l2-pan">
+  <div class="a1l2-caja"><span class="a1l2-rot">El bosque (la flecha va del nodo a su padre; en naranja, el camino de la última búsqueda)</span>
+    <svg class="a1l2-svg" id="a1l2-svg" viewBox="0 0 640 300" role="img" aria-label="Bosque de conjuntos disjuntos con la raíz de cada árbol arriba"></svg>
+    <div class="a1l2-reg" id="a1l2-reg" aria-label="Operaciones realizadas"></div></div>
+  <div class="a1l2-caja"><span class="a1l2-rot">Aristas recorridas por las búsquedas, con las mismas operaciones</span>
+    <table class="a1l2-tbl" id="a1l2-tbl" aria-label="Aristas recorridas según las heurísticas"></table></div>
+</div>
+<div class="readout texto" id="a1l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada operación hace una o dos búsquedas (unir busca las dos raíces); el costo de una búsqueda es el número de aristas que recorre hasta la raíz. Sin rango, unir(a, b) cuelga la raíz de a de la raíz de b; con rango, cuelga la de menor rango de la de mayor (en empate, la de b de la de a, y el rango de la raíz sube en 1). Con unión por rango la altura nunca pasa de ⌊log₂ n⌋.</p></div><div class="prose"><p><b>Lema 1.</b> El rango de un nodo no cambia cuando deja de ser raíz, y el rango de un nodo es estrictamente menor que el de su padre. (Unir solo cambia el rango de una raíz; la compresión reasigna el padre a un ancestro, que tiene rango aun mayor.)</p><p><b>Lema 2.</b> A lo más <span class="math">n/2^r</span> nodos tienen rango <span class="math">r</span>; en particular todo rango es a lo más <span class="math">\log_2 n</span>.</p><p><i>Demostración.</i> Mirando el bosque <b>sin</b> comprimir (la compresión no toca los rangos), un nodo de rango <span class="math">r</span> tiene al menos <span class="math">2^r</span> descendientes, contado él mismo: la raíz sube de <span class="math">r - 1</span> a <span class="math">r</span> solo al unir dos raíces de rango <span class="math">r - 1</span>, cada una con al menos <span class="math">2^{r-1}</span> nodos, y el rango es estrictamente creciente hacia la raíz. Dos nodos distintos del mismo rango no comparten descendientes, porque un descendiente común tendría a los dos en su camino a la raíz, con rangos estrictamente crecientes. Los conjuntos de descendientes de los nodos de rango <span class="math">r</span> son disjuntos y cada uno tiene al menos <span class="math">2^r</span> elementos, así que hay a lo más <span class="math">n/2^r</span> de ellos. <span class="math">\blacksquare</span></p><p>Con solo la unión por rango, los árboles tienen altura a lo más <span class="math">\log_2 n</span> y toda operación cuesta <span class="math">O(\log n)</span>. Con las dos heurísticas, la cota baja casi hasta una constante. Se define la torre de potencias <span class="math">B(0) = 1</span>, <span class="math">B(g) = 2^{B(g-1)}</span> (1, 2, 4, 16, 65.536, …) y el <b>logaritmo iterado</b> <span class="math">\log^* n</span> (<i>iterated logarithm</i>), el número de veces que hay que aplicar <span class="math">\log_2</span> a <span class="math">n</span> para llegar a 1 o menos: <span class="math">\log^* 16 = 3</span> y <span class="math">\log^* 65.536 = 4</span>. Para cualquier <span class="math">n</span> que quepa en el universo, <span class="math">\log^* n \le 5</span>.</p></div><div class="enunciado enunciado-teorema" id="c1-logestrella"><p class="enunciado-t"><b>Teorema 1.2</b> <span class="nombre">(unión-búsqueda con las dos heurísticas, cota con log*)</span></p><p>Con unión por rango y compresión de caminos, una secuencia de <span class="math">m</span> operaciones <code>buscar</code> y <code>unir</code> sobre <span class="math">n</span> elementos cuesta <span class="math">O((m + n)\log^* n)</span> en total.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c1-logestrella">Teorema 1.2</a></summary><p>Una <code>unir</code> es dos <code>buscar</code> más <span class="math">O(1)</span>, así que basta contar el costo de las búsquedas, que es el número de aristas que recorren. Se reparten los rangos en <b>grupos</b>: el grupo <span class="math">g</span> contiene los rangos mayores que <span class="math">B(g-1)</span> y menores o iguales que <span class="math">B(g)</span> (el grupo 0 tiene los rangos 0 y 1). Como todo rango es a lo más <span class="math">\log_2 n</span>, hay a lo más <span class="math">\log^* n</span> grupos (figura 5).</p><p>:::diagrama id="01-diagrama-5" tipo="esquema" <b>Los rangos en grupos y a quién se cobra cada arista.</b> Los rangos de 0 a 65.536 en cinco grupos, cada uno la torre <span class="math">B(g)</span> anterior más uno hasta <span class="math">B(g)</span>. En el grupo <span class="math">g</span> hay a lo más <span class="math">n/B(g)</span> nodos y cada uno se cobra a lo más <span class="math">B(g)</span> veces, es decir, a lo más <span class="math">n</span> cobros por grupo. Una arista que cambia de grupo se cobra a la búsqueda; una que se queda en su grupo se cobra al nodo.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p><i>Cuántos nodos hay en un grupo.</i> Por el lema 2, el grupo <span class="math">g</span> tiene a lo más <span class="math">\sum_{r &gt; B(g-1)} n/2^r = n/2^{B(g-1)} = n/B(g)</span> nodos.</p><p><i>A quién se cobra cada arista.</i> Sea una búsqueda con camino <span class="math">x_0, x_1, \dots, x_\ell</span> (con <span class="math">x_\ell</span> la raíz). Los rangos crecen estrictamente a lo largo del camino, así que los grupos no decrecen. La última arista, <span class="math">x_{\ell-1} \to x_\ell</span>, se cobra a la búsqueda. Cada otra arista <span class="math">x_i \to x_{i+1}</span> (<span class="math">i \le \ell - 2</span>) se cobra así:</p><ul><li>si <span class="math">x_i</span> y <span class="math">x_{i+1}</span> están en <b>grupos distintos</b>, a la búsqueda: como los grupos son a lo más <span class="math">\log^* n</span> y no decrecen, hay a lo más <span class="math">\log^* n</span> de estas aristas por camino;</li><li>si están en el <b>mismo grupo</b>, al nodo <span class="math">x_i</span>.</li></ul><p>Las búsquedas reciben entonces a lo más <span class="math">\log^* n + 1</span> cobros cada una: en total <span class="math">O(m \log^* n)</span>.</p><p><i>Cuántas veces se cobra a un nodo.</i> Cuando se cobra a <span class="math">x_i</span> del grupo <span class="math">g</span>, la compresión le da como nuevo padre a la raíz <span class="math">x_\ell</span>, cuyo rango es <b>mayor</b> que el de su antiguo padre <span class="math">x_{i+1}</span> (porque <span class="math">x_{i+1}</span> no era la raíz). Por el lema 1 el rango del padre de <span class="math">x_i</span> solo puede crecer, y estrictamente en cada cobro. Los rangos del grupo <span class="math">g</span> están entre <span class="math">B(g-1) + 1</span> y <span class="math">B(g)</span>, así que tras a lo más <span class="math">B(g)</span> cobros el padre de <span class="math">x_i</span> queda en un grupo mayor, y desde entonces nunca más se le cobra a <span class="math">x_i</span> por este motivo.</p><p><i>Total de cobros a los nodos.</i> El grupo <span class="math">g</span> aporta a lo más <span class="math">\dfrac{n}{B(g)} \cdot B(g) = n</span> cobros. Con a lo más <span class="math">\log^* n</span> grupos, los cobros a los nodos suman <span class="math">O(n \log^* n)</span>. Sumando ambos cobros, el costo total es <span class="math">O((m + n)\log^* n)</span>. <span class="math">\blacksquare</span> :::</p><p>La cota de <span class="math">\log^* n</span> ya es casi lineal, pero no es la mejor. <b>Tarjan (1975)</b> demostró, en «Efficiency of a good but not linear set union algorithm» (<i>Journal of the ACM</i>), que las mismas dos heurísticas dan <span class="math">O(m\,\alpha(m, n))</span>, donde <span class="math">\alpha</span> es una <b>inversa de la función de Ackermann</b>. La función de Ackermann crece más rápido que cualquier función recursiva primitiva (una torre de torres), y su inversa crece tan despacio que <span class="math">\alpha(n) \le 4</span> para todo <span class="math">n</span> menor que <span class="math">A_4(1)</span>, un número mayor que la cantidad de átomos del universo observable (<span class="math">A_3(1) = 2.047</span>, y <span class="math">A_4(1)</span> es una torre de potencias que no cabe escribir). Por eso en la práctica se dice «constante».</p><p><i>La idea de la demostración</i> (se enuncia, no se repite): en lugar de los <span class="math">\log^* n</span> grupos de rangos se usa una jerarquía de niveles <span class="math">A_0, A_1, A_2, \dots</span> de la función de Ackermann, y a cada nodo se le asigna el nivel más alto <span class="math">k</span> tal que el rango de su padre es al menos <span class="math">A_k</span> de su propio rango. Con un potencial que cuenta cuántas veces falta para que el padre suba de nivel, cada búsqueda gasta a lo más <span class="math">\alpha</span> de potencial por camino más lo que cuesta recorrerlo, y la compresión lo devuelve al mismo precio. Es la misma idea del teorema anterior (agrupar y cobrar según el progreso del padre) con una malla mucho más fina. La cota es <b>óptima</b>: el mismo Tarjan (1979) mostró que ningún algoritmo de este estilo en el modelo de punteros puede hacerlo mejor que <span class="math">\Omega(m\,\alpha(m, n))</span>, y Fredman y Saks (1989) probaron la misma cota inferior para todo algoritmo en el modelo de sondas de celdas.</p></div></section>
+<section><h2>Amortizado no es promedio: la diferencia con el análisis de caso medio</h2><div class="prose"><p>Se confunden fácilmente, y no son lo mismo.</p><ul><li>El <b>análisis de caso medio</b> (<i>average-case analysis</i>) promedia el costo de <b>una</b> operación sobre una distribución de las <b>entradas</b>. Su garantía es probabilística y depende de un supuesto: que las entradas se parecen a la distribución. Un adversario que elige las entradas puede romperla.</li><li>El <b>análisis amortizado</b> promedia el costo de <b>una secuencia</b> en el <b>peor caso</b>. No supone ninguna distribución ni usa probabilidad: es una cota determinista que vale para cada secuencia posible, incluida la peor.</li><li>Las dos se mezclan en el <b>costo amortizado esperado</b> de un algoritmo aleatorizado (el hashing cuckoo del <a href="03-hashing-avanzado.html">capítulo 3</a>): promedia sobre secuencias y, además, sobre las monedas del algoritmo.</li></ul><p>Una consecuencia práctica: amortizado <span class="math">O(1)</span> no es <span class="math">O(1)</span> por operación. Con el arreglo dinámico, la inserción 9 sigue costando 9: un sistema que necesite responder siempre en el mismo plazo (un controlador en tiempo real, un servidor con latencias de cola exigentes) no puede aceptar la pausa. Se resuelve <b>desamortizando</b>, es decir, repartiendo el trabajo caro entre las operaciones siguientes. Redis lo hace con su tabla hash: al agrandarla no copia todo de golpe, sino que va moviendo unos cuantos cubos en cada operación mientras convive con la tabla vieja (<i>incremental rehashing</i>). El costo total no cambia, pero ya no hay una operación que bloquee a todas las demás.</p><p>Otra advertencia: la cota amortizada supone que la estructura <b>se usa en secuencia</b>. Si se pudiera volver varias veces a un estado ya caro (una estructura persistente, que conserva las versiones anteriores), el adversario repetiría la operación cara desde ese mismo estado y el ahorro que el análisis suponía no se acumula. Por eso las estructuras persistentes del <a href="04-estructuras-de-datos-avanzadas.html">capítulo 4</a> necesitan otros argumentos.</p></div><div class="ml"><b>En la práctica</b><p>Cada lenguaje resolvió la disyuntiva del factor de crecimiento a su manera. La lista de <b>CPython</b> crece solo un 12,5 % más un colchón (la capacidad que pide es <span class="math">(n + n/8 + 6)</span> redondeada hacia abajo a un múltiplo de 4), de modo que en la versión 3.12 la capacidad pasa por 0, 4, 8, 16, 24, 32, 40, 52, 64, 76…: prefiere gastar menos memoria, a costa de copiar más seguido y de una cota amortizada mayor (alrededor de 10 por <code>append</code>). <code>ArrayList</code> de <b>Java</b> crece un 50 % (<span class="math">g = 1{,}5</span>, cota 4) y <code>std::vector</code> de C++ crece según la implementación de la biblioteca estándar: las bibliotecas de GCC (<i>GNU Compiler Collection</i>) y de LLVM (<i>Low Level Virtual Machine</i>) duplican; la de Visual C++ multiplica por 1,5. Los <i>slices</i> de <b>Go</b> duplicaban en capacidades pequeñas y crecían cerca de un 25 % en las grandes, con un salto brusco en medio; desde la versión 1.18 las notas de versión dicen que la fórmula cambió para evitar esas transiciones bruscas, y el factor baja de forma gradual de 2 hacia 1,25 a partir de unos 256 elementos. La unión-búsqueda con compresión de caminos y unión por tamaño (una variante de la de rango, con el tamaño del árbol en lugar de su rango) es la que trae, por ejemplo, la clase <code>UnionFind</code> de NetworkX.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Mide el costo de una secuencia: arreglo dinámico, contador binario y unión-búsqueda</h3></div><p>Vas a correr los experimentos del capítulo: el costo de las 16 primeras inserciones, el promedio con distintos factores de crecimiento, el contador, las cuatro combinaciones de heurísticas de la unión-búsqueda y la capacidad real de una lista de Python. Usa la carpeta <code>avanzados</code> y el <code>biblioteca.py</code> de la primera práctica, con el entorno virtual activado. Solo usa la biblioteca estándar.</p><p>Guarda este programa como <code>amortizado.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""amortizado.py: el costo de una secuencia de operaciones (capítulo 1).</span>
+<span class="ln"></span>
+<span class="ln">Cuatro experimentos: el arreglo dinámico con distintos factores de crecimiento, el contador</span>
+<span class="ln">binario, unión-búsqueda con y sin las dos heurísticas, y la lista de Python (cuándo pide memoria).</span>
+<span class="ln">Uso: python amortizado.py</span>
+<span class="ln">"""</span>
+<span class="ln">import struct</span>
+<span class="ln">import sys</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import azar</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def arreglo_dinamico(n, factor=2.0, inicial=1):</span>
+<span class="ln">    """Costo de cada una de las n inserciones: escribir cuesta 1 y copiar cada elemento, 1."""</span>
+<span class="ln">    cap, tam, costos = inicial, 0, []</span>
+<span class="ln">    for _ in range(n):</span>
+<span class="ln">        costo = 1</span>
+<span class="ln">        if tam == cap:                       # lleno: pedir más espacio y copiar</span>
+<span class="ln">            costo += tam</span>
+<span class="ln">            cap = max(cap + 1, int(cap * factor))</span>
+<span class="ln">        tam += 1</span>
+<span class="ln">        costos.append(costo)</span>
+<span class="ln">    return costos</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def contador_binario(n):</span>
+<span class="ln">    """Bits que se voltean en cada incremento de un contador binario que parte de 0."""</span>
+<span class="ln">    x, volteos = 0, []</span>
+<span class="ln">    for _ in range(n):</span>
+<span class="ln">        v, y = 1, x</span>
+<span class="ln">        while y &amp; 1:                         # los unos del final pasan a cero</span>
+<span class="ln">            y &gt;&gt;= 1</span>
+<span class="ln">            v += 1</span>
+<span class="ln">        x += 1</span>
+<span class="ln">        volteos.append(v)</span>
+<span class="ln">    return volteos</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">class UnionBusqueda:</span>
+<span class="ln">    """Bosque de conjuntos disjuntos con unión por rango y compresión de caminos opcionales."""</span>
+<span class="ln"></span>
+<span class="ln">    def __init__(self, n, rango=True, compresion=True):</span>
+<span class="ln">        self.padre = list(range(n + 1))      # los elementos son 1..n</span>
+<span class="ln">        self.rango = [0] * (n + 1)</span>
+<span class="ln">        self.usa_rango, self.usa_compresion = rango, compresion</span>
+<span class="ln">        self.pasos = 0                       # aristas recorridas en todas las búsquedas</span>
+<span class="ln"></span>
+<span class="ln">    def buscar(self, x):</span>
+<span class="ln">        camino = [x]</span>
+<span class="ln">        while self.padre[camino[-1]] != camino[-1]:</span>
+<span class="ln">            camino.append(self.padre[camino[-1]])</span>
+<span class="ln">            self.pasos += 1</span>
+<span class="ln">        raiz = camino[-1]</span>
+<span class="ln">        if self.usa_compresion:</span>
+<span class="ln">            for y in camino:</span>
+<span class="ln">                self.padre[y] = raiz</span>
+<span class="ln">        return raiz</span>
+<span class="ln"></span>
+<span class="ln">    def unir(self, a, b):</span>
+<span class="ln">        ra, rb = self.buscar(a), self.buscar(b)</span>
+<span class="ln">        if ra == rb:</span>
+<span class="ln">            return</span>
+<span class="ln">        if self.usa_rango:</span>
+<span class="ln">            if self.rango[ra] &lt; self.rango[rb]:</span>
+<span class="ln">                ra, rb = rb, ra</span>
+<span class="ln">            self.padre[rb] = ra</span>
+<span class="ln">            if self.rango[ra] == self.rango[rb]:</span>
+<span class="ln">                self.rango[ra] += 1</span>
+<span class="ln">        else:</span>
+<span class="ln">            self.padre[ra] = rb              # sin rango: la raíz de a cuelga de la de b</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def capacidades_de_lista(n=70):</span>
+<span class="ln">    """Capacidad de una lista de Python tras cada append (se deduce de sys.getsizeof)."""</span>
+<span class="ln">    ptr = struct.calcsize("P")</span>
+<span class="ln">    base = sys.getsizeof([])</span>
+<span class="ln">    lista, caps = [], []</span>
+<span class="ln">    for i in range(n):</span>
+<span class="ln">        lista.append(i)</span>
+<span class="ln">        cap = (sys.getsizeof(lista) - base) // ptr</span>
+<span class="ln">        if not caps or cap != caps[-1][1]:</span>
+<span class="ln">            caps.append((len(lista), cap))</span>
+<span class="ln">    return caps</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">if __name__ == "__main__":</span>
+<span class="ln">    print("== Arreglo dinámico: 16 inserciones con factor 2 ==")</span>
+<span class="ln">    costos = arreglo_dinamico(16, 2)</span>
+<span class="ln">    print("costos:", *costos, "| total", sum(costos), "| 3n =", 3 * 16)</span>
+<span class="ln"></span>
+<span class="ln">    print("\n== Costo total por inserción, según el factor de crecimiento ==")</span>
+<span class="ln">    for factor in (1.25, 1.5, 2, 4):</span>
+<span class="ln">        n = 10_000</span>
+<span class="ln">        total = sum(arreglo_dinamico(n, factor))</span>
+<span class="ln">        cota = (2 * factor - 1) / (factor - 1)</span>
+<span class="ln">        print(f"factor {factor:&lt;4}: {total / n:5.2f} por inserción (cota {cota:.2f})")</span>
+<span class="ln">    for n in (100, 1000, 10_000):</span>
+<span class="ln">        costos = arreglo_dinamico(n, 1)      # factor 1: crece de a 1 (el mínimo del algoritmo)</span>
+<span class="ln">        print(f"crecer de a 1 (n = {n}): {sum(costos) / n:.1f} por inserción: crece con n")</span>
+<span class="ln"></span>
+<span class="ln">    print("\n== Contador binario: 16 incrementos ==")</span>
+<span class="ln">    v = contador_binario(16)</span>
+<span class="ln">    print("bits volteados:", *v, "| total", sum(v), "| cota 2n =", 2 * 16)</span>
+<span class="ln"></span>
+<span class="ln">    print("\n== Unión-búsqueda: diez ediciones, secuencia en cadena unir(1, k) y cuatro búsquedas ==")</span>
+<span class="ln">    for rango in (False, True):</span>
+<span class="ln">        for compresion in (False, True):</span>
+<span class="ln">            uf = UnionBusqueda(10, rango, compresion)</span>
+<span class="ln">            for k in range(2, 11):</span>
+<span class="ln">                uf.unir(1, k)</span>
+<span class="ln">            for x in (1, 1, 1, 2):</span>
+<span class="ln">                uf.buscar(x)</span>
+<span class="ln">            print(f"rango={rango!s:&lt;5} compresión={compresion!s:&lt;5}: {uf.pasos} aristas recorridas")</span>
+<span class="ln"></span>
+<span class="ln">    print("\n== Unión-búsqueda con 100.000 operaciones al azar sobre 10.000 elementos ==")</span>
+<span class="ln">    for rango in (False, True):</span>
+<span class="ln">        for compresion in (False, True):</span>
+<span class="ln">            r = azar(42)</span>
+<span class="ln">            uf = UnionBusqueda(10_000, rango, compresion)</span>
+<span class="ln">            for _ in range(100_000):</span>
+<span class="ln">                a, b = 1 + int(r() * 10_000), 1 + int(r() * 10_000)</span>
+<span class="ln">                uf.unir(a, b) if r() &lt; 0.5 else uf.buscar(a)</span>
+<span class="ln">            print(f"rango={rango!s:&lt;5} compresión={compresion!s:&lt;5}: {uf.pasos / 100_000:.2f} aristas por operación")</span>
+<span class="ln"></span>
+<span class="ln">    print("\n== Capacidad de una lista de Python (cambia al hacer append) ==")</span>
+<span class="ln">    print("(largo, capacidad):", capacidades_de_lista())</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 126 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y ejecútalo (tarda unos segundos):</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>py amortizado.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 amortizado.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> las 16 inserciones cuestan <code>1 2 3 1 5 1 1 1 9 1 1 1 1 1 1 1</code>, total <b>31</b> (menos que 48). Con 10.000 inserciones los promedios son 2,64 (factor 2), 3,43 (1,5), 5,15 (1,25) y 1,55 (4): todos bajo su cota <span class="math">(2g-1)/(g-1)</span>, que son 3, 4, 6 y 2,33; con crecimiento de a 1 el promedio es <span class="math">n/2</span> y no se acota (50,5 con 100 inserciones; 5.000,5 con 10.000). El contador voltea 31 bits en 16 incrementos (menos que <span class="math">2n = 32</span>). En la cadena, las aristas recorridas son <b>71, 27, 1 y 1</b> (sin nada, solo compresión, solo rango, las dos); con operaciones al azar, la unión sin heurísticas pasa de 1.400 aristas por operación y las dos juntas bajan a 1,39. La lista de Python pide memoria en los largos 1, 5, 9, 17, 25, 33, 41, 53 y 65 (capacidades 4, 8, 16, 24, 32, 40, 52, 64, 76 en una instalación de 64 bits con Python 3.12; otra versión puede mostrar otros números). El tamaño de sus saltos, cercano a 1,125, es la disyuntiva de CPython.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p><b>Algunas operaciones caras pagan por muchas baratas: lo que importa es el costo total de la secuencia.</b> El análisis amortizado acota ese total con el método agregado (se suma todo y se divide), el contable (cada operación cobra una cuota y guarda crédito) o el del potencial (el crédito es una función del estado, con <span class="math">\hat{c} = c + \Delta\Phi</span>). Con esas herramientas el arreglo que se duplica cuesta 3 por inserción, el contador y la pila 2 por operación, y la unión-búsqueda con las dos heurísticas <span class="math">O(\log^* n)</span> por operación (Tarjan afina esa cota a <span class="math">\alpha(n)</span>). No es un promedio probabilístico: es una garantía determinista para cada secuencia.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Un arreglo dinámico que triplica su capacidad al llenarse, ¿qué costo amortizado por inserción garantiza el método agregado?</summary><p>Con <span class="math">g = 3</span> la cota es <span class="math">(2g - 1)/(g - 1) = 5/2 = 2{,}5</span>: las copias suman a lo más <span class="math">n \cdot 3/2 = 1{,}5n</span> y las escrituras <span class="math">n</span>. El análisis es el mismo que con <span class="math">g = 2</span>.</p></details><details><summary>Con el potencial <span class="math">\Phi = 2t - c + 1</span>, ¿cuánto vale <span class="math">\Phi</span> justo antes y justo después de la inserción 17 (el arreglo tiene capacidad 16 y está lleno)? ¿Cuál es el costo amortizado?</summary><p>Antes <span class="math">\Phi = 2 \cdot 16 - 16 + 1 = 17</span>; después <span class="math">t = 17</span>, <span class="math">c = 32</span> y <span class="math">\Phi = 2 \cdot 17 - 32 + 1 = 3</span>. El costo real es 17 y <span class="math">\hat{c} = 17 + (3 - 17) = 3</span>.</p></details><details><summary>Un contador binario de 8 bits se incrementa 100 veces desde cero. ¿Cuántos volteos hay a lo más? ¿Y exactamente?</summary><p>A lo más <span class="math">2 \cdot 100 = 200</span>. Exactamente, el bit <span class="math">i</span> se voltea <span class="math">\lfloor 100/2^i \rfloor</span> veces: <span class="math">100 + 50 + 25 + 12 + 6 + 3 + 1 + 0 = 197</span>.</p></details><details><summary>La pila con <code>vaciar(k)</code> tiene un costo real de 1.000 en una operación. ¿Contradice el costo amortizado de 2?</summary><p>No. El costo amortizado promedia sobre la secuencia: para vaciar 1.000 elementos hubo antes 1.000 <code>apilar</code>, que ya cobraron 2 cada una y dejaron esa cantidad de crédito en el potencial. El total de <span class="math">n</span> operaciones sigue sin pasar de <span class="math">2n</span>.</p></details><details><summary>¿Por qué la unión por rango sola da <span class="math">O(\log n)</span> por operación y no mejor?</summary><p>Porque la altura puede llegar a <span class="math">\lfloor \log_2 n \rfloor</span> (con árboles que se unen siempre de rango igual) y una búsqueda del nodo más profundo recorre toda esa altura una y otra vez si no hay compresión.</p></details><details><summary>Alternar <code>incrementar</code> y <code>decrementar</code> en un contador de <span class="math">k</span> bits en el borde <span class="math">2^{k-1}</span>, ¿rompe la cota de 2 por operación? ¿Por qué?</summary><p>Sí: cada paso voltea <span class="math">k</span> bits y el costo total es <span class="math">nk</span>. El potencial «número de unos» no cubre el decremento, que puede pasar los unos de 1 a <span class="math">k-1</span> (de <span class="math">2^{k-1}</span> a <span class="math">2^{k-1}-1</span>).</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>Al crecer, <code>realloc</code> a veces no copia nada. ¿Cuándo puede una biblioteca ampliar un bloque de memoria sin mover los datos, y cómo cambia eso el análisis del arreglo dinámico?<small>Pista: busca «realloc in-place expansion mremap».</small></li><li>El <b>arreglo redimensionable</b> de Brodnik, Carlsson, Demaine, Munro y Sedgewick (1999) usa solo <span class="math">O(\sqrt{n})</span> de memoria desperdiciada. ¿Cómo la logra y qué sacrifica?<small>Pista: busca «resizable arrays in optimal time and space Brodnik».</small></li><li>La <b>función de Ackermann</b> crece más que cualquier función recursiva primitiva. ¿Cómo se define <span class="math">A_k(j)</span> y por qué su inversa <span class="math">\alpha(n)</span> es la correcta para describir la unión-búsqueda?<small>Pista: busca «Ackermann function inverse alpha union-find».</small></li><li>Una tabla que crece al llenarse y también se encoge al vaciarse, ¿por qué rompe la cota amortizada si se reduce a la mitad apenas queda a la mitad de su capacidad, y qué umbral de reducción la salva?<small>Pista: busca «dynamic array shrinking threshold amortized table expansion contraction».</small></li><li>Overmars y van Leeuwen (1981) propusieron la <b>reconstrucción global</b> para convertir cotas amortizadas en cotas de peor caso. ¿Cómo funciona y qué estructuras dejan de ser amortizadas con ella?<small>Pista: busca «Overmars global rebuilding worst-case dynamic data structures».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://web.stanford.edu/class/cs166/lectures/" target="_blank" rel="noopener">Stanford CS166 (<i>Computer Science 166</i>), «Data Structures» <small>notas de clase sobre análisis amortizado, uniones y estructuras avanzadas, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Amortized_analysis" target="_blank" rel="noopener">Amortized analysis (Wikipedia) <small>los tres métodos con más ejemplos, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Disjoint-set_data_structure" target="_blank" rel="noopener">Disjoint-set data structure (Wikipedia) <small>historia, código y el análisis con la inversa de Ackermann, en inglés</small></a><a class="vid" href="https://github.com/python/cpython/blob/main/Objects/listobject.c" target="_blank" rel="noopener">Python: la implementación de las listas (<code>listobject.c</code>) <small>el código fuente real, con el comentario sobre el patrón de crecimiento, en inglés</small></a><a class="vid" href="https://ocw.mit.edu/courses/6-046j-design-and-analysis-of-algorithms-spring-2015/" target="_blank" rel="noopener">MIT OpenCourseWare 6.046J, «Design and Analysis of Algorithms» <small>las clases de análisis amortizado y de unión-búsqueda, del programa de cursos abiertos (<i>OpenCourseWare</i>) del MIT, gratuitas y en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="01-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function entero(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+// Arreglo dinámico (capacidad inicial 1; copiar 1, escribir 1). Multiplicativo o aditivo.
+function arreglo(n,modo,g,k){
+  var cap=1,tam=0,total=0,costos=[],i,c;
+  for(i=0;i<n;i++){
+    c=1;
+    if(tam===cap){c+=tam;cap=modo==='mul'?Math.max(cap+1,Math.floor(cap*g)):cap+k;}
+    tam++;total+=c;costos.push(c);
+  }
+  return {costos:costos,total:total};
+}
+var mostrados=null,timer=null;
+function el(n,a,t,pad){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;pad.appendChild(e);return e;}
+function leer(){
+  var modo=$('#a1l1-modo').value,v=+$('#a1l1-g').value,n=+$('#a1l1-n').value;
+  return {modo:modo,g:modo==='mul'?v:null,k:modo==='sum'?Math.round(v):null,n:n};
+}
+function pinta(){
+  var p=leer(),sum=p.modo==='sum';
+  var gl=$('#a1l1-gl'),g=$('#a1l1-g');
+  if(sum){gl.textContent='Constante k que se suma';g.min=1;g.max=50;g.step=1;if(+g.value>50)g.value=10;}
+  else{gl.textContent='Factor de crecimiento g';g.min=1.25;g.max=4;g.step=0.05;}
+  var v=+g.value;
+  $('#a1l1-go').textContent=sum?String(Math.round(v)):f(v,2);
+  $('#a1l1-no').textContent=p.n;
+  p={modo:p.modo,g:sum?null:v,k:sum?Math.round(v):null,n:+$('#a1l1-n').value};
+  var r=arreglo(p.n,p.modo,p.g,p.k),costos=r.costos;
+  if(mostrados===null||mostrados>p.n)mostrados=p.n;
+  var m=mostrados,tot=0,i,mx=0;
+  var svg=$('#a1l1-svg');svg.textContent='';
+  var X0=48,X1=626;
+  var maxc=Math.max.apply(null,costos);
+  var acum=[];for(i=0;i<p.n;i++){tot+=costos[i];acum.push(tot);}
+  var cotaK=sum?null:(2*p.g-1)/(p.g-1);
+  var topeAc=Math.max(r.total,cotaK?cotaK*p.n:0)*1.05;
+  // gráfica de arriba: costos
+  var Y0=190,Y1=22,ys=function(c){return Y0-c/maxc*(Y0-Y1);},bw=(X1-X0)/p.n;
+  el('line',{x1:X0,y1:Y0,x2:X1,y2:Y0,stroke:'var(--ink)'},undefined,svg);
+  [0,Math.round(maxc/2),maxc].forEach(function(c){el('line',{x1:X0,y1:ys(c),x2:X1,y2:ys(c),stroke:'var(--line)'},undefined,svg);el('text',{x:X0-5,y:ys(c)+4,'text-anchor':'end','font-size':10.5,fill:'var(--muted)'},entero(c),svg);});
+  el('text',{x:X0,y:12,'font-size':11,fill:'var(--muted)'},'costo de la inserción número i',svg);
+  for(i=0;i<m;i++){
+    var alto=costos[i]/maxc*(Y0-Y1);
+    el('rect',{x:X0+i*bw+Math.min(1,bw*0.15),y:Y0-alto,width:Math.max(1,bw-Math.min(2,bw*0.3)),height:alto,fill:costos[i]>1?'var(--warm)':'var(--accent)',opacity:costos[i]>1?1:0.55},undefined,svg);
+    if(costos[i]>1)mx=Math.max(mx,costos[i]);
+  }
+  if(m>0&&mx===0)mx=1;
+  // gráfica de abajo: acumulado
+  var B0=395,B1=240,yb=function(c){return B0-c/topeAc*(B0-B1);},xb=function(i){return X0+i/p.n*(X1-X0);};
+  el('line',{x1:X0,y1:B0,x2:X1,y2:B0,stroke:'var(--ink)'},undefined,svg);
+  el('line',{x1:X0,y1:B1,x2:X0,y2:B0,stroke:'var(--ink)'},undefined,svg);
+  [0,.5,1].forEach(function(q){var c=q*topeAc;el('text',{x:X0-5,y:yb(c)+4,'text-anchor':'end','font-size':10.5,fill:'var(--muted)'},entero(c),svg);el('line',{x1:X0,y1:yb(c),x2:X1,y2:yb(c),stroke:'var(--line)'},undefined,svg);});
+  el('text',{x:X0,y:B1-8,'font-size':11,fill:'var(--muted)'},'costo total acumulado después de i inserciones',svg);
+  el('text',{x:X0,y:B0+16,'font-size':10.5,fill:'var(--muted)'},'0',svg);
+  el('text',{x:X1,y:B0+16,'text-anchor':'end','font-size':10.5,fill:'var(--muted)'},'n = '+p.n,svg);
+  if(cotaK){
+    el('line',{x1:xb(0),y1:yb(0),x2:xb(p.n),y2:yb(cotaK*p.n),stroke:'var(--good)','stroke-width':2,'stroke-dasharray':'6 4'},undefined,svg);
+    el('text',{x:X1,y:yb(cotaK*p.n)-6,'text-anchor':'end','font-size':11,fill:'var(--good)','font-weight':700},'cota: '+f(cotaK,2)+' · i',svg);
+  }
+  var d='M'+xb(0).toFixed(1)+' '+yb(0).toFixed(1);
+  for(i=1;i<=m;i++)d+=' L'+xb(i).toFixed(1)+' '+yb(acum[i-1]).toFixed(1);
+  el('path',{d:d,fill:'none',stroke:'var(--accent)','stroke-width':2.6},undefined,svg);
+  if(m>0)el('circle',{cx:xb(m),cy:yb(acum[m-1]),r:5,fill:'var(--warm)',stroke:'var(--paper)','stroke-width':2},undefined,svg);
+  var totm=m>0?acum[m-1]:0;
+  $('#a1l1-tot').textContent=entero(totm);
+  $('#a1l1-prom').textContent=m>0?f(totm/m,2):'—';
+  $('#a1l1-cota').textContent=cotaK?f(cotaK,2):'no hay';
+  $('#a1l1-max').textContent=m>0?entero(Math.max.apply(null,costos.slice(0,m))):'—';
+  var out=$('#a1l1-out');out.textContent='';var s=document.createElement('span');
+  var txt;
+  if(sum){
+    txt='Sumando '+p.k+' a la capacidad, después de '+m+' inserciones el costo total es '+entero(totm)+', un promedio de '+f(totm/Math.max(1,m),2)+' por inserción. Mira el promedio al subir n: crece sin parar (la parte de copiar suma del orden de n²/(2·'+p.k+')). No hay una constante que lo acote, a diferencia de multiplicar.';
+  }else{
+    txt='Con factor g = '+f(p.g,2)+' y '+m+' inserciones el costo total es '+entero(totm)+' (promedio '+f(totm/Math.max(1,m),2)+' por inserción). La cota teórica es (2g − 1)/(g − 1) = '+f(cotaK,2)+'. '+
+      (m===p.n&&p.n===16&&p.g===2?'Son los 31 del capítulo: menos de 3·16 = 48. ':'')+
+      (p.g<1.5?'Un factor cercano a 1 copia casi en cada inserción: la cota sube sin límite cuando g baja a 1. ':p.g>=3?'Un factor grande copia poco, pero deja más memoria vacía. ':'')+
+      'La inserción más cara cuesta '+entero(Math.max.apply(null,costos.slice(0,Math.max(1,m))))+', y aun así el promedio no pasa de la cota.';
+  }
+  s.textContent=txt;out.appendChild(s);
+}
+function parar(){if(timer){clearInterval(timer);timer=null;}$('#a1l1-play').textContent='Iniciar';$('#a1l1-play').setAttribute('aria-pressed','false');}
+function avanza(){
+  var n=+$('#a1l1-n').value;
+  if(mostrados===null||mostrados>=n){mostrados=0;}
+  mostrados++;pinta();
+  if(mostrados>=n)parar();
+}
+$('#a1l1-paso').addEventListener('click',function(){parar();avanza();});
+$('#a1l1-play').addEventListener('click',function(){
+  if(timer){parar();return;}
+  var n=+$('#a1l1-n').value;
+  if(mostrados===null||mostrados>=n)mostrados=0;
+  $('#a1l1-play').textContent='Pausa';$('#a1l1-play').setAttribute('aria-pressed','true');
+  timer=setInterval(function(){avanza();},Math.max(20,Math.min(220,3000/n)));
+});
+$('#a1l1-fin').addEventListener('click',function(){parar();mostrados=+$('#a1l1-n').value;pinta();});
+$('#a1l1-rs').addEventListener('click',function(){parar();mostrados=0;pinta();});
+$('#a1l1-modo').addEventListener('change',function(){
+  var g=$('#a1l1-g');
+  if(this.value==='sum'){g.min=1;g.max=50;g.step=1;g.value=10;}else{g.min=1.25;g.max=4;g.step=0.05;g.value=2;}
+});
+['#a1l1-g','#a1l1-n','#a1l1-modo'].forEach(function(id){
+  $(id).addEventListener('input',function(){parar();mostrados=null;pinta();});
+  $(id).addEventListener('change',function(){parar();mostrados=null;pinta();});
+});
+pinta();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="01-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t,pad){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;pad.appendChild(e);return e;}
+var ops=[],presetOps=[],presetPos=0;
+function N(){return +$('#a1l2-n').value;}
+// Ejecuta una lista de operaciones con una configuración; devuelve el estado final.
+function correr(lista,rango,comp,n){
+  var par=[],rk=[],i,pasos=0,ultimo=[];
+  for(i=0;i<=n;i++){par.push(i);rk.push(0);}
+  function buscar(x){
+    var camino=[x],r=x;
+    while(par[r]!==r){r=par[r];camino.push(r);pasos++;}
+    if(comp)for(var j=0;j<camino.length;j++)par[camino[j]]=r;
+    ultimo=camino;
+    return r;
+  }
+  lista.forEach(function(op){
+    if(op[0]==='U'){
+      var ra=buscar(op[1]),c1=ultimo,rb=buscar(op[2]),c2=ultimo;
+      ultimo=c1.concat(c2);
+      if(ra===rb)return;
+      if(rango){
+        if(rk[ra]<rk[rb]){var t=ra;ra=rb;rb=t;}
+        par[rb]=ra;
+        if(rk[ra]===rk[rb])rk[ra]++;
+      }else par[ra]=rb;
+    }else buscar(op[1]);
+  });
+  return {par:par,rk:rk,pasos:pasos,ultimo:ultimo};
+}
+function altura(par,n){
+  var mx=0,x,h;
+  for(var i=1;i<=n;i++){x=i;h=0;while(par[x]!==x){x=par[x];h++;}if(h>mx)mx=h;}
+  return mx;
+}
+function layout(par,n){
+  var hijos={},raices=[],i;
+  for(i=1;i<=n;i++){if(par[i]===i)raices.push(i);else(hijos[par[i]]=hijos[par[i]]||[]).push(i);}
+  var pos={},nextX=0,prof=0;
+  function ancho(v){var h=hijos[v]||[];if(!h.length)return 1;var s=0;h.forEach(function(c){s+=ancho(c);});return s;}
+  function colocar(v,x0,d){
+    var h=hijos[v]||[];prof=Math.max(prof,d);
+    if(!h.length){pos[v]=[x0+0.5,d];return 1;}
+    var x=x0;h.forEach(function(c){x+=colocar(c,x,d+1);});
+    pos[v]=[(x0+x)/2,d];return x-x0;
+  }
+  var x=0;raices.forEach(function(r){x+=colocar(r,x,0)+0.35;});
+  return {pos:pos,ancho:x,prof:prof};
+}
+function pinta(){
+  var n=N(),rango=$('#a1l2-rango').checked,comp=$('#a1l2-comp').checked;
+  var est=correr(ops,rango,comp,n);
+  var L=layout(est.par,n);
+  var unidad=Math.min(48,600/Math.max(L.ancho,1));
+  var W=Math.max(320,L.ancho*unidad+50),paso=Math.min(62,Math.max(34,330/Math.max(L.prof,1))),H=Math.max(150,L.prof*paso+70);
+  var svg=$('#a1l2-svg');svg.textContent='';svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  var off=(W-L.ancho*unidad)/2;
+  var enCamino={};
+  for(var j=0;j<est.ultimo.length;j++)enCamino[est.ultimo[j]]=true;
+  var xy=function(v){return [off+L.pos[v][0]*unidad,30+L.pos[v][1]*paso];};
+  for(var i=1;i<=n;i++){
+    if(est.par[i]!==i){
+      var a=xy(i),b=xy(est.par[i]),d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;
+      el('line',{x1:a[0]+ux*16,y1:a[1]+uy*16,x2:b[0]-ux*17,y2:b[1]-uy*17,stroke:enCamino[i]&&enCamino[est.par[i]]?'var(--warm)':'var(--accent)','stroke-width':2},undefined,svg);
+      var ang=Math.atan2(b[1]-a[1],b[0]-a[0]),tx=b[0]-ux*17,ty=b[1]-uy*17;
+      el('path',{d:'M'+tx+' '+ty+' L'+(tx-8*Math.cos(ang-0.4))+' '+(ty-8*Math.sin(ang-0.4))+' L'+(tx-8*Math.cos(ang+0.4))+' '+(ty-8*Math.sin(ang+0.4))+'Z',fill:enCamino[i]&&enCamino[est.par[i]]?'var(--warm)':'var(--accent)'},undefined,svg);
+    }
+  }
+  for(i=1;i<=n;i++){
+    var p=xy(i),esRaiz=est.par[i]===i;
+    el('circle',{cx:p[0],cy:p[1],r:15,fill:enCamino[i]?'var(--warm-soft)':esRaiz?'var(--accent-soft)':'var(--card)',stroke:enCamino[i]?'var(--warm)':esRaiz?'var(--accent)':'var(--line)','stroke-width':1.6},undefined,svg);
+    el('text',{x:p[0],y:p[1]+4,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'var(--ink)'},String(i),svg);
+    if(esRaiz&&rango)el('text',{x:p[0]+19,y:p[1]-12,'font-size':10,fill:'var(--accent)','font-weight':700},'r'+est.rk[i],svg);
+  }
+  $('#a1l2-reg').textContent=ops.length?ops.map(function(o){return (o[0]==='U'?'unir('+o[1]+','+o[2]+')':'buscar('+o[1]+')');}).join(' · '):'Aún no hay operaciones: elige a y b y pulsa unir, o usa una secuencia de ejemplo.';
+  // tabla de las cuatro configuraciones
+  var tb=$('#a1l2-tbl');tb.textContent='';
+  var hr=document.createElement('tr');['configuración','aristas','altura'].forEach(function(x){var th=document.createElement('th');th.textContent=x;hr.appendChild(th);});tb.appendChild(hr);
+  var res={};
+  [[false,false,'sin nada'],[false,true,'solo compresión'],[true,false,'solo rango'],[true,true,'rango y compresión']].forEach(function(c){
+    var e=correr(ops,c[0],c[1],n),tr=document.createElement('tr');
+    if(c[0]===rango&&c[1]===comp)tr.className='sel';
+    [c[2],e.pasos,altura(e.par,n)].forEach(function(x){var td=document.createElement('td');td.textContent=x;tr.appendChild(td);});
+    tb.appendChild(tr);res[c[0]+''+c[1]]=e;
+  });
+  var cota=Math.floor(Math.log(n)/Math.LN2),h=altura(est.par,n);
+  var out=$('#a1l2-out');out.textContent='';var sp=document.createElement('span');
+  var txt='Tras '+ops.length+(ops.length===1?' operación: ':' operaciones: ')+est.pasos+(est.pasos===1?' arista recorrida':' aristas recorridas')+' en total y altura máxima '+h+'. ';
+  if(rango)txt+='Con unión por rango la altura no puede pasar de ⌊log₂ '+n+'⌋ = '+cota+(h<=cota?' (se cumple). ':' (¡no debería pasar!). ');
+  else txt+='Sin rango no hay cota para la altura: una cadena de '+n+' nodos tiene altura '+(n-1)+'. ';
+  txt+=(comp?'La compresión deja cada nodo del camino buscado a una arista de la raíz. ':'Sin compresión, buscar el mismo nodo cuesta siempre lo mismo. ');
+  txt+='Con las dos, Tarjan demostró O(α(n)) por operación, en la práctica menos de 5 para cualquier n posible.';
+  sp.textContent=txt;out.appendChild(sp);
+}
+function llenarSelects(){
+  var n=N(),sa=$('#a1l2-a'),sb=$('#a1l2-b'),va=sa.value||'1',vb=sb.value||'2';
+  sa.textContent='';sb.textContent='';
+  for(var i=1;i<=n;i++){var o=document.createElement('option');o.value=i;o.textContent=i;sa.appendChild(o);var o2=document.createElement('option');o2.value=i;o2.textContent=i;sb.appendChild(o2);}
+  sa.value=Math.min(+va,n);sb.value=Math.min(+vb,n);
+}
+function reiniciar(){ops=[];presetOps=[];presetPos=0;pinta();}
+$('#a1l2-unir').addEventListener('click',function(){ops.push(['U',+$('#a1l2-a').value,+$('#a1l2-b').value]);pinta();});
+$('#a1l2-buscar').addEventListener('click',function(){ops.push(['F',+$('#a1l2-a').value]);pinta();});
+var MIXTA=[['U',1,2],['U',3,4],['U',1,3],['U',5,6],['U',7,8],['U',5,7],['U',1,5],['U',9,10],['U',1,9],['F',8],['F',10],['F',8]];
+var CADENA=[];for(var k=2;k<=10;k++)CADENA.push(['U',1,k]);CADENA.push(['F',1],['F',1],['F',1],['F',2]);
+$('#a1l2-pmix').addEventListener('click',function(){
+  if(presetOps.__n!=='mixta'){ops=[];presetOps=MIXTA.slice();presetOps.__n='mixta';presetPos=0;$('#a1l2-n').value=10;llenarSelects();}
+  if(presetPos>=presetOps.length){ops=[];presetPos=0;}
+  if(presetPos<presetOps.length){ops.push(presetOps[presetPos]);presetPos++;}
+  pinta();
+});
+$('#a1l2-pcad').addEventListener('click',function(){
+  if(presetOps.__n!=='cadena'){ops=[];presetOps=CADENA.slice();presetOps.__n='cadena';presetPos=0;$('#a1l2-n').value=10;llenarSelects();}
+  if(presetPos>=presetOps.length){ops=[];presetPos=0;}
+  if(presetPos<presetOps.length){ops.push(presetOps[presetPos]);presetPos++;}
+  pinta();
+});
+$('#a1l2-rs').addEventListener('click',reiniciar);
+$('#a1l2-n').addEventListener('change',function(){llenarSelects();reiniciar();});
+$('#a1l2-rango').addEventListener('change',pinta);
+$('#a1l2-comp').addEventListener('change',pinta);
+llenarSelects();
+// cuadro inicial: la secuencia mixta ya ejecutada hasta el final
+presetOps=MIXTA.slice();presetOps.__n='mixta';ops=MIXTA.slice();presetPos=MIXTA.length;
+pinta();
+})();
+</script>
+</body>
+</html>

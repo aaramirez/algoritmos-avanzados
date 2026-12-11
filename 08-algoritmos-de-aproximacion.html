@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aproximación · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="algoritmos-de-aproximacion">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 08 DE 11</span><h1>Algoritmos de aproximación</h1><p class="lede">Biblioteca Ejemplo necesita decidir qué colecciones guardar en un servidor de caché con poco espacio, qué barrios cubrir con puntos de retiro y en qué orden visitar sus sedes. Son problemas NP-difíciles: no se conoce un algoritmo rápido que dé siempre el óptimo. Este capítulo muestra la alternativa con garantía: respuestas que se calculan en tiempo polinomial y de las que se demuestra que nunca quedan a más de un factor conocido del óptimo, aunque el óptimo no se conozca.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>El factor de aproximación: una garantía, no una heurística</h2><div class="prose"><p>Muchos problemas de la biblioteca son de la clase <b>NP</b> (<i>nondeterministic polynomial time</i>, tiempo polinomial no determinista: sus soluciones se verifican rápido) y <b>NP-difíciles</b> (<i>NP-hard</i>, al menos tan difíciles como todos los de esa clase): elegir el menor conjunto de servidores que cubra todos los libros, recorrer las sedes por el camino más corto, llenar el servidor de caché con lo más consultado. Su definición formal (y por qué se cree que no tienen algoritmo rápido y exacto) está en <a href="https://aaramirez.github.io/teoria-de-la-computacion/12-np-completitud.html" target="_blank" rel="noopener">Teoría de la computación, capítulos 11 y 12</a>. Quedan tres caminos: resolver exacto instancias chicas (ramificación y poda, <a href="https://aaramirez.github.io/algoritmos/14-problemas-dificiles.html" target="_blank" rel="noopener">capítulo 14 de Algoritmos</a>), usar una <b>heurística</b> (un método que suele andar bien y no promete nada; las metaheurísticas están en <a href="https://aaramirez.github.io/investigacion-de-operaciones/13-heuristicas-y-metaheuristicas.html" target="_blank" rel="noopener">Investigación de operaciones, capítulo 13</a>, y allá remiten aquí para las garantías), o un <b>algoritmo de aproximación</b> (<i>approximation algorithm</i>): tiempo polinomial y una promesa demostrada.</p><p>Para un problema de minimización, un algoritmo es una <b><span class="math">\alpha</span>-aproximación</b> (<i><span class="math">\alpha</span>-approximation</i>) si en toda instancia devuelve una solución de costo <span class="math">A \le \alpha \cdot \text{OPT}</span>, con <span class="math">\alpha \ge 1</span> el <b>factor de aproximación</b> (<i>approximation ratio</i>). Para maximización, <span class="math">A \ge \text{OPT}/\alpha</span>. «Toda instancia» es lo que separa la garantía de la heurística: no es un promedio ni una observación, es el peor caso.</p><p>¿Cómo se demuestra algo sobre el óptimo si no se sabe calcularlo? Con una <b>cota inferior</b> <span class="math">L</span> que sí se calcula: se prueba <span class="math">L \le \text{OPT}</span> y <span class="math">A \le \alpha L</span>, y entonces <span class="math">A \le \alpha\,\text{OPT}</span>. Casi todos los algoritmos de este capítulo son una instancia de ese esquema, y las cotas vienen de la misma familia: el tamaño de un emparejamiento, el costo de un árbol generador, el valor de una relajación lineal o de su dual (el <a href="07-programacion-lineal-como-herramienta.html">capítulo 7</a> las dejó listas).</p></div><figure class="fig fig-esquema" id="08-diagrama-1"><div class="lienzo"><svg viewBox="0 0 860 340" style="min-width:860px" role="img" aria-label="La garantía de un algoritmo de aproximación en una recta. De izquierda a derecha: la cota inferior L, que sí se puede calcular; el óptimo OPT, que no se conoce; la solución A del algoritmo; y alfa por L. Se cumple L menor o igual a OPT, OPT menor o igual a A y A menor o igual a alfa por L, así que A es a lo más alfa por OPT sin haber calculado nunca OPT." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f81-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f81-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f81-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f81-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">UNA GARANTÍA SIN CONOCER EL ÓPTIMO: SE ACORRALA ENTRE DOS COSAS CALCULABLES</text>
+<line x1="40" y1="160" x2="820" y2="160" style="stroke:var(--ink);stroke-width:2"/>
+<circle cx="120" cy="160" r="10" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="120" y="138" class="t t-b" text-anchor="middle">L</text>
+<text x="120" y="192" class="t t-s t-b" text-anchor="middle">cota inferior</text>
+<text x="120" y="208" class="t t-s t-m" text-anchor="middle">se calcula</text>
+<circle cx="360" cy="160" r="10" style="fill:var(--card);stroke:var(--muted);stroke-width:1.6;stroke-dasharray:3 3"/>
+<text x="360" y="138" class="t t-b" text-anchor="middle">OPT</text>
+<text x="360" y="192" class="t t-s t-b" text-anchor="middle">el óptimo</text>
+<text x="360" y="208" class="t t-s t-m" text-anchor="middle">NO se conoce (NP-difícil)</text>
+<circle cx="560" cy="160" r="10" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="560" y="138" class="t t-b" text-anchor="middle">A</text>
+<text x="560" y="192" class="t t-s t-b" text-anchor="middle">lo que devuelve</text>
+<text x="560" y="208" class="t t-s t-m" text-anchor="middle">el algoritmo</text>
+<circle cx="740" cy="160" r="10" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="740" y="138" class="t t-b" text-anchor="middle">α·L</text>
+<text x="740" y="192" class="t t-s t-b" text-anchor="middle">la cota de la garantía</text>
+<text x="740" y="208" class="t t-s t-m" text-anchor="middle">se calcula</text>
+<path d="M120 112 Q240 70 360 112" fill="none" style="stroke:var(--good);stroke-width:1.4"/>
+<text x="240" y="84" class="t t-s t-mono" text-anchor="middle">L ≤ OPT</text>
+<path d="M360 112 Q460 70 560 112" fill="none" style="stroke:var(--muted);stroke-width:1.4"/>
+<text x="460" y="84" class="t t-s t-mono" text-anchor="middle">OPT ≤ A (es un mínimo)</text>
+<path d="M560 112 Q650 70 740 112" fill="none" style="stroke:var(--warm);stroke-width:1.4"/>
+<text x="650" y="84" class="t t-s t-mono" text-anchor="middle">A ≤ α·L (se demuestra)</text>
+<rect x="60" y="246" width="740" height="70" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="76" y="270" class="t t-s t-mono" text-anchor="start">Resultado:  A ≤ α·L ≤ α·OPT.   Ejemplos de L: tamaño de un emparejamiento (cobertura de vértices),</text>
+<text x="76" y="288" class="t t-s t-mono" text-anchor="start">costo de un árbol generador mínimo (viajero), valor de una solución dual o de la relajación lineal.</text>
+<text x="76" y="306" class="t t-s t-m" text-anchor="start">Minimizar: A ≥ OPT. Maximizar: se invierte, A ≥ OPT/α.</text>
+</svg></div><figcaption><b>Una garantía sin conocer el óptimo.</b> La cota inferior <span class="math">L</span> y la cota <span class="math">\alpha L</span> se calculan; el óptimo queda atrapado entre <span class="math">L</span> y lo que devuelve el algoritmo. Si se demuestra <span class="math">L \le \text{OPT} \le A \le \alpha L</span>, entonces <span class="math">A \le \alpha\,\text{OPT}</span>.</figcaption></figure><div class="prose"><p>Hay familias de menor a mayor aproximabilidad. Un <b>PTAS</b> (<i>polynomial-time approximation scheme</i>, esquema de aproximación de tiempo polinomial) da, para cada <span class="math">\varepsilon &gt; 0</span> fijo, una <span class="math">(1+\varepsilon)</span>-aproximación en tiempo polinomial en el tamaño de la entrada (el exponente puede depender de <span class="math">\varepsilon</span>). Un <b>FPTAS</b> (<i>fully polynomial-time approximation scheme</i>) exige además que el tiempo sea polinomial también en <span class="math">1/\varepsilon</span>. Entre un extremo y el otro está lo que se verá: factores constantes (2, <span class="math">3/2</span>), factores que crecen como <span class="math">\ln n</span>, y problemas sin ninguna garantía constante.</p></div></section>
+<section><h2>Cobertura de vértices: la 2-aproximación por emparejamiento maximal</h2><div class="prose"><p>El problema de la cobertura de vértices (un conjunto de barrios tal que cada avenida tenga un extremo en él) es NP-difícil y aparece en el capítulo 7, donde se vio su programa entero. Un algoritmo de una línea da una 2-aproximación: tomar un <b>emparejamiento maximal</b> (<i>maximal matching</i>: un conjunto de avenidas sin barrios repetidos al que no se le puede agregar ninguna más, que se obtiene recorriendo las avenidas y tomando las que no tocan una ya tomada) y declarar en la cobertura <b>los dos extremos de cada avenida del emparejamiento</b>.</p></div><div class="enunciado enunciado-teorema" id="a8-vc"><p class="enunciado-t"><b>Teorema 8.1</b> <span class="nombre">(la cobertura por emparejamiento maximal es una 2-aproximación)</span></p><p>Si <span class="math">M</span> es un emparejamiento maximal, el conjunto <span class="math">A</span> de los extremos de sus aristas es una cobertura de vértices y <span class="math">|A| \le 2\,\text{OPT}</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a8-vc">Teorema 8.1</a></summary><p><i>Es una cobertura.</i> Si una arista <span class="math">\{u,v\}</span> no tuviera ningún extremo en <span class="math">A</span>, ni <span class="math">u</span> ni <span class="math">v</span> estarían en una arista de <span class="math">M</span>, y <span class="math">M \cup \{\{u,v\}\}</span> sería un emparejamiento mayor: contradice que <span class="math">M</span> sea maximal. <i>Factor 2.</i> Las aristas de <span class="math">M</span> no comparten extremos, así que cualquier cobertura necesita un vértice distinto por cada una: <span class="math">\text{OPT} \ge |M|</span>. Y <span class="math">|A| = 2|M|</span>. Entonces <span class="math">|A| = 2|M| \le 2\,\text{OPT}</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>En la ciudad de Biblioteca Ejemplo, recorriendo las avenidas en el orden de <code>AVENIDAS</code> en <code>biblioteca.py</code> (<code>C–P</code>, <code>C–M</code>, <code>C–V</code>, <code>C–D</code>, <code>P–M</code>, <code>P–B</code>, <code>M–V</code>, …), el emparejamiento maximal toma <code>C–P</code>, <code>M–V</code>, <code>D–E</code> y <code>R–B</code>, que cubren los ocho barrios: <span class="math">|A| = 8</span>. La cobertura mínima, <code>{C, P, V, R, E}</code>, tiene 5. La razón es <span class="math">8/5 = 1{,}6 \le 2</span>. La cota inferior <span class="math">|M| = 4</span> se calculó sin saber el óptimo, y por eso se sabe que se está a lo más al doble.</p></div><figure class="fig fig-esquema" id="08-diagrama-2"><div class="lienzo"><svg viewBox="0 0 800 480" style="min-width:800px" role="img" aria-label="La 2-aproximación de la cobertura de vértices en la ciudad. El emparejamiento maximal toma las avenidas C–P, M–V, D–E y R–B, sin barrios repetidos. Se declaran en la cobertura los dos extremos de cada una, los ocho barrios. La cobertura mínima real tiene 5 barrios, C, P, V, R y E, marcados con anillo verde. Como las cuatro avenidas del emparejamiento no comparten barrios, cualquier cobertura necesita al menos 4 barrios, uno por avenida: 8 es a lo más 2 por 4." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f82-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f82-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f82-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f82-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL EMPAREJAMIENTO MAXIMAL: 4 AVENIDAS, 8 BARRIOS, ÓPTIMO ≥ 4</text>
+<line x1="153.5" y1="238.5" x2="115.5" y2="86.5" style="stroke:var(--warm);stroke-width:3"/>
+<text x="134.5" y="166.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">3</text>
+<line x1="153.5" y1="238.5" x2="305.5" y2="143.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="229.5" y="195" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">2</text>
+<line x1="153.5" y1="238.5" x2="305.5" y2="295.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="229.5" y="271" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">4</text>
+<line x1="153.5" y1="238.5" x2="191.5" y2="390.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="172.5" y="318.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">5</text>
+<line x1="115.5" y1="86.5" x2="305.5" y2="143.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="210.5" y="119" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">4</text>
+<line x1="115.5" y1="86.5" x2="609.5" y2="86.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="362.5" y="90.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">6</text>
+<line x1="305.5" y1="143.5" x2="305.5" y2="295.5" style="stroke:var(--warm);stroke-width:3"/>
+<text x="305.5" y="223.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">3</text>
+<line x1="305.5" y1="295.5" x2="191.5" y2="390.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="248.5" y="347" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">2</text>
+<line x1="305.5" y1="295.5" x2="476.5" y2="219.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="391" y="261.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">4</text>
+<line x1="191.5" y1="390.5" x2="495.5" y2="390.5" style="stroke:var(--warm);stroke-width:3"/>
+<text x="343.5" y="394.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">3</text>
+<line x1="476.5" y1="219.5" x2="495.5" y2="390.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="486" y="309" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">5</text>
+<line x1="476.5" y1="219.5" x2="609.5" y2="86.5" style="stroke:var(--warm);stroke-width:3"/>
+<text x="543" y="157" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">2</text>
+<line x1="495.5" y1="390.5" x2="609.5" y2="86.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="552.5" y="242.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">6</text>
+<line x1="305.5" y1="143.5" x2="476.5" y2="219.5" style="stroke:var(--muted);stroke-width:1.0"/>
+<text x="391" y="185.5" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">7</text>
+<circle cx="115.5" cy="86.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="115.5" y="91" class="t t-b" text-anchor="middle">P</text>
+<circle cx="305.5" cy="143.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="305.5" y="148" class="t t-b" text-anchor="middle">M</text>
+<circle cx="609.5" cy="86.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="609.5" y="91" class="t t-b" text-anchor="middle">B</text>
+<circle cx="476.5" cy="219.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="476.5" y="224" class="t t-b" text-anchor="middle">R</text>
+<circle cx="153.5" cy="238.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="153.5" y="243" class="t t-b" text-anchor="middle">C</text>
+<circle cx="305.5" cy="295.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="305.5" y="300" class="t t-b" text-anchor="middle">V</text>
+<circle cx="191.5" cy="390.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="191.5" y="395" class="t t-b" text-anchor="middle">D</text>
+<circle cx="495.5" cy="390.5" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="495.5" y="395" class="t t-b" text-anchor="middle">E</text>
+<circle cx="153.5" cy="238.5" r="23" style="fill:none;stroke:var(--good);stroke-width:2.4"/>
+<circle cx="115.5" cy="86.5" r="23" style="fill:none;stroke:var(--good);stroke-width:2.4"/>
+<circle cx="305.5" cy="295.5" r="23" style="fill:none;stroke:var(--good);stroke-width:2.4"/>
+<circle cx="476.5" cy="219.5" r="23" style="fill:none;stroke:var(--good);stroke-width:2.4"/>
+<circle cx="495.5" cy="390.5" r="23" style="fill:none;stroke:var(--good);stroke-width:2.4"/>
+<rect x="30" y="424" width="740" height="50" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="44" y="442" class="t t-s t-mono" text-anchor="start">naranja: emparejamiento y los 8 barrios declarados · anillo verde: cobertura mínima {C, P, V, R, E}</text>
+<text x="44" y="462" class="t t-s t-mono" text-anchor="start">razón 8 / 5 = 1,6 ≤ 2. Cota: OPT ≥ 4 (el emparejamiento) y A = 2·4 = 8.</text>
+</svg></div><figcaption><b>El emparejamiento maximal en la ciudad.</b> Las cuatro avenidas en naranja no comparten barrios; sus ocho extremos son la cobertura que se devuelve. El óptimo (anillos verdes) tiene 5. Cualquier cobertura necesita al menos 4, uno por avenida del emparejamiento.</figcaption></figure><div class="prose"><p>¿Se puede mejorar el 2? Es un factor ajustado para este algoritmo: en el grafo bipartito completo <span class="math">K_{n,n}</span> el emparejamiento maximal es perfecto (toma los <span class="math">2n</span> vértices) y el óptimo es <span class="math">n</span>. Y nadie sabe hacerlo mejor en general: la última sección cuenta por qué se sospecha que 2 es lo mejor posible. El <a href="11-complejidad-parametrizada.html">capítulo 11</a> ataca el mismo problema de otra manera, con un parámetro <span class="math">k</span> pequeño y tiempo exacto.</p></div></section>
+<section><h2>Cobertura de conjuntos: el voraz y su factor ln n</h2><div class="prose"><p>En la <b>cobertura de conjuntos</b> (<i>set cover</i>) hay un universo de <span class="math">n</span> elementos y una colección de subconjuntos; se pide la menor cantidad de subconjuntos cuya unión sea el universo. La cobertura de vértices es el caso en que cada elemento (avenida) está en exactamente dos conjuntos (los de sus extremos). El algoritmo natural es <b>voraz</b> (<i>greedy</i>): mientras queden elementos sin cubrir, tomar el conjunto que cubre <b>más elementos nuevos</b>. (<a href="https://aaramirez.github.io/algoritmos/11-algoritmos-voraces.html" target="_blank" rel="noopener">Algoritmos voraces</a> explica la técnica.)</p></div><div class="enunciado enunciado-teorema" id="a8-sc"><p class="enunciado-t"><b>Teorema 8.2</b> <span class="nombre">(el voraz da <span class="math">H_d \le 1 + \ln n</span> veces el óptimo)</span></p><p>Sea <span class="math">d</span> el tamaño del mayor conjunto y <span class="math">H_d = 1 + \tfrac12 + \dots + \tfrac1d</span>. El voraz usa a lo más <span class="math">H_d \cdot \text{OPT}</span> conjuntos, y <span class="math">H_d \le 1 + \ln n</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a8-sc">Teorema 8.2</a></summary><p><b>Argumento de precios.</b> Cuando el voraz elige un conjunto que cubre <span class="math">k</span> elementos nuevos, le cobra a cada uno de ellos <span class="math">1/k</span>. El costo total (la cantidad de conjuntos elegidos) es la suma de los precios de todos los elementos.</p><p>Sea <span class="math">S^*</span> un conjunto de un óptimo con <span class="math">m \le d</span> elementos, y ordénalos según el momento en que el voraz los cubre (en caso de empate, como sea). Considera el elemento <span class="math">e</span> que ocupa el lugar <span class="math">j</span> desde el final (el último es <span class="math">j = 1</span>). Cuando el voraz lo cubre, ya sobreviven sin cubrir al menos <span class="math">j</span> elementos de <span class="math">S^*</span> (el propio <span class="math">e</span> y los que se cubren después), así que <span class="math">S^*</span> habría cubierto al menos <span class="math">j</span> elementos nuevos. Como el voraz elige el que cubre más, su elección cubre al menos <span class="math">j</span>, y <span class="math">e</span> paga a lo más <span class="math">1/j</span>. Sumando sobre <span class="math">S^*</span>:</p><div class="math-display">\sum_{e \in S^*} \text{precio}(e) \le \tfrac1m + \tfrac1{m-1} + \dots + \tfrac11 = H_m \le H_d.</div><p>Todo elemento está en al menos un conjunto del óptimo, así que</p><div class="math-display">\text{conjuntos del voraz} = \sum_{e} \text{precio}(e) \le \sum_{S^* \in \text{OPT}} \sum_{e \in S^*} \text{precio}(e) \le |\text{OPT}| \cdot H_d.</div><p>Por último, <span class="math">H_d \le 1 + \ln d \le 1 + \ln n</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>¿Es ajustado? Sí, y el peor caso se arma a mano. Se toman dos filas de elementos, divididas en bloques de <span class="math">2, 4, 8, \dots, 2^k</span> columnas. Los conjuntos <span class="math">S_1</span> y <span class="math">S_2</span> son las dos filas completas: el óptimo usa 2. Pero se agregan conjuntos <span class="math">T_i</span> que cubren el bloque <span class="math">i</span> en las dos filas, de tamaño <span class="math">2 \cdot 2^i</span>. El voraz prefiere <span class="math">T_k</span> (el más grande), luego <span class="math">T_{k-1}</span>, y así hasta <span class="math">T_1</span>: usa <span class="math">k</span> conjuntos. Con <span class="math">n = 2(2^{k+1} - 2)</span> elementos, la razón es <span class="math">k/2 \approx \tfrac12 \log_2 n</span>: crece con <span class="math">n</span>, como promete <span class="math">H_n</span>.</p></div><figure class="fig fig-esquema" id="08-diagrama-3"><div class="lienzo"><svg viewBox="0 0 800 400" style="min-width:800px" role="img" aria-label="El peor caso del voraz para la cobertura de conjuntos. Dos filas de 14 elementos, divididas en bloques de 2, 4 y 8 columnas. Los conjuntos S1 y S2 son las filas completas y cubren todo con 2 conjuntos. Los conjuntos T1, T2 y T3 son las columnas de cada bloque, con 4, 8 y 16 elementos. El voraz toma primero T3, que cubre 16, luego T2 con 8 y luego T1 con 4: usa 3 conjuntos contra 2 del óptimo, y con bloques de 2, 4, 8, hasta 2 elevado a k, usa k contra 2." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f83-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f83-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f83-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f83-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL VORAZ SE DEJA ENGAÑAR POR LOS CONJUNTOS GRANDES</text>
+<rect x="43" y="110" width="72" height="140" rx="12" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6;stroke-dasharray:6 4;opacity:.85"/>
+<text x="79" y="102" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">T1 (4): 3.º</text>
+<rect x="119" y="110" width="148" height="140" rx="12" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6;stroke-dasharray:6 4;opacity:.85"/>
+<text x="193" y="102" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">T2 (8): 2.º</text>
+<rect x="271" y="110" width="300" height="140" rx="12" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6;stroke-dasharray:6 4;opacity:.85"/>
+<text x="421" y="102" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">T3 (16): 1.º</text>
+<rect x="38" y="136" width="538" height="28" rx="14" style="fill:none;stroke:var(--accent);stroke-width:2.2"/>
+<text x="608" y="155" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">S1 (14)</text>
+<circle cx="60" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="98" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="136" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="174" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="212" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="250" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="288" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="326" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="364" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="402" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="440" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="478" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="516" cy="150" r="7" style="fill:var(--ink)"/>
+<circle cx="554" cy="150" r="7" style="fill:var(--ink)"/>
+<rect x="38" y="196" width="538" height="28" rx="14" style="fill:none;stroke:var(--accent);stroke-width:2.2"/>
+<text x="608" y="215" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">S2 (14)</text>
+<circle cx="60" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="98" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="136" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="174" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="212" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="250" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="288" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="326" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="364" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="402" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="440" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="478" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="516" cy="210" r="7" style="fill:var(--ink)"/>
+<circle cx="554" cy="210" r="7" style="fill:var(--ink)"/>
+<rect x="30" y="292" width="740" height="90" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="44" y="314" class="t t-s t-mono" text-anchor="start">Entre paréntesis, los elementos de cada T; luego, su turno en el voraz. Óptimo: {S1, S2}; voraz: {T3, T2, T1}.</text>
+<text x="44" y="334" class="t t-s t-mono" text-anchor="start">Con k bloques (2, 4, …, 2^k columnas) el voraz usa k conjuntos contra 2, con n = 2·(2^(k+1) − 2) elementos.</text>
+<text x="44" y="354" class="t t-s t-mono" text-anchor="start">k = 3: n = 28, razón 1,5 · k = 8: n = 1.020, razón 4. La razón crece como (log2 n) / 2; H_n ≈ ln n la acota.</text>
+</svg></div><figcaption><b>El peor caso del voraz.</b> Las dos filas son el óptimo (azul, 2 conjuntos). Las columnas dobles (naranja) son más grandes que cada fila, así que el voraz las toma primero: <span class="math">T_3</span>, <span class="math">T_2</span>, <span class="math">T_1</span>. Con <span class="math">k</span> bloques, <span class="math">k</span> conjuntos contra 2.</figcaption></figure><div class="lab" id="08-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Cobertura de conjuntos: el voraz contra el óptimo en instancias al azar y el peor caso armado a mano</h3></div><p class="hint">Primero el peor caso: con el deslizador de bloques <span class="math">k</span>, mira cómo el voraz (colores) cubre las dos filas con <span class="math">k</span> conjuntos en vez de 2, y compara la razón con la cota <span class="math">H_d</span>. Luego pasa a «Una instancia al azar»: ajusta elementos, conjuntos y densidad, deja correr el voraz paso a paso y mira cuántos conjuntos usa contra el óptimo exacto (calculado por fuerza bruta). «Probar 300 instancias» repite el experimento y reporta la razón media y la peor: casi siempre queda en 1 o poco más, muy lejos de la cota.</p><style>
+[id="08-lab-1"] .a8l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="08-lab-1"] .a8l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="08-lab-1"] svg.a8l1-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="08-lab-1"] .a8l1-lis{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0}
+[id="08-lab-1"] .a8l1-lis span{font:600 .72rem var(--f-mono);padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:var(--paper)}
+[id="08-lab-1"] .a8l1-opc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px 14px}
+[id="08-lab-1"] .a8l1-opc label{display:grid;gap:4px;font:600 .82rem var(--f-display);color:var(--muted)}
+</style>
+<div class="a8l1-opc">
+  <label>Instancia
+    <select id="a8l1-modo">
+      <option value="malo" selected>El peor caso armado a mano</option>
+      <option value="azar">Una instancia al azar</option>
+    </select>
+  </label>
+  <label id="a8l1-lk">Bloques k del peor caso: <output id="a8l1-ko">3</output>
+    <input type="range" id="a8l1-k" min="2" max="6" step="1" value="3"></label>
+  <label class="a8l1-az">Elementos n: <output id="a8l1-no">20</output>
+    <input type="range" id="a8l1-n" min="10" max="30" step="1" value="20"></label>
+  <label class="a8l1-az">Conjuntos m: <output id="a8l1-mo">12</output>
+    <input type="range" id="a8l1-m" min="6" max="16" step="1" value="12"></label>
+  <label class="a8l1-az">Densidad: <output id="a8l1-po">0,25</output>
+    <input type="range" id="a8l1-p" min="10" max="50" step="5" value="25"></label>
+</div>
+<div class="btns" role="group" aria-label="Control del voraz">
+  <button type="button" class="primary" id="a8l1-paso">Paso</button>
+  <button type="button" id="a8l1-play" aria-pressed="false">Iniciar</button>
+  <button type="button" id="a8l1-rs">Reiniciar</button>
+  <button type="button" id="a8l1-sem" class="a8l1-az">Otra semilla</button>
+  <button type="button" id="a8l1-est" class="a8l1-az">Probar 300 instancias</button>
+</div>
+<div class="a8l1-caja"><span class="a8l1-rot">Cada punto es un elemento; el color es el conjunto que lo cubrió primero en el voraz</span>
+  <svg class="a8l1-svg" id="a8l1-svg" viewBox="0 0 640 230" role="img" aria-label="Elementos coloreados según el conjunto que el voraz eligió para cubrirlos"></svg>
+  <div class="a8l1-lis" id="a8l1-lis" aria-label="Conjuntos elegidos por el voraz"></div></div>
+<div class="readout texto" id="a8l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El voraz elige en cada paso el conjunto que cubre más elementos nuevos. Su garantía es H<sub>d</sub> ≈ ln d veces el óptimo, con d el tamaño del mayor conjunto. En el peor caso armado a mano el óptimo son dos filas, pero el voraz se deja seducir por las columnas grandes y usa k. En instancias al azar casi nunca se acerca a la cota: la cota es para el peor caso, no para el caso típico.</p></div><div class="prose"><p>Lo mejor que se puede esperar es esto: más adelante se verá que, salvo que <span class="math">\text{P} = \text{NP}</span>, ningún algoritmo polinomial hace mucho mejor que <span class="math">\ln n</span> en el peor caso. El voraz, tan simple, es esencialmente óptimo.</p></div></section>
+<section><h2>El viajero métrico: el árbol de expansión duplicado y Christofides</h2><div class="prose"><p>En el <b>problema del viajero</b> (<i>traveling salesman problem</i>, TSP) hay <span class="math">n</span> ciudades con distancias entre cada par y se pide el recorrido cerrado más corto que pasa por todas una vez. Sin supuestos, no se puede aproximar con ningún factor: <b>si P ≠ NP, no existe una <span class="math">\rho</span>-aproximación polinomial para ningún <span class="math">\rho</span> constante.</b> La razón es una reducción. Dado un grafo <span class="math">G</span> de <span class="math">n</span> vértices, se arma un TSP donde las aristas de <span class="math">G</span> cuestan 1 y las que no están en <span class="math">G</span> cuestan <span class="math">\rho n + 1</span>. Si <span class="math">G</span> tiene un ciclo hamiltoniano, el óptimo es <span class="math">n</span>. Si no, cualquier recorrido usa alguna arista falsa y cuesta más de <span class="math">\rho n</span>. Una <span class="math">\rho</span>-aproximación distinguiría los dos casos, y decidir si hay ciclo hamiltoniano es NP-completo.</p><p>Esa reducción usa distancias absurdas: ir de <span class="math">a</span> a <span class="math">c</span> directo cuesta más que pasar por <span class="math">b</span>. En la vida real, y en un mapa, rige la <b>desigualdad triangular</b> (<i>triangle inequality</i>): <span class="math">d(a,c) \le d(a,b) + d(b,c)</span>. Un TSP con esa propiedad es <b>métrico</b> (<i>metric TSP</i>), y la ciudad de Biblioteca Ejemplo lo es si se toma como distancia entre dos barrios el camino más corto por avenidas (el <b>cierre métrico</b>, <i>metric closure</i>, con Floyd-Warshall). Allí sí hay garantías.</p><p><b>Árbol duplicado</b> (el «árbol de expansión duplicado» del título de la sección). Se calcula un árbol generador mínimo (<i>minimum spanning tree</i>, también llamado árbol de expansión mínimo, AGM) <span class="math">T</span> y se recorre en profundidad <i>duplicando</i> cada arista, lo que da un circuito que visita todo; se recorren los barrios en el orden de <b>preorden</b> (la primera vez que aparece cada uno), tomando <b>atajos</b> que saltan los repetidos. La desigualdad triangular garantiza que cada atajo no es más largo que lo que salta.</p></div><div class="enunciado enunciado-teorema" id="a8-doble"><p class="enunciado-t"><b>Teorema 8.3</b> <span class="nombre">(el árbol duplicado es una 2-aproximación del viajero métrico)</span></p><p>El recorrido en preorden del AGM, con atajos, cuesta a lo más <span class="math">2\,\text{OPT}</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a8-doble">Teorema 8.3</a></summary><p>Si a un recorrido óptimo se le quita una arista, queda un camino que es un árbol generador, así que <span class="math">c(T) \le \text{OPT}</span>. El circuito de dar la vuelta al árbol por ambos lados de cada arista cuesta <span class="math">2c(T)</span>, y los atajos, por la desigualdad triangular, no lo aumentan: el recorrido cuesta a lo más <span class="math">2c(T) \le 2\,\text{OPT}</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p><b>Christofides</b> (1976; Serdyukov llegó al mismo resultado de forma independiente en 1978) baja el factor a <span class="math">3/2</span> con una idea: en vez de duplicar todas las aristas del árbol, duplicar solo las necesarias. Un <b>circuito euleriano</b> (<i>Eulerian circuit</i>, que recorre cada arista exactamente una vez) exige que cada vértice tenga grado par; en el AGM los vértices de grado impar son siempre un número par. Se les agrega un <b>emparejamiento perfecto de costo mínimo</b> (<i>minimum-cost perfect matching</i>) entre ellos, que les da un grado más a cada uno. El multigrafo resultante (árbol más emparejamiento) tiene todos los grados pares, así que tiene un circuito euleriano, y con atajos se vuelve un recorrido.</p></div><div class="enunciado enunciado-teorema" id="a8-chr"><p class="enunciado-t"><b>Teorema 8.4</b> <span class="nombre">(Christofides es una 3/2-aproximación del viajero métrico)</span></p><p>El recorrido que devuelve Christofides cuesta a lo más <span class="math">\tfrac32\,\text{OPT}</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a8-chr">Teorema 8.4</a></summary><p>Ya se vio que <span class="math">c(T) \le \text{OPT}</span>. Sea <span class="math">I</span> el conjunto de vértices de grado impar de <span class="math">T</span>, con <span class="math">|I|</span> par. Toma un recorrido óptimo y salta con atajos todos los vértices que no estén en <span class="math">I</span>: queda un ciclo sobre <span class="math">I</span> de costo a lo más <span class="math">\text{OPT}</span> (por la desigualdad triangular). Un ciclo sobre un número par de vértices se parte en dos emparejamientos perfectos (alternando aristas), y el más barato de los dos cuesta a lo más <span class="math">\text{OPT}/2</span>. El emparejamiento mínimo <span class="math">M</span> cuesta entonces <span class="math">c(M) \le \text{OPT}/2</span>. El multigrafo <span class="math">T \cup M</span> cuesta <span class="math">c(T) + c(M) \le \tfrac32\,\text{OPT}</span>, tiene un circuito euleriano de ese costo, y los atajos no lo aumentan.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>En la ciudad, el AGM, que se obtiene con Prim desde <code>C</code>, mide 19 km (las avenidas <code>C–M</code>, <code>C–P</code>, <code>M–V</code>, <code>V–D</code>, <code>D–E</code>, <code>V–R</code>, <code>R–B</code>) y los barrios de grado impar son <code>P</code>, <code>V</code>, <code>E</code> y <code>B</code>. El emparejamiento mínimo une <code>P–B</code> (6) y <code>V–E</code> (5, pasando por <code>D</code>), con costo 11, menor que <span class="math">\text{OPT}/2 = 13</span>. El multigrafo (árbol más emparejamiento) mide 30 km; el recorrido final depende del orden euleriano y de los atajos: aquí 26 km con el orden dibujado y 30 km con el de <code>networkx</code>, ambos <span class="math">\le 39</span>. El recorrido óptimo es <code>C–P–B–R–E–D–V–M–C</code>, de 26 km, y el árbol duplicado con atajos también da 26 km: en esta ciudad, con el orden dibujado, los dos encuentran el óptimo.</p></div><figure class="fig fig-esquema" id="08-diagrama-4"><div class="lienzo"><svg viewBox="0 0 960 420" style="min-width:960px" role="img" aria-label="El viajero métrico en la ciudad, en tres cuadros. Primero, el árbol generador mínimo de 19 km, con los barrios de grado impar P, V, E y B marcados. Segundo, el árbol duplicado recorrido en preorden con atajos: C, M, V, D, E, R, B, P y de vuelta a C, 26 km, que es a lo más 2 por 19. Tercero, Christofides: se agrega al árbol el emparejamiento mínimo de los barrios impares, P con B y V con E, de costo 11; el ciclo resultante mide 26 km, el óptimo, y la garantía es a lo más 3/2 del óptimo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f84-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f84-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f84-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f84-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="10" y="24" class="t t-xs t-b t-m" text-anchor="start">1. ÁRBOL GENERADOR MÍNIMO: 19 km</text>
+<line x1="62" y1="132" x2="126" y2="92" style="stroke:var(--accent);stroke-width:3"/>
+<text x="94" y="116" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">2</text>
+<line x1="62" y1="132" x2="46" y2="68" style="stroke:var(--accent);stroke-width:3"/>
+<text x="54" y="104" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">3</text>
+<line x1="126" y1="92" x2="126" y2="156" style="stroke:var(--accent);stroke-width:3"/>
+<text x="126" y="128" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">3</text>
+<line x1="126" y1="156" x2="78" y2="196" style="stroke:var(--accent);stroke-width:3"/>
+<text x="102" y="180" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">2</text>
+<line x1="78" y1="196" x2="206" y2="196" style="stroke:var(--accent);stroke-width:3"/>
+<text x="142" y="200" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">3</text>
+<line x1="126" y1="156" x2="198" y2="124" style="stroke:var(--accent);stroke-width:3"/>
+<text x="162" y="144" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">4</text>
+<line x1="198" y1="124" x2="254" y2="68" style="stroke:var(--accent);stroke-width:3"/>
+<text x="226" y="100" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">2</text>
+<circle cx="46" cy="68" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="46" y="72.5" class="t t-b" text-anchor="middle">P</text>
+<circle cx="126" cy="92" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="126" y="96.5" class="t t-b" text-anchor="middle">M</text>
+<circle cx="254" cy="68" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="254" y="72.5" class="t t-b" text-anchor="middle">B</text>
+<circle cx="198" cy="124" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="198" y="128.5" class="t t-b" text-anchor="middle">R</text>
+<circle cx="62" cy="132" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="62" y="136.5" class="t t-b" text-anchor="middle">C</text>
+<circle cx="126" cy="156" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="126" y="160.5" class="t t-b" text-anchor="middle">V</text>
+<circle cx="78" cy="196" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="78" y="200.5" class="t t-b" text-anchor="middle">D</text>
+<circle cx="206" cy="196" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="206" y="200.5" class="t t-b" text-anchor="middle">E</text>
+<text x="330" y="24" class="t t-xs t-b t-m" text-anchor="start">2. ÁRBOL DUPLICADO + ATAJOS: 26 km</text>
+<circle cx="366" cy="68" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="366" y="72.5" class="t t-b" text-anchor="middle">P</text>
+<circle cx="446" cy="92" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="446" y="96.5" class="t t-b" text-anchor="middle">M</text>
+<circle cx="574" cy="68" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="574" y="72.5" class="t t-b" text-anchor="middle">B</text>
+<circle cx="518" cy="124" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="518" y="128.5" class="t t-b" text-anchor="middle">R</text>
+<circle cx="382" cy="132" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="382" y="136.5" class="t t-b" text-anchor="middle">C</text>
+<circle cx="446" cy="156" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="446" y="160.5" class="t t-b" text-anchor="middle">V</text>
+<circle cx="398" cy="196" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="398" y="200.5" class="t t-b" text-anchor="middle">D</text>
+<circle cx="526" cy="196" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="526" y="200.5" class="t t-b" text-anchor="middle">E</text>
+<line x1="391.328" y1="126.17" x2="434.976" y2="98.89" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<line x1="446" y1="103" x2="446" y2="143" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<line x1="437.55" y1="163.042" x2="407.987" y2="187.678" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<line x1="409" y1="196" x2="513" y2="196" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<line x1="524.785" y1="185.067" x2="519.436" y2="136.92" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<line x1="525.778" y1="116.222" x2="564.808" y2="77.1924" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<line x1="563" y1="68" x2="379" y2="68" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<line x1="368.668" y1="78.6716" x2="378.847" y2="119.388" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f84-w)"/>
+<text x="650" y="24" class="t t-xs t-b t-m" text-anchor="start">3. CHRISTOFIDES: 19 + 11, ATAJOS: 26 km</text>
+<line x1="702" y1="132" x2="766" y2="92" style="stroke:var(--accent);stroke-width:3"/>
+<line x1="702" y1="132" x2="686" y2="68" style="stroke:var(--accent);stroke-width:3"/>
+<line x1="766" y1="92" x2="766" y2="156" style="stroke:var(--accent);stroke-width:3"/>
+<line x1="766" y1="156" x2="718" y2="196" style="stroke:var(--accent);stroke-width:3"/>
+<line x1="718" y1="196" x2="846" y2="196" style="stroke:var(--accent);stroke-width:3"/>
+<line x1="766" y1="156" x2="838" y2="124" style="stroke:var(--accent);stroke-width:3"/>
+<line x1="838" y1="124" x2="894" y2="68" style="stroke:var(--accent);stroke-width:3"/>
+<circle cx="686" cy="68" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="686" y="72.5" class="t t-b" text-anchor="middle">P</text>
+<circle cx="766" cy="92" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="766" y="96.5" class="t t-b" text-anchor="middle">M</text>
+<circle cx="894" cy="68" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="894" y="72.5" class="t t-b" text-anchor="middle">B</text>
+<circle cx="838" cy="124" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="838" y="128.5" class="t t-b" text-anchor="middle">R</text>
+<circle cx="702" cy="132" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="702" y="136.5" class="t t-b" text-anchor="middle">C</text>
+<circle cx="766" cy="156" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="766" y="160.5" class="t t-b" text-anchor="middle">V</text>
+<circle cx="718" cy="196" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="718" y="200.5" class="t t-b" text-anchor="middle">D</text>
+<circle cx="846" cy="196" r="11" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="846" y="200.5" class="t t-b" text-anchor="middle">E</text>
+<line x1="686" y1="68" x2="894" y2="68" style="stroke:var(--warm);stroke-width:3" stroke-dasharray="5 4"/>
+<line x1="766" y1="156" x2="846" y2="196" style="stroke:var(--warm);stroke-width:3" stroke-dasharray="5 4"/>
+<text x="800" y="58" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">P–B 6</text>
+<text x="840" y="180" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">V–E 5 (por D)</text>
+<circle cx="366" cy="68" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="366" y="72.5" class="t t-b" text-anchor="middle">P</text>
+<circle cx="446" cy="92" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="446" y="96.5" class="t t-b" text-anchor="middle">M</text>
+<circle cx="574" cy="68" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="574" y="72.5" class="t t-b" text-anchor="middle">B</text>
+<circle cx="518" cy="124" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="518" y="128.5" class="t t-b" text-anchor="middle">R</text>
+<circle cx="382" cy="132" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="382" y="136.5" class="t t-b" text-anchor="middle">C</text>
+<circle cx="446" cy="156" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="446" y="160.5" class="t t-b" text-anchor="middle">V</text>
+<circle cx="398" cy="196" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="398" y="200.5" class="t t-b" text-anchor="middle">D</text>
+<circle cx="526" cy="196" r="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="526" y="200.5" class="t t-b" text-anchor="middle">E</text>
+<text x="10" y="222" class="t t-s t-mono" text-anchor="start">azul: avenidas del árbol</text>
+<text x="10" y="239" class="t t-s t-mono" text-anchor="start">naranja: barrios de grado impar</text>
+<text x="10" y="256" class="t t-s t-mono" text-anchor="start">OPT ≥ 19: un ciclo sin una</text>
+<text x="10" y="273" class="t t-s t-mono" text-anchor="start">avenida es un árbol</text>
+<text x="330" y="222" class="t t-s t-mono" text-anchor="start">C-M-V-D-E-R-B-P-C:</text>
+<text x="330" y="239" class="t t-s t-mono" text-anchor="start">2+3+2+3+5+2+6+3 = 26</text>
+<text x="330" y="256" class="t t-s t-mono" text-anchor="start">cada atajo ≤ lo que salta</text>
+<text x="330" y="273" class="t t-s t-mono" text-anchor="start">26 ≤ 2·19 = 38 ≤ 2·OPT</text>
+<text x="650" y="222" class="t t-s t-mono" text-anchor="start">emparejamiento P-B + V-E:</text>
+<text x="650" y="239" class="t t-s t-mono" text-anchor="start">6 + 5 = 11 ≤ OPT/2 = 13</text>
+<text x="650" y="256" class="t t-s t-mono" text-anchor="start">multigrafo euleriano:</text>
+<text x="650" y="273" class="t t-s t-mono" text-anchor="start">19 + 11 = 30 ≤ 1,5·OPT = 39</text>
+<rect x="10" y="290" width="940" height="110" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="24" y="312" class="t t-s" text-anchor="start">Por qué vale el factor 3/2: el árbol cuesta ≤ OPT; los barrios de grado impar son un número par; el óptimo, recorrido con atajos solo por ellos,</text>
+<text x="24" y="330" class="t t-s" text-anchor="start">da un ciclo que se parte en dos emparejamientos, y el más barato de los dos cuesta ≤ OPT / 2. Total ≤ OPT + OPT / 2.</text>
+<text x="24" y="356" class="t t-s t-m" text-anchor="start">El multigrafo mide 30 km; el recorrido final depende del orden euleriano y de los atajos: aquí 26 km con el orden dibujado</text>
+<text x="24" y="374" class="t t-s t-m" text-anchor="start">y 30 km con el de networkx, ambos ≤ 39. El laboratorio deja colocar ciudades para ver razones mayores que 1.</text>
+</svg></div><figcaption><b>El viajero métrico en la ciudad.</b> (1) El AGM de 19 km, con los barrios impares marcados. (2) El árbol duplicado, recorrido en preorden con atajos: 26 km. (3) Christofides: el AGM más el emparejamiento mínimo <code>P–B</code> y <code>V–E</code> (11 km); el multigrafo mide 30 km y el circuito euleriano, con atajos, da 26 km con el orden dibujado (30 km con el que usa <code>networkx</code>, ambos <span class="math">\le 39</span>).</figcaption></figure><div class="lab" id="08-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El viajero métrico: el recorrido de Christofides, el óptimo y la razón entre ambos en ciudades que tú colocas</h3></div><p class="hint">Primero, la ciudad de la biblioteca: el laboratorio dibuja el AGM, el árbol duplicado, Christofides y el óptimo, y la tabla compara sus longitudes con las garantías (2 y 1,5). Luego pasa a «Las que tú colocas»: pulsa el plano para agregar ciudades (hasta 12) y mira cómo cambian las razones. Con «Buscar una mala» el laboratorio prueba 300 conjuntos al azar de 9 ciudades y deja el peor para Christofides: la razón sube sobre 1, pero nunca pasa de 1,5.</p><style>
+[id="08-lab-2"] .a8l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="08-lab-2"] .a8l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="08-lab-2"] svg.a8l2-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto;touch-action:manipulation}
+[id="08-lab-2"] .a8l2-opc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px 14px;align-items:end}
+[id="08-lab-2"] .a8l2-opc label{display:grid;gap:4px;font:600 .82rem var(--f-display);color:var(--muted)}
+[id="08-lab-2"] .a8l2-ver{display:flex;flex-wrap:wrap;gap:6px 16px;font:600 .82rem var(--f-display)}
+[id="08-lab-2"] .a8l2-ver label{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+[id="08-lab-2"] .a8l2-ver i{display:inline-block;width:18px;height:4px;border-radius:2px}
+[id="08-lab-2"] .a8l2-tbl{border-collapse:collapse;font:500 .78rem var(--f-mono);width:100%;margin-top:8px}
+[id="08-lab-2"] .a8l2-tbl th,[id="08-lab-2"] .a8l2-tbl td{border:1px solid var(--line);padding:3px 6px;text-align:right}
+[id="08-lab-2"] .a8l2-tbl th{font:600 .66rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="08-lab-2"] .a8l2-tbl td:first-child,[id="08-lab-2"] .a8l2-tbl th:first-child{text-align:left}
+</style>
+<div class="a8l2-opc">
+  <label>Ciudades
+    <select id="a8l2-modo">
+      <option value="ciudad" selected>La ciudad de la biblioteca (distancias en km)</option>
+      <option value="plano">Las que tú colocas en el plano</option>
+    </select>
+  </label>
+  <div class="btns" role="group" aria-label="Edición de ciudades">
+    <button type="button" id="a8l2-azar">Ocho al azar</button>
+    <button type="button" id="a8l2-quita">Quitar la última</button>
+    <button type="button" id="a8l2-limpia">Limpiar</button>
+    <button type="button" id="a8l2-mala">Buscar una mala</button>
+    <button type="button" id="a8l2-sem">Otra semilla</button>
+  </div>
+</div>
+<div class="a8l2-ver" role="group" aria-label="Qué mostrar">
+  <label><input type="checkbox" id="a8l2-v1"><i style="background:var(--accent)"></i>árbol generador mínimo</label>
+  <label><input type="checkbox" id="a8l2-v2"><i style="background:var(--c-tra)"></i>árbol duplicado con atajos</label>
+  <label><input type="checkbox" id="a8l2-v3" checked><i style="background:var(--warm)"></i>Christofides</label>
+  <label><input type="checkbox" id="a8l2-v4" checked><i style="background:var(--good)"></i>óptimo</label>
+</div>
+<div class="a8l2-caja"><span class="a8l2-rot" id="a8l2-rot">Ciudad fija: elige «Las que tú colocas» para pulsar el plano y agregar ciudades (hasta 12)</span>
+  <svg class="a8l2-svg" id="a8l2-svg" viewBox="0 0 640 430" role="img" aria-label="Ciudades con el recorrido óptimo y el de Christofides"></svg>
+  <table class="a8l2-tbl" id="a8l2-tbl" aria-label="Longitud de cada recorrido, razón con el óptimo y garantía"></table></div>
+<div class="readout texto" id="a8l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Las distancias del plano son euclidianas (cumplen la desigualdad triangular); las de la ciudad son el cierre métrico de las avenidas. El árbol generador mínimo es una cota inferior del óptimo. Christofides promete a lo más 1,5 veces el óptimo; el árbol duplicado, a lo más 2. Con pocas ciudades, ambos suelen dar casi el óptimo: «Buscar una mala» prueba 300 conjuntos al azar y se queda con el peor para Christofides.</p></div><div class="prose"><p>Lo que se sabe hoy: el <span class="math">3/2</span> resistió casi medio siglo como el mejor factor para el viajero métrico general. En 2021 Karlin, Klein y Oveis Gharan bajaron el factor de 1,5 a <span class="math">1{,}5 - 10^{-36}</span> (una mejora minúscula), y el problema abierto de si se puede llegar a <span class="math">4/3</span> sigue sin respuesta. En el sentido contrario, existe alguna constante mayor que 1 por debajo de la cual el viajero métrico es NP-difícil de aproximar.</p></div></section>
+<section><h2>La mochila: un esquema de aproximación totalmente polinomial (FPTAS)</h2><div class="prose"><p>El servidor de caché tiene 40 GB y ocho colecciones, cada una con un tamaño en GB y las consultas por hora que atiende si se la guarda. En la <b>mochila 0-1</b> (<i>knapsack</i>) se elige un subconjunto que quepa en la capacidad y maximice el valor total. La programación dinámica clásica (<a href="https://aaramirez.github.io/algoritmos/12-programacion-dinamica.html" target="_blank" rel="noopener">Algoritmos, capítulo 12</a>) resuelve en <span class="math">O(nW)</span>, pseudopolinomial en la capacidad <span class="math">W</span>. Aquí conviene otra tabla: <span class="math">P[i][s]</span> = el menor peso con que se puede lograr valor <b>exactamente <span class="math">s</span></b> usando los primeros <span class="math">i</span> objetos. Tiene <span class="math">n \cdot \sum_i v_i</span> celdas, polinomial si los valores son pequeños y enorme si son grandes (consultas por hora en los cientos de miles).</p><p>La idea del FPTAS (Ibarra y Kim, 1975) es <b>redondear los valores hacia abajo</b> para que la tabla sea chica, a costa de un error controlado. Sea <span class="math">V = \max_i v_i</span> y <span class="math">K = \varepsilon V / n</span>. Se define <span class="math">v_i' = \lfloor v_i / K \rfloor</span>, se resuelve exactamente la mochila con los valores <span class="math">v_i'</span> (enteros pequeños) y se devuelve ese conjunto.</p></div><div class="enunciado enunciado-teorema" id="a8-fptas"><p class="enunciado-t"><b>Teorema 8.5</b> <span class="nombre">(el redondeo de valores da una <span class="math">(1-\varepsilon)</span>-aproximación en tiempo <span class="math">O(n^3/\varepsilon)</span>)</span></p><p>Sea <span class="math">S</span> el conjunto que devuelve el esquema (supón que cada objeto cabe solo en la mochila). Entonces <span class="math">v(S) \ge (1-\varepsilon)\,\text{OPT}</span>, y el tiempo es <span class="math">O(n^3/\varepsilon)</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a8-fptas">Teorema 8.5</a></summary><p>Sea <span class="math">O</span> un conjunto óptimo para los valores originales. Como <span class="math">S</span> es óptimo para los valores <span class="math">v'</span> y <span class="math">O</span> es factible,</p><div class="math-display">v(S) \ \ge\ K\,v'(S) \ \ge\ K\,v'(O) \ \ge\ \sum_{i \in O} (v_i - K) \ \ge\ v(O) - nK \ =\ \text{OPT} - \varepsilon V.</div><p>La primera desigualdad es porque <span class="math">K\,v_i' \le v_i</span>; la tercera, porque <span class="math">K\lfloor v_i/K \rfloor &gt; v_i - K</span>. Como cada objeto cabe solo, <span class="math">\text{OPT} \ge V</span>, y entonces <span class="math">\varepsilon V \le \varepsilon\,\text{OPT}</span>: <span class="math">v(S) \ge (1-\varepsilon)\,\text{OPT}</span>. <i>Tiempo:</i> cada <span class="math">v_i' \le n/\varepsilon</span>, luego <span class="math">\sum v_i' \le n^2/\varepsilon</span> y la tabla tiene <span class="math">O(n \cdot n^2/\varepsilon) = O(n^3/\varepsilon)</span> celdas.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Con las ocho colecciones y <span class="math">\varepsilon = 0{,}5</span>, <span class="math">K = 0{,}5 \cdot 260 / 8 = 16{,}25</span>: los valores 240, 130, 200, 160, 170, 110, 260 y 90 pasan a 14, 8, 12, 9, 10, 6, 16 y 5 unidades de <span class="math">K</span>. La tabla tiene <span class="math">8 \times 81 = 648</span> celdas, en vez de <span class="math">8 \times 1.360</span> sin redondear. El óptimo es 770 consultas por hora (hay dos soluciones: las colecciones 1, 3, 4, 5 o 1, 4, 6, 7), y el esquema llega a 770 con <span class="math">\varepsilon = 0{,}5</span>, <span class="math">0{,}25</span> y <span class="math">0{,}1</span>: la garantía promete mucho menos de lo que en la práctica se logra.</p></div><figure class="fig fig-comparacion" id="08-diagrama-5"><div class="lienzo"><svg viewBox="0 0 860 420" style="min-width:860px" role="img" aria-label="El esquema de aproximación de la mochila. Las ocho colecciones de la caché tienen valores 240, 130, 200, 160, 170, 110, 260 y 90 consultas por hora. Con epsilon 0,5 se elige K igual a epsilon por el valor máximo entre n, es decir 16,25, y cada valor se redondea hacia abajo a un múltiplo de K: 14, 8, 12, 9, 10, 6, 16 y 5 unidades. Cada objeto pierde menos que K, así que la solución pierde menos que n por K, que es epsilon por el valor máximo, a lo más epsilon por el óptimo. La tabla de programación dinámica tiene 8 por 81 celdas en vez de una por cada valor posible." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f85-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f85-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f85-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f85-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">REDONDEAR LOS VALORES HACIA ABAJO A MÚLTIPLOS DE K = ε·vmax / n  (ε = 0,5, K = 16,25)</text>
+<text x="20" y="66" class="t t-s t-mono" text-anchor="start">#1</text>
+<rect x="60" y="50" width="312" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="66" width="295.75" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="378" y="62" class="t t-s t-mono" text-anchor="start">240</text>
+<text x="361.75" y="75" class="t t-s t-mono t-m" text-anchor="start">14K = 227,5 · pierde 12,5</text>
+<text x="20" y="102" class="t t-s t-mono" text-anchor="start">#2</text>
+<rect x="60" y="86" width="169" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="102" width="169" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="235" y="98" class="t t-s t-mono" text-anchor="start">130</text>
+<text x="235" y="111" class="t t-s t-mono t-m" text-anchor="start">8K = 130,0 · pierde 0,0</text>
+<text x="20" y="138" class="t t-s t-mono" text-anchor="start">#3</text>
+<rect x="60" y="122" width="260" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="138" width="253.5" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="326" y="134" class="t t-s t-mono" text-anchor="start">200</text>
+<text x="319.5" y="147" class="t t-s t-mono t-m" text-anchor="start">12K = 195,0 · pierde 5,0</text>
+<text x="20" y="174" class="t t-s t-mono" text-anchor="start">#4</text>
+<rect x="60" y="158" width="208" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="174" width="190.125" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="274" y="170" class="t t-s t-mono" text-anchor="start">160</text>
+<text x="256.125" y="183" class="t t-s t-mono t-m" text-anchor="start">9K = 146,25 · pierde 13,75</text>
+<text x="20" y="210" class="t t-s t-mono" text-anchor="start">#5</text>
+<rect x="60" y="194" width="221" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="210" width="211.25" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="287" y="206" class="t t-s t-mono" text-anchor="start">170</text>
+<text x="277.25" y="219" class="t t-s t-mono t-m" text-anchor="start">10K = 162,5 · pierde 7,5</text>
+<text x="20" y="246" class="t t-s t-mono" text-anchor="start">#6</text>
+<rect x="60" y="230" width="143" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="246" width="126.75" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="209" y="242" class="t t-s t-mono" text-anchor="start">110</text>
+<text x="192.75" y="255" class="t t-s t-mono t-m" text-anchor="start">6K = 97,5 · pierde 12,5</text>
+<text x="20" y="282" class="t t-s t-mono" text-anchor="start">#7</text>
+<rect x="60" y="266" width="338" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="282" width="338" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="404" y="278" class="t t-s t-mono" text-anchor="start">260</text>
+<text x="404" y="291" class="t t-s t-mono t-m" text-anchor="start">16K = 260,0 · pierde 0,0</text>
+<text x="20" y="318" class="t t-s t-mono" text-anchor="start">#8</text>
+<rect x="60" y="302" width="117" height="14" rx="3" style="fill:var(--accent);opacity:.8"/>
+<rect x="60" y="318" width="105.625" height="10" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="183" y="314" class="t t-s t-mono" text-anchor="start">90</text>
+<text x="171.625" y="327" class="t t-s t-mono t-m" text-anchor="start">5K = 81,25 · pierde 8,75</text>
+<rect x="670" y="50" width="180" height="232" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="682" y="74" class="t t-s t-mono" text-anchor="start">azul: valor v</text>
+<text x="682" y="91" class="t t-s t-mono" text-anchor="start">naranja: v redondeado</text>
+<text x="682" y="108" class="t t-s t-mono" text-anchor="start">a múltiplo de K</text>
+<text x="682" y="125" class="t t-s t-mono" text-anchor="start"></text>
+<text x="682" y="142" class="t t-s t-mono" text-anchor="start">pérdida por objeto &lt; K</text>
+<text x="682" y="159" class="t t-s t-mono" text-anchor="start">pérdida total &lt; n·K</text>
+<text x="682" y="176" class="t t-s t-mono" text-anchor="start">= ε·vmax ≤ ε·OPT</text>
+<text x="682" y="193" class="t t-s t-mono" text-anchor="start"></text>
+<text x="682" y="210" class="t t-s t-mono" text-anchor="start">tabla: n × Σ v' celdas</text>
+<text x="682" y="227" class="t t-s t-mono" text-anchor="start">8 × 81 = 648</text>
+<text x="682" y="244" class="t t-s t-mono" text-anchor="start">sin redondear:</text>
+<text x="682" y="261" class="t t-s t-mono" text-anchor="start">8 × 1.360</text>
+<text x="20" y="354" class="t t-s t-mono" text-anchor="start">Σ v' = 14 + 8 + 12 + 9 + 10 + 6 + 16 + 5 = 80;  con ε = 0,25 la tabla pasa a 1.320 celdas y con ε = 0,1 a 3.328: el tiempo crece como 1/ε.</text>
+<text x="20" y="376" class="t t-s t-mono" text-anchor="start">En esta instancia el FPTAS encuentra 770 con los tres valores de ε, el óptimo; la garantía solo promete (1 − ε)·770.</text>
+</svg></div><figcaption><b>Redondear los valores.</b> Cada barra azul es el valor real; la naranja, el valor redondeado hacia abajo a un múltiplo de <span class="math">K = 16{,}25</span>. Se pierde menos de <span class="math">K</span> por objeto, así que menos de <span class="math">nK = \varepsilon V</span> en total. Los números redondeados son enteros chicos y la tabla se achica.</figcaption></figure><div class="lab" id="08-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La mochila con FPTAS: mueve ε y mira el tiempo de cálculo y la calidad de la solución</h3></div><p class="hint">Con la instancia de la caché (8 colecciones) o con una al azar de 25 colecciones con valores de decenas de miles, mueve <span class="math">\varepsilon</span> de 1 a 0,05. Las dos curvas muestran lo que promete el esquema: la calidad (valor sobre óptimo) nunca baja de <span class="math">1 - \varepsilon</span>, y el tamaño de la tabla crece como <span class="math">1/\varepsilon</span>. La tabla de abajo marca las colecciones elegidas y su valor redondeado, y el texto compara con las celdas que tendría la programación dinámica exacta por valores.</p><style>
+[id="08-lab-3"] .a8l3-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="08-lab-3"] .a8l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="08-lab-3"] svg.a8l3-svg{width:100%;height:auto;display:block;max-width:680px;margin:0 auto}
+[id="08-lab-3"] .a8l3-opc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px 14px;align-items:end}
+[id="08-lab-3"] .a8l3-opc label{display:grid;gap:4px;font:600 .82rem var(--f-display);color:var(--muted)}
+[id="08-lab-3"] .a8l3-opc select{width:100%;min-width:0}
+[id="08-lab-3"] .a8l3-tbl{border-collapse:collapse;font:500 .76rem var(--f-mono);width:100%;margin-top:8px}
+[id="08-lab-3"] .a8l3-tbl th,[id="08-lab-3"] .a8l3-tbl td{border:1px solid var(--line);padding:2px 6px;text-align:right}
+[id="08-lab-3"] .a8l3-tbl th{font:600 .66rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="08-lab-3"] .a8l3-tbl tr.s td{background:var(--accent-soft)}
+[id="08-lab-3"] .a8l3-tbl tr.f td{font-weight:700;color:var(--warm)}
+[id="08-lab-3"] .a8l3-sc{max-height:240px;overflow:auto}
+</style>
+<div class="a8l3-opc">
+  <label>Instancia
+    <select id="a8l3-ins">
+      <option value="cache" selected>Caché: 8 colecciones, 40 GB</option>
+      <option value="azar">Al azar: 25 colecciones</option>
+    </select>
+  </label>
+  <div class="ctl"><label for="a8l3-e">Tolerancia ε</label><output id="a8l3-eo">0,50</output>
+    <input type="range" id="a8l3-e" min="0.05" max="1" step="0.05" value="0.5"></div>
+  <div class="btns" role="group" aria-label="Acciones"><button type="button" id="a8l3-sem">Otra semilla</button></div>
+</div>
+<div class="a8l3-caja"><span class="a8l3-rot">Calidad (azul: lo que se logró; verde punteado: la promesa 1 − ε) y tamaño de la tabla, según ε</span>
+  <svg class="a8l3-svg" id="a8l3-svg" viewBox="0 0 680 250" role="img" aria-label="Calidad de la solución y celdas de la tabla de programación dinámica en función de epsilon"></svg>
+  <div class="a8l3-sc"><table class="a8l3-tbl" id="a8l3-tbl" aria-label="Colecciones elegidas por el esquema"></table></div></div>
+<div class="readout texto" id="a8l3-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El esquema redondea cada valor hacia abajo a un múltiplo de K = ε · vmax / n y resuelve la mochila exactamente con los valores redondeados, que son enteros pequeños. La tabla tiene n · (Σ v′ + 1) celdas, que crece como 1 / ε. En la instancia de la caché, 8 colecciones, los tres valores de ε del capítulo dan el óptimo; con valores grandes se ve la diferencia de tamaño con la programación dinámica exacta por valores (n · Σ v celdas).</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Ejecuta las aproximaciones sobre la ciudad con <code>networkx</code> y compáralas con el óptimo</h3></div><p>Vas a correr las garantías del capítulo sobre la ciudad de Biblioteca Ejemplo: la cobertura de vértices, el viajero métrico, el peor caso del voraz y el FPTAS de la mochila, y a ver la razón de cada uno contra el óptimo. Usa la carpeta <code>avanzados</code>, con <code>biblioteca.py</code> y su entorno virtual, que ya tiene <code>networkx</code> del capítulo 6.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>cd $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install networkx</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install networkx</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>aproximar.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""aproximar.py: algoritmos de aproximación sobre la ciudad de Biblioteca Ejemplo (capítulo 8).</span>
+<span class="ln"></span>
+<span class="ln">Cobertura de vértices (2-aproximación), viajero métrico (Christofides), cobertura de conjuntos (voraz) y</span>
+<span class="ln">mochila (FPTAS). La ciudad y sus 14 avenidas vienen de biblioteca.py.</span>
+<span class="ln"></span>
+<span class="ln">Uso: python aproximar.py      (necesita networkx y biblioteca.py en la misma carpeta)</span>
+<span class="ln">"""</span>
+<span class="ln">import itertools</span>
+<span class="ln">import math</span>
+<span class="ln"></span>
+<span class="ln">import networkx as nx</span>
+<span class="ln">from networkx.algorithms import approximation as aprox</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import AVENIDAS, BARRIOS</span>
+<span class="ln"></span>
+<span class="ln">ciudad = nx.Graph()</span>
+<span class="ln">ciudad.add_nodes_from(BARRIOS)</span>
+<span class="ln">ciudad.add_weighted_edges_from(AVENIDAS)</span>
+<span class="ln"></span>
+<span class="ln"># --- Cobertura de vértices ------------------------------------------------------------------</span>
+<span class="ln">cobertura = aprox.min_weighted_vertex_cover(ciudad)</span>
+<span class="ln">optima = min((set(s) for k in range(len(BARRIOS) + 1) for s in itertools.combinations(BARRIOS, k)</span>
+<span class="ln">              if all(u in s or v in s for u, v, _ in AVENIDAS)), key=len)</span>
+<span class="ln">print("Cobertura de vértices (networkx):", sorted(cobertura), "tamaño", len(cobertura))</span>
+<span class="ln">print("Cobertura mínima (fuerza bruta): ", sorted(optima), "tamaño", len(optima),</span>
+<span class="ln">      " razón =", len(cobertura) / len(optima), "(garantía: &lt;= 2)")</span>
+<span class="ln">emparejamiento = nx.maximal_matching(ciudad)</span>
+<span class="ln">print("Emparejamiento maximal:", sorted(tuple(sorted(e)) for e in emparejamiento),</span>
+<span class="ln">      "-&gt; cubre", 2 * len(emparejamiento), "barrios")</span>
+<span class="ln"></span>
+<span class="ln"># --- Viajero métrico -------------------------------------------------------------------------</span>
+<span class="ln"># Christofides pide el grafo completo con distancias que cumplan la desigualdad triangular:</span>
+<span class="ln"># el cierre métrico (caminos más cortos) de la ciudad.</span>
+<span class="ln">d = dict(nx.all_pairs_dijkstra_path_length(ciudad))</span>
+<span class="ln">completo = nx.Graph()</span>
+<span class="ln">for u, v in itertools.combinations(BARRIOS, 2):</span>
+<span class="ln">    completo.add_edge(u, v, weight=d[u][v])</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def largo(ciclo):</span>
+<span class="ln">    return sum(d[ciclo[i]][ciclo[(i + 1) % len(ciclo)]] for i in range(len(ciclo)))</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">ciclo = aprox.christofides(completo)[:-1]</span>
+<span class="ln">optimo = min((["C", *p] for p in itertools.permutations(BARRIOS[1:])), key=largo)</span>
+<span class="ln">print("Christofides (networkx):", "-".join(ciclo), largo(ciclo), "km")</span>
+<span class="ln">print("Óptimo (fuerza bruta):  ", "-".join(optimo), largo(optimo), "km  razón =", largo(ciclo) / largo(optimo),</span>
+<span class="ln">      "(garantía: &lt;= 1,5)")</span>
+<span class="ln">arbol = nx.minimum_spanning_tree(completo)</span>
+<span class="ln">print("Árbol generador mínimo:", arbol.size(weight="weight"), "km (cota inferior: el óptimo es al menos esto)")</span>
+<span class="ln"></span>
+<span class="ln"># --- Cobertura de conjuntos: el peor caso del voraz -------------------------------------------</span>
+<span class="ln"># Dos filas de 2 + 4 + 8 = 14 elementos. S1 y S2 son las filas (el óptimo usa 2 conjuntos);</span>
+<span class="ln"># T1, T2, T3 son columnas dobles de 2, 4 y 8 elementos de cada fila.</span>
+<span class="ln">bloques = [range(0, 2), range(2, 6), range(6, 14)]</span>
+<span class="ln">universo = {(f, j) for f in (0, 1) for j in range(14)}</span>
+<span class="ln">conjuntos = {"S1": {(0, j) for j in range(14)}, "S2": {(1, j) for j in range(14)}}</span>
+<span class="ln">for i, bl in enumerate(bloques, 1):</span>
+<span class="ln">    conjuntos[f"T{i}"] = {(f, j) for f in (0, 1) for j in bl}</span>
+<span class="ln">sin_cubrir, elegidos = set(universo), []</span>
+<span class="ln">while sin_cubrir:</span>
+<span class="ln">    mejor = max(conjuntos, key=lambda k: len(conjuntos[k] &amp; sin_cubrir))</span>
+<span class="ln">    elegidos.append(mejor)</span>
+<span class="ln">    sin_cubrir -= conjuntos[mejor]</span>
+<span class="ln">print("Voraz de conjuntos:", elegidos, "-&gt; usa", len(elegidos), "conjuntos; el óptimo usa 2 (S1 y S2)")</span>
+<span class="ln">print("Garantía H_n con n = 28:", round(sum(1 / i for i in range(1, 29)), 3), "veces el óptimo")</span>
+<span class="ln"></span>
+<span class="ln"># --- Mochila: el FPTAS ----------------------------------------------------------------------</span>
+<span class="ln">tam = [12, 7, 11, 8, 9, 6, 14, 5]</span>
+<span class="ln">valor = [240, 130, 200, 160, 170, 110, 260, 90]</span>
+<span class="ln">capacidad = 40</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def mochila_fptas(eps):</span>
+<span class="ln">    n = len(tam)</span>
+<span class="ln">    K = eps * max(valor) / n                      # escala: se pierde a lo sumo K por objeto</span>
+<span class="ln">    v = [math.floor(x / K) for x in valor]</span>
+<span class="ln">    V = sum(v)</span>
+<span class="ln">    peso = [0] + [math.inf] * V                   # peso[s]: el menor peso que da valor escalado s</span>
+<span class="ln">    elige = [[] for _ in range(V + 1)]</span>
+<span class="ln">    for i in range(n):</span>
+<span class="ln">        for s in range(V, v[i] - 1, -1):</span>
+<span class="ln">            if peso[s - v[i]] + tam[i] &lt; peso[s]:</span>
+<span class="ln">                peso[s] = peso[s - v[i]] + tam[i]</span>
+<span class="ln">                elige[s] = elige[s - v[i]] + [i]</span>
+<span class="ln">    mejor = max(s for s in range(V + 1) if peso[s] &lt;= capacidad)</span>
+<span class="ln">    return sum(valor[i] for i in elige[mejor]), [i + 1 for i in elige[mejor]], n * (V + 1)</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">for eps in (0.5, 0.25, 0.1):</span>
+<span class="ln">    total, sel, celdas = mochila_fptas(eps)</span>
+<span class="ln">    print(f"FPTAS eps = {eps}: valor {total} con las colecciones {sel}; tabla de {celdas} celdas; "</span>
+<span class="ln">          f"garantía &gt;= {(1 - eps) * 770:.0f}")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 93 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>python aproximar.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 aproximar.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> la cobertura de <code>networkx</code> (un algoritmo de «razón local», variante de la 2-aproximación) devuelve 7 barrios contra los 5 del óptimo, razón 1,4; el emparejamiento maximal cubre 8, razón 1,6: los dos dentro de la garantía de 2. Christofides devuelve en <code>networkx</code> un recorrido de <b>30 km</b> (<code>C-P-B-R-V-E-D-M</code>), contra el óptimo de 26: razón 1,154, muy por debajo de 1,5 (el tope es 39 km). El laboratorio, que recorre el circuito euleriano en otro orden, encuentra 26; las dos respuestas cumplen la garantía, y la diferencia muestra que el factor es un tope, no lo que se obtiene. El AGM mide 19 km, la cota inferior del óptimo. El voraz usa 3 conjuntos donde el óptimo usa 2, con <span class="math">H_{28} = 3{,}927</span> de tope. Y el FPTAS encuentra 770, el óptimo, con <span class="math">\varepsilon</span> = 0,5, 0,25 y 0,1, con tablas de 648, 1.320 y 3.328 celdas: cuanto más pequeño el <span class="math">\varepsilon</span>, más grande la tabla, pero la promesa (385, 578, 693) queda lejos de lo logrado.</p></div></section>
+<section><h2>Redondeo de programas lineales y el método primal-dual</h2><div class="prose"><p>El <a href="07-programacion-lineal-como-herramienta.html">capítulo 7</a> dejó una receta: formular el problema como programa entero, relajarlo a un <b>LP</b> (<i>linear program</i>, programa lineal) y usar su óptimo como cota inferior. Falta convertir la solución fraccionaria en una entera sin perder demasiado. Dos técnicas.</p><p><b>Redondeo determinista.</b> En la cobertura de vértices, el LP tiene <span class="math">x_u + x_v \ge 1</span> en cada avenida, así que al menos uno de los dos vale <span class="math">\ge \tfrac12</span>. Se toma <span class="math">C = \{v : x_v \ge \tfrac12\}</span>. Es una cobertura, y <span class="math">|C| \le 2\sum_v x_v = 2\,\text{LP} \le 2\,\text{OPT}</span>, porque cada vértice elegido aporta al menos <span class="math">\tfrac12</span> a la suma. Otra 2-aproximación, que además funciona con <b>pesos</b> en los vértices, donde el emparejamiento deja de servir. Con la cobertura de conjuntos en que cada elemento está en a lo más <span class="math">f</span> conjuntos, el mismo argumento con umbral <span class="math">1/f</span> da una <span class="math">f</span>-aproximación. Y la brecha de integralidad del capítulo 7 (el grafo completo, con razón 2) dice que, con esta cota, no se puede esperar mejor.</p><p><b>Redondeo aleatorizado.</b> Se toma cada conjunto con probabilidad proporcional a su valor fraccionario (con un factor <span class="math">\ln n</span>) y se repara lo que quedó sin cubrir. Con alta probabilidad cubre todo y cuesta <span class="math">O(\log n)</span> veces el LP (Raghavan y Thompson, 1987). La técnica del umbral aleatorio que probó el teorema flujo-corte en el capítulo 7 es de la misma familia.</p><p><b>Método primal-dual.</b> Se puede evitar resolver el LP: se <b>construye a la vez</b> una solución entera y una dual factible, y se compara con la dual en vez de con el LP. Para la cobertura de vértices con pesos <span class="math">w_v</span>, el dual del LP es: maximizar <span class="math">\sum_e y_e</span> sujeto a <span class="math">\sum_{e \ni v} y_e \le w_v</span> para cada vértice <span class="math">v</span>, con <span class="math">y \ge 0</span>. El algoritmo: para cada arista <span class="math">e = \{u,v\}</span> no cubierta, subir <span class="math">y_e</span> hasta que la restricción de <span class="math">u</span> o la de <span class="math">v</span> quede <b>ajustada</b> (igualdad), y declarar en la cobertura todo vértice ajustado. El costo es</p><div class="math-display">\sum_{v \in C} w_v \;=\; \sum_{v \in C} \sum_{e \ni v} y_e \;\le\; 2 \sum_{e} y_e \;\le\; 2\,\text{OPT},</div><p>porque cada arista se cuenta a lo más dos veces (una por extremo) y, por la dualidad débil del capítulo 7, toda solución dual factible acota el óptimo. Es la 2-aproximación con pesos en tiempo lineal, y es esencialmente lo que hace <code>min_weighted_vertex_cover</code> de <code>networkx</code> con el nombre de «razón local» (<i>local ratio</i>, Bar-Yehuda y Even). La lección general: el dual es la cota inferior que se necesitaba, y aquí se construye sin resolver ningún LP.</p></div></section>
+<section><h2>Inaproximabilidad: el teorema PCP en una sección</h2><div class="prose"><p>¿Hasta dónde se puede mejorar? A veces hay un <b>muro</b>: un factor por debajo del cual aproximar es tan difícil como resolver el problema exacto. El caso del viajero sin desigualdad triangular ya lo mostró con una reducción. Para los demás, el muro lo levanta un resultado de 1992 que cambió el área.</p><p>El <b>teorema PCP</b> (<i>probabilistically checkable proofs</i>, pruebas verificables probabilísticamente; Arora y Safra, y Arora, Lund, Motwani, Sudan y Szegedy, 1992, versiones completas en 1998) dice que toda demostración de que una fórmula es satisfacible puede reescribirse de modo que un verificador la compruebe leyendo solo <b>un número constante de bits</b> elegidos al azar con <span class="math">O(\log n)</span> bits aleatorios: si la fórmula es satisfacible, acepta siempre; si no, rechaza con probabilidad al menos <span class="math">\tfrac12</span> sea cual sea la «prueba». Formalmente, <span class="math">\text{NP} = \text{PCP}[O(\log n),\, O(1)]</span>.</p><p>¿Qué tiene que ver con aproximar? Cada lectura del verificador es una restricción. La construcción convierte una fórmula <span class="math">\varphi</span> en una instancia <span class="math">\psi</span> de <b>MAX-3SAT</b> (<i>maximum 3-satisfiability</i>: satisfacer la mayor cantidad posible de cláusulas de tres literales) tal que: si <span class="math">\varphi</span> es satisfacible, <span class="math">\psi</span> se satisface <b>entera</b>; si no lo es, <b>toda</b> asignación deja sin satisfacer al menos una fracción <span class="math">\varepsilon</span> de las cláusulas. Un algoritmo que aproximara MAX-3SAT mejor que <span class="math">1 - \varepsilon</span> distinguiría los dos casos, y decidiría la satisfacibilidad: sería un algoritmo polinomial para un problema NP-completo. Se llama <b>brecha</b> (<i>gap</i>): una pared entre «todo» y «una fracción menos que todo».</p><p>A partir de ahí se encadenan reducciones, y el mapa de lo que se sabe es:</p><ul><li><b>MAX-3SAT:</b> una asignación al azar satisface 7/8 de las cláusulas; Håstad (2001) demostró que no se puede ganar <span class="math">7/8 + \varepsilon</span>: el algoritmo trivial es óptimo.</li><li><b>Cobertura de vértices:</b> factor 2 conocido. Es NP-difícil aproximarla mejor que <span class="math">\sqrt2 - \varepsilon \approx 1{,}41</span> (Khot, Minzer y Safra, 2018, tras demostrar la conjetura de los juegos 2 a 2; antes se sabía <span class="math">10\sqrt5 - 21 \approx 1{,}36</span>, de Dinur y Safra, 2005), y mejor que <span class="math">2 - \varepsilon</span> si se cumple la <i>conjetura de los juegos únicos</i> (<i>unique games conjecture</i>; Khot y Regev, 2008). Entre <span class="math">\sqrt2</span> y 2 la brecha sigue abierta.</li><li><b>Cobertura de conjuntos:</b> es NP-difícil aproximarla a <span class="math">(1 - \varepsilon)\ln n</span> (Dinur y Steurer, 2014; Feige, 1998, lo había probado bajo una hipótesis más fuerte que <span class="math">\text{P} \ne \text{NP}</span>): el voraz de la tercera sección es esencialmente óptimo.</li><li><b>Viajero:</b> sin triángulo, ningún factor constante; métrico, <span class="math">3/2</span> casi sin mover y un umbral de dificultad apenas por encima de 1.</li><li><b>Mochila:</b> no hay muro: tiene FPTAS. Es la excepción de un problema NP-difícil «tan aproximable como se quiera».</li></ul><p>Dinur (2007) dio una demostración combinatoria del teorema PCP por <b>amplificación de brecha</b>, mucho más corta que la original, y es la que hoy se enseña.</p></div><figure class="fig fig-comparacion" id="08-diagrama-6"><div class="lienzo"><svg viewBox="0 0 880 400" style="min-width:880px" role="img" aria-label="Mapa de lo que se puede aproximar, con el factor garantizado por el mejor algoritmo conocido y el umbral por debajo del cual el problema es difícil. Mochila: esquema totalmente polinomial, factor 1 más epsilon para todo epsilon. Cobertura de vértices: factor 2, y es NP-difícil bajar de raíz de 2 menos epsilon, unos 1,41 (Khot, Minzer y Safra, 2018; antes 1,36, de Dinur y Safra, 2005), y de 2 menos epsilon si la conjetura de los juegos únicos es cierta. Cobertura de conjuntos: logaritmo natural de n, y no se puede mejorar por (1 menos epsilon) veces ese factor (Dinur y Steurer, 2014; Feige, 1998, con una hipótesis más fuerte que P distinto de NP). Viajero métrico: 3/2 de Christofides, con una mejora diminuta en 2021, y no se puede llegar a 1 salvo que P sea NP. Viajero sin desigualdad triangular: ningún factor constante." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f86-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f86-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f86-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f86-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">QUÉ SE PUEDE APROXIMAR: EL MEJOR ALGORITMO CONOCIDO Y EL MURO DE LA DIFICULTAD</text>
+<rect x="20" y="56" width="840" height="54" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="34" y="78" class="t t-b" text-anchor="start">Mochila</text>
+<text x="34" y="98" class="t t-s t-mono" text-anchor="start" style="fill:var(--accent)">FPTAS: 1 + ε para todo ε &gt; 0</text>
+<text x="340" y="78" class="t t-s t-b t-m" text-anchor="start">muro:</text>
+<text x="380" y="78" class="t t-s t-mono" text-anchor="start" style="fill:var(--warm)">se puede acercar tanto como se quiera</text>
+<line x1="380" y1="96" x2="820" y2="96" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="380" y1="92" x2="380" y2="100" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="600" y1="92" x2="600" y2="100" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="820" y1="92" x2="820" y2="100" style="stroke:var(--muted);stroke-width:1"/>
+<circle cx="380" cy="96" r="5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<circle cx="380" cy="96" r="4" style="fill:var(--warm)"/>
+<rect x="20" y="120" width="840" height="54" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="34" y="142" class="t t-b" text-anchor="start">Viajero métrico</text>
+<text x="34" y="162" class="t t-s t-mono" text-anchor="start" style="fill:var(--accent)">Christofides: 3/2</text>
+<text x="340" y="142" class="t t-s t-b t-m" text-anchor="start">muro:</text>
+<text x="380" y="142" class="t t-s t-mono" text-anchor="start" style="fill:var(--warm)">no se llega a 1 (si P ≠ NP)</text>
+<line x1="380" y1="160" x2="820" y2="160" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="380" y1="156" x2="380" y2="164" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="600" y1="156" x2="600" y2="164" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="820" y1="156" x2="820" y2="164" style="stroke:var(--muted);stroke-width:1"/>
+<rect x="380" y="155" width="220" height="10" rx="3" style="fill:var(--warm);opacity:.35"/>
+<circle cx="600" cy="160" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="380" cy="160" r="4" style="fill:var(--warm)"/>
+<rect x="20" y="184" width="840" height="54" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="34" y="206" class="t t-b" text-anchor="start">Cobertura de vértices</text>
+<text x="34" y="226" class="t t-s t-mono" text-anchor="start" style="fill:var(--accent)">emparejamiento / LP: 2</text>
+<text x="340" y="206" class="t t-s t-b t-m" text-anchor="start">muro:</text>
+<text x="380" y="206" class="t t-s t-mono" text-anchor="start" style="fill:var(--warm)">NP-difícil por debajo de √2 − ε; 2 − ε con juegos únicos</text>
+<line x1="380" y1="224" x2="820" y2="224" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="380" y1="220" x2="380" y2="228" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="600" y1="220" x2="600" y2="228" style="stroke:var(--muted);stroke-width:1"/>
+<line x1="820" y1="220" x2="820" y2="228" style="stroke:var(--muted);stroke-width:1"/>
+<rect x="562.3" y="219" width="257.7" height="10" rx="3" style="fill:var(--warm);opacity:.35"/>
+<circle cx="820" cy="224" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="562.3" cy="224" r="4" style="fill:var(--warm)"/>
+<rect x="20" y="248" width="840" height="54" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="34" y="270" class="t t-b" text-anchor="start">Cobertura de conjuntos</text>
+<text x="34" y="290" class="t t-s t-mono" text-anchor="start" style="fill:var(--accent)">voraz: ln n</text>
+<text x="340" y="270" class="t t-s t-b t-m" text-anchor="start">muro:</text>
+<text x="380" y="270" class="t t-s t-mono" text-anchor="start" style="fill:var(--warm)">NP-difícil por debajo de (1 − ε)·ln n (Dinur–Steurer)</text>
+<rect x="20" y="312" width="840" height="54" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="34" y="334" class="t t-b" text-anchor="start">Viajero general</text>
+<text x="34" y="354" class="t t-s t-mono" text-anchor="start" style="fill:var(--accent)">ningún factor constante</text>
+<text x="340" y="334" class="t t-s t-b t-m" text-anchor="start">muro:</text>
+<text x="380" y="334" class="t t-s t-mono" text-anchor="start" style="fill:var(--warm)">NP-difícil aproximar a cualquier factor fijo</text>
+<text x="20" y="392" class="t t-s t-m" text-anchor="start">Escala de 1 a 2 en las filas con barra: círculo = factor logrado, punto naranja = umbral de dificultad. La zona sombreada es la brecha que aún no se cierra.</text>
+</svg></div><figcaption><b>Mapa de la aproximabilidad.</b> En cada fila, el factor del mejor algoritmo conocido (círculo azul) y el umbral de dificultad (punto naranja); la zona sombreada es la brecha abierta. La mochila no tiene muro; la cobertura de conjuntos y el viajero general se miden en otra escala.</figcaption></figure><div class="caso"><b>Un caso real</b><p>Un equipo que reparte servidores entre sedes, o decide qué colecciones guardar en la caché, no suele resolver el problema exacto: usa un solucionador de programación entera con un límite de tiempo, o un algoritmo de aproximación como el voraz. La garantía importa en dos momentos. Al elegir el método: saber que el voraz queda a lo más <span class="math">1 + \ln n</span> veces del óptimo, y que ningún método rápido lo mejora en el peor caso, evita invertir en una heurística que prometa lo imposible. Y al operar: la cota inferior de la relajación lineal dice cuánto margen queda, y se puede reportar («la solución actual está a lo más un 4 % por encima del mejor posible»).</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Cuando el óptimo es inalcanzable, una cota inferior calculable permite garantizar qué tan cerca se está. El emparejamiento acota la cobertura de vértices, el árbol generador mínimo acota el viajero, la relajación lineal y su dual acotan casi todo. Con la cota se demuestra el factor (<span class="math">2</span>, <span class="math">\ln n</span>, <span class="math">3/2</span>), y con una escala de los valores se llega al esquema de aproximación de la mochila, donde la garantía se puede hacer tan fina como se quiera. Y el teorema PCP traza el límite: para algunos problemas hay un muro, y una buena aproximación se acaba cuando se llega a él.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué un emparejamiento maximal da una cota inferior del tamaño de la cobertura mínima?</summary><p>Porque sus aristas no comparten extremos, y una cobertura necesita al menos un vértice distinto por cada una de ellas: <span class="math">\text{OPT} \ge |M|</span>.</p></details><details><summary>En la ciudad, el emparejamiento maximal da 8 barrios y el óptimo es 5. ¿Contradice esto la garantía de 2?</summary><p>No: <span class="math">8 \le 2 \cdot 5 = 10</span>. Además la razón se midió contra el óptimo real; la garantía se demuestra contra la cota inferior <span class="math">|M| = 4</span>, y <span class="math">8 = 2 \cdot 4</span>.</p></details><details><summary>Un conjunto del óptimo tiene 5 elementos. ¿Cuánto paga como máximo el elemento que el voraz cubre en antepenúltimo lugar de ese conjunto?</summary><p>Cuando se cubre, quedan sin cubrir al menos 3 elementos del conjunto óptimo (él y los dos siguientes), así que el voraz cubre al menos 3 elementos nuevos y paga a lo más <span class="math">1/3</span>.</p></details><details><summary>¿Por qué la desigualdad triangular es indispensable para el árbol duplicado y para Christofides?</summary><p>Porque los atajos que quitan visitas repetidas solo no aumentan el costo si ir directo nunca es más largo que dar el rodeo. Sin ella no hay ninguna garantía: el viajero general no se puede aproximar a ningún factor constante.</p></details><details><summary>En el FPTAS de la mochila con <span class="math">\varepsilon = 0{,}25</span> y valor máximo 260, ¿cuánto vale <span class="math">K</span> para <span class="math">n = 8</span> y cuánto se pierde a lo más?</summary><p><span class="math">K = 0{,}25 \cdot 260 / 8 = 8{,}125</span>; se pierde a lo más <span class="math">nK = \varepsilon V = 65</span>, que es a lo más un cuarto del óptimo.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es la <b>conjetura de los juegos únicos</b> (<i>unique games conjecture</i>) de Khot y por qué si es cierta el factor 2 de la cobertura de vértices es el mejor posible?<small>Pista: busca «unique games conjecture vertex cover Khot Regev».</small></li><li>¿Qué es la <b>programación semidefinida</b> y cómo logran Goemans y Williamson una aproximación de 0,878 para el corte máximo (<i>maximum cut</i>, MAX-CUT)?<small>Pista: busca «Goemans Williamson max cut semidefinite».</small></li><li>¿Qué es un <b>PTAS euclidiano</b> y cómo lo logra Arora (1998) para el viajero en el plano?<small>Pista: busca «Arora Euclidean TSP PTAS quadtree».</small></li><li>¿Qué es el problema del <b>árbol de Steiner</b> (<i>Steiner tree</i>) y cuál es su mejor factor de aproximación conocido?<small>Pista: busca «Steiner tree approximation 1.39 Byrka».</small></li><li>¿Cómo se define la <b>clase APX</b> (<i>approximable</i>) y qué significa que un problema sea «APX-difícil»?<small>Pista: busca «APX-hard L-reduction».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.designofapproxalgs.com/" target="_blank" rel="noopener">Williamson y Shmoys, The Design of Approximation Algorithms <small>libro gratuito con todo lo de este capítulo, en inglés</small></a><a class="vid" href="https://aaramirez.github.io/teoria-de-la-computacion/12-np-completitud.html" target="_blank" rel="noopener">Teoría de la computación: NP-completitud <small>la dificultad de los problemas que aquí se aproximan</small></a><a class="vid" href="https://networkx.org/documentation/stable/reference/algorithms/approximation.html" target="_blank" rel="noopener">Documentación de networkx.algorithms.approximation <small>las funciones de la práctica, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/PCP_theorem" target="_blank" rel="noopener">PCP theorem (Wikipedia) <small>enunciado y consecuencias para la aproximación, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="08-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+function $$(s){return raiz.querySelectorAll(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e;}
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var PAL=['var(--accent)','var(--warm)','var(--good)','var(--c-tra)','var(--c-fis)','var(--c-apl)','var(--c-enl)','var(--d-casa)'];
+var semilla=42,I,G,paso,jugando,ultimo,OPT;
+function malo(k){
+  var cols=Math.pow(2,k+1)-2,sets=[[],[]],names=['S1','S2'],bloques=[],a=0;
+  for(var i=1;i<=k;i++){var w=Math.pow(2,i);bloques.push([a,a+w]);a+=w;}
+  var n=2*cols;
+  for(var j=0;j<cols;j++){sets[0].push(j);sets[1].push(cols+j);}
+  bloques.forEach(function(b,i){var s=[];for(var j=b[0];j<b[1];j++){s.push(j);s.push(cols+j);}sets.push(s);names.push('T'+(i+1));});
+  return{n:n,sets:sets,names:names,cols:cols,tipo:'malo',pos:function(e){var fila=e<cols?0:1,c=e%cols,w=600/cols;return{x:20+c*w,y:70+fila*60,w:w,h:36};}};
+}
+function aleatoria(n,m,p,sem){
+  var r=azar(sem),sets=[];
+  for(var i=0;i<m;i++){var s=[];for(var e=0;e<n;e++)if(r()<p)s.push(e);sets.push(s);}
+  for(var e2=0;e2<n;e2++){if(!sets.some(function(s){return s.indexOf(e2)>=0;})){var q=Math.floor(r()*m);sets[q].push(e2);sets[q].sort(function(a,b){return a-b;});}}
+  sets.forEach(function(s,i){if(!s.length)s.push(Math.floor(r()*n));});
+  return{n:n,sets:sets,names:sets.map(function(_,i){return 'S'+(i+1);}),tipo:'azar',
+    pos:function(e){var c=e%10,fila=Math.floor(e/10),w=58;return{x:30+c*w,y:36+fila*60,w:w-14,h:36};}};
+}
+function voraz(inst){
+  var cub={},res=[],cu=0;
+  while(cu<inst.n){var best=-1,bc=-1;
+    inst.sets.forEach(function(s,i){var c=0;s.forEach(function(e){if(!cub[e])c++;});if(c>bc){bc=c;best=i;}});
+    if(bc<=0)break;
+    var nuevos=[];inst.sets[best].forEach(function(e){if(!cub[e]){cub[e]=1;nuevos.push(e);cu++;}});
+    res.push({i:best,nuevos:nuevos});}
+  return res;
+}
+function optimo(inst){
+  var m=inst.sets.length,masc=inst.sets.map(function(s){var b=0;s.forEach(function(e){b|=1<<e;});return b>>>0;});
+  var todo=inst.n>=31?0xFFFFFFFF:((1<<inst.n)-1)>>>0,mejor=m+1,cual=null;
+  if(inst.tipo==='malo')return{k:2,sets:[0,1]};
+  for(var mk=1;mk<(1<<m);mk++){var c=0,u=0;for(var i=0;i<m;i++)if(mk>>i&1){c++;u|=masc[i];}
+    if(c<mejor&&(u>>>0)===todo){mejor=c;cual=mk;}}
+  var l=[];for(var j=0;j<m;j++)if(cual>>j&1)l.push(j);return{k:mejor,sets:l};
+}
+function nueva(){
+  paso=0;parar();
+  var modo=$('#a8l1-modo').value;
+  $$('.a8l1-az').forEach(function(x){x.style.display=modo==='azar'?'':'none';});
+  $('#a8l1-lk').style.display=modo==='malo'?'':'none';
+  I=modo==='malo'?malo(+$('#a8l1-k').value):aleatoria(+$('#a8l1-n').value,+$('#a8l1-m').value,+$('#a8l1-p').value/100,semilla);
+  G=voraz(I);OPT=optimo(I);pinta();
+}
+function pinta(){
+  var svg=$('#a8l1-svg'),lis=$('#a8l1-lis'),own={};svg.textContent='';lis.textContent='';
+  var H=I.tipo==='malo'?170:Math.ceil(I.n/10)*60+30;svg.setAttribute('viewBox','0 0 640 '+H);
+  for(var p=0;p<paso;p++)G[p].nuevos.forEach(function(e){own[e]=p;});
+  for(var e=0;e<I.n;e++){var q=I.pos(e);
+    svg.appendChild(el('rect',{x:q.x,y:q.y,width:Math.max(q.w-(I.tipo==='malo'?1:0),1),height:q.h,rx:I.tipo==='malo'?1:6,fill:own[e]!==undefined?PAL[own[e]%PAL.length]:'var(--paper)',stroke:own[e]!==undefined?'none':'var(--line)','stroke-width':1}));
+    if(I.tipo!=='malo')svg.appendChild(el('text',{x:q.x+q.w/2,y:q.y+q.h/2+4,'text-anchor':'middle','font-size':11,'font-family':'var(--f-mono)',fill:own[e]!==undefined?'var(--card)':'var(--muted)'},String(e+1)));}
+  if(I.tipo==='malo'){
+    svg.appendChild(el('text',{x:20,y:28,'font-size':11,fill:'var(--muted)'},'dos filas de '+I.cols+' elementos; el óptimo son las dos filas (S1 y S2), el voraz prefiere las columnas'));
+    svg.appendChild(el('rect',{x:16,y:64,width:608,height:48,rx:8,fill:'none',stroke:'var(--accent)','stroke-width':2.2}));
+    svg.appendChild(el('rect',{x:16,y:124,width:608,height:48,rx:8,fill:'none',stroke:'var(--accent)','stroke-width':2.2}));
+  }
+  for(p=0;p<paso;p++){var s=document.createElement('span');s.textContent=I.names[G[p].i]+' +'+G[p].nuevos.length;s.style.borderColor=PAL[p%PAL.length];lis.appendChild(s);}
+  var hecho=paso>=G.length,d=0;I.sets.forEach(function(s){d=Math.max(d,s.length);});
+  var Hd=0;for(var i=1;i<=d;i++)Hd+=1/i;
+  var out=$('#a8l1-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var t;
+  if(!hecho)t='Paso '+paso+' de '+G.length+': el voraz lleva '+paso+' conjuntos y cubre '+Object.keys(own).length+' de '+I.n+' elementos. Pulsa «Paso» o «Iniciar».';
+  else t='El voraz termina con '+G.length+' conjuntos ('+G.map(function(g){return I.names[g.i];}).join(', ')+'). El óptimo usa '+OPT.k+' ('+OPT.sets.map(function(i){return I.names[i];}).join(', ')+'). Razón '+G.length+' / '+OPT.k+' = '+f(G.length/OPT.k,2)+'. Garantía: H('+d+') = '+f(Hd,2)+' veces el óptimo, es decir, a lo más '+f(Hd*OPT.k,1)+' conjuntos. '+(G.length<=Hd*OPT.k+1e-9?'Se cumple.':'¡No se cumple!');
+  sp.textContent=t;
+  $('#a8l1-paso').disabled=hecho;
+}
+function parar(){jugando=false;var b=$('#a8l1-play');b.textContent='Iniciar';b.setAttribute('aria-pressed','false');}
+function avanza(){if(paso<G.length){paso++;pinta();}if(paso>=G.length)parar();}
+$('#a8l1-paso').addEventListener('click',function(){parar();avanza();});
+$('#a8l1-play').addEventListener('click',function(){
+  if(jugando){parar();return;}
+  if(paso>=G.length)return;
+  this.textContent='Pausa';this.setAttribute('aria-pressed','true');jugando=true;ultimo=performance.now();
+  (function bucle(t){if(!jugando)return;if(t-ultimo>700){ultimo=t;avanza();}if(jugando)requestAnimationFrame(bucle);})(ultimo);
+});
+$('#a8l1-rs').addEventListener('click',function(){paso=0;parar();pinta();});
+$('#a8l1-sem').addEventListener('click',function(){semilla++;nueva();});
+$('#a8l1-est').addEventListener('click',function(){
+  var n=+$('#a8l1-n').value,m=+$('#a8l1-m').value,p=+$('#a8l1-p').value/100,peor=0,suma=0,iguales=0,N=300,Hd=0,dmax=0;
+  for(var s=1;s<=N;s++){var inst=aleatoria(n,m,p,1000+s),g=voraz(inst).length,o=optimo(inst).k,r=g/o;suma+=r;if(r>peor)peor=r;if(g===o)iguales++;
+    var d=0;inst.sets.forEach(function(x){d=Math.max(d,x.length);});dmax=Math.max(dmax,d);}
+  for(var i=1;i<=dmax;i++)Hd+=1/i;
+  $('#a8l1-out').querySelector('span').textContent='En '+N+' instancias al azar con n = '+n+', m = '+m+' y densidad '+f(p,2)+': el voraz empata con el óptimo en '+iguales+' ('+f(100*iguales/N,0)+' %); razón media '+f(suma/N,3)+'; peor razón '+f(peor,2)+'. La garantía teórica, con el mayor d visto ('+dmax+'), es H(d) = '+f(Hd,2)+': el peor caso real queda muy por debajo.';
+});
+['k','n','m','p'].forEach(function(k){$('#a8l1-'+k).addEventListener('input',function(){$('#a8l1-'+k+'o').textContent=k==='p'?f(this.value/100,2):this.value;nueva();});});
+$('#a8l1-modo').addEventListener('change',nueva);
+nueva();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="08-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e;}
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var BARRIOS=['C','P','M','V','D','R','E','B'];
+var CIU={P:[90,70],M:[290,130],B:[610,70],R:[470,210],C:[130,230],V:[290,290],D:[170,390],E:[490,390]};
+var AVE=[['C','P',3],['C','M',2],['C','V',4],['C','D',5],['P','M',4],['P','B',6],['M','V',3],['V','D',2],['V','R',4],['D','E',3],['R','E',5],['R','B',2],['E','B',6],['M','R',7]];
+var semilla=42,pts=[],nombres=[],D=[],modo='ciudad',mala=null;
+function cargaCiudad(){
+  pts=BARRIOS.map(function(b){return[CIU[b][0]+12,CIU[b][1]+8];});nombres=BARRIOS.slice();
+  var n=8,d=[];for(var i=0;i<n;i++){d.push([]);for(var j=0;j<n;j++)d[i][j]=i===j?0:Infinity;}
+  AVE.forEach(function(e){var i=BARRIOS.indexOf(e[0]),j=BARRIOS.indexOf(e[1]);d[i][j]=d[j][i]=e[2];});
+  for(var k=0;k<n;k++)for(i=0;i<n;i++)for(j=0;j<n;j++)if(d[i][k]+d[k][j]<d[i][j])d[i][j]=d[i][k]+d[k][j];
+  D=d;
+}
+function distPlano(){var n=pts.length;D=[];for(var i=0;i<n;i++){D.push([]);for(var j=0;j<n;j++)D[i][j]=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1])/10;}}
+function etiq(i){return modo==='ciudad'?nombres[i]:String(i+1);}
+function largo(c){var s=0;for(var i=0;i<c.length;i++)s+=D[c[i]][c[(i+1)%c.length]];return s;}
+function prim(){
+  var n=pts.length,en=[0],tiene={0:1},ar=[];
+  while(en.length<n){var m=null;for(var a=0;a<n;a++)if(tiene[a])for(var b=0;b<n;b++)if(!tiene[b]&&(!m||D[a][b]<m[2]))m=[a,b,D[a][b]];tiene[m[1]]=1;en.push(m[1]);ar.push(m);}
+  return ar;
+}
+function preorden(ar){var h={};ar.forEach(function(e){(h[e[0]]=h[e[0]]||[]).push(e[1]);});var out=[];(function rec(v){out.push(v);(h[v]||[]).forEach(rec);})(0);return out;}
+function emparejar(vs){
+  if(!vs.length)return{costo:0,pares:[]};
+  var a=vs[0],resto=vs.slice(1),mejor=null;
+  resto.forEach(function(b,i){var r=emparejar(resto.filter(function(_,j){return j!==i;}));var c=D[a][b]+r.costo;if(!mejor||c<mejor.costo)mejor={costo:c,pares:[[a,b]].concat(r.pares)};});
+  return mejor;
+}
+function christofides(ar){
+  var n=pts.length,g={};ar.forEach(function(e){g[e[0]]=(g[e[0]]||0)+1;g[e[1]]=(g[e[1]]||0)+1;});
+  var imp=[];for(var v=0;v<n;v++)if((g[v]||0)%2===1)imp.push(v);
+  var em=emparejar(imp),multi=ar.map(function(e){return[e[0],e[1]];}).concat(em.pares),usado=multi.map(function(){return false;}),pila=[0],eul=[];
+  while(pila.length){var u=pila[pila.length-1],idx=-1;for(var k=0;k<multi.length;k++)if(!usado[k]&&(multi[k][0]===u||multi[k][1]===u)){idx=k;break;}
+    if(idx<0)eul.push(pila.pop());else{usado[idx]=true;pila.push(multi[idx][0]===u?multi[idx][1]:multi[idx][0]);}}
+  eul.reverse();var vis={},ciclo=[];eul.forEach(function(x){if(!vis[x]){vis[x]=1;ciclo.push(x);}});
+  return{impares:imp,pares:em.pares,costoEm:em.costo,ciclo:ciclo};
+}
+function optimo(){
+  var n=pts.length;if(n<=3){var c=[];for(var i=0;i<n;i++)c.push(i);return c;}
+  var m=n-1,N=1<<m,dp=[],par=[];
+  for(var s=0;s<N;s++){dp.push(new Array(m).fill(Infinity));par.push(new Array(m).fill(-1));}
+  for(var j=0;j<m;j++)dp[1<<j][j]=D[0][j+1];
+  for(s=1;s<N;s++)for(j=0;j<m;j++){if(!(s>>j&1)||dp[s][j]===Infinity)continue;
+    for(var k=0;k<m;k++){if(s>>k&1)continue;var ns=s|1<<k,v=dp[s][j]+D[j+1][k+1];if(v<dp[ns][k]-1e-12){dp[ns][k]=v;par[ns][k]=j;}}}
+  var best=Infinity,last=-1;for(j=0;j<m;j++){var v2=dp[N-1][j]+D[j+1][0];if(v2<best-1e-12){best=v2;last=j;}}
+  var ruta=[],cur=last,mask=N-1;while(cur>=0){ruta.push(cur+1);var p=par[mask][cur];mask^=1<<cur;cur=p;}
+  ruta.push(0);ruta.reverse();return ruta;
+}
+function dibuja(svg,cic,col,ancho,punteada,flechas){
+  for(var i=0;i<cic.length;i++){var a=pts[cic[i]],b=pts[cic[(i+1)%cic.length]];
+    var at={x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:col,'stroke-width':ancho,'stroke-linecap':'round'};if(punteada)at['stroke-dasharray']='7 5';svg.appendChild(el('line',at));}
+}
+function pinta(){
+  var svg=$('#a8l2-svg'),n=pts.length;svg.textContent='';
+  var tbl=$('#a8l2-tbl');tbl.textContent='';var out=$('#a8l2-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  if(n<3){
+    pts.forEach(function(p,i){svg.appendChild(el('circle',{cx:p[0],cy:p[1],r:13,fill:'var(--accent-soft)',stroke:'var(--accent)','stroke-width':1.8}));svg.appendChild(el('text',{x:p[0],y:p[1]+4,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'var(--ink)'},etiq(i)));});
+    sp.textContent='Pulsa el plano para colocar al menos tres ciudades.';return;}
+  var ar=prim(),mst=ar.reduce(function(s,e){return s+e[2];},0);
+  var dob=preorden(ar),dl=largo(dob);
+  var ch=christofides(ar),cl=largo(ch.ciclo);
+  var op=optimo(),ol=largo(op);
+  var u=modo==='ciudad'?' km':'';
+  var v=[$('#a8l2-v1').checked,$('#a8l2-v2').checked,$('#a8l2-v3').checked,$('#a8l2-v4').checked];
+  if(v[0])ar.forEach(function(e){var a=pts[e[0]],b=pts[e[1]];svg.appendChild(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'var(--accent)','stroke-width':3,'stroke-opacity':.8}));});
+  if(v[1])dibuja(svg,dob,'var(--c-tra)',2.6,false);
+  if(v[2]){dibuja(svg,ch.ciclo,'var(--warm)',3.2,false);ch.pares.forEach(function(e){var a=pts[e[0]],b=pts[e[1]];svg.appendChild(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'var(--warm)','stroke-width':1.6,'stroke-dasharray':'3 5','stroke-opacity':.9}));});}
+  if(v[3])dibuja(svg,op,'var(--good)',v[2]?1.8:3.2,v[2]);
+  pts.forEach(function(p,i){var imp=ch.impares.indexOf(i)>=0;
+    svg.appendChild(el('circle',{cx:p[0],cy:p[1],r:14,fill:imp?'var(--warm-soft)':'var(--accent-soft)',stroke:imp?'var(--warm)':'var(--accent)','stroke-width':1.8}));
+    svg.appendChild(el('text',{x:p[0],y:p[1]+4.5,'text-anchor':'middle','font-size':12,'font-weight':700,'font-family':'var(--f-display)',fill:'var(--ink)'},etiq(i)));});
+  var fil=[['Árbol generador mínimo (cota inferior)',mst,mst/ol,'≤ óptimo'],['Árbol duplicado con atajos',dl,dl/ol,'≤ 2,00'],['Christofides',cl,cl/ol,'≤ 1,50'],['Óptimo (todas las rutas)',ol,1,'1,00']];
+  var h=document.createElement('tr');['recorrido','longitud','razón con el óptimo','garantía'].forEach(function(t){var th=document.createElement('th');th.textContent=t;h.appendChild(th);});tbl.appendChild(h);
+  fil.forEach(function(r){var tr=document.createElement('tr');[r[0],f(r[1],2)+u,f(r[2],3),r[3]].forEach(function(t){var td=document.createElement('td');td.textContent=t;tr.appendChild(td);});tbl.appendChild(tr);});
+  var rec=function(c){return c.map(etiq).join('–')+'–'+etiq(c[0]);};
+  sp.textContent=n+' ciudades. Óptimo: '+f(ol,2)+u+' ('+rec(op)+'). Christofides: '+f(cl,2)+u+', razón '+f(cl/ol,3)+' (garantía 1,5), con los barrios de grado impar {'+ch.impares.map(etiq).join(', ')+'} emparejados por '+f(ch.costoEm,2)+u+' ≤ óptimo/2 = '+f(ol/2,2)+u+'. Árbol duplicado: '+f(dl,2)+u+', razón '+f(dl/ol,3)+' (garantía 2). Árbol generador mínimo: '+f(mst,2)+u+' ≤ óptimo.'+(modo==='ciudad'?' En esta ciudad ambos algoritmos dan el óptimo; cambia a tus ciudades para ver razones mayores que 1.':'');
+}
+function datos(){if(modo==='ciudad')cargaCiudad();else distPlano();}
+function refresca(){datos();pinta();}
+function aleatorias(n,r){pts=[];for(var i=0;i<n;i++)pts.push([40+r()*560,40+r()*350]);}
+$('#a8l2-modo').addEventListener('change',function(){modo=this.value;if(modo==='ciudad')cargaCiudad();else{aleatorias(8,azar(semilla));}
+  $('#a8l2-rot').textContent=modo==='ciudad'?'Ciudad fija: elige «Las que tú colocas» para pulsar el plano y agregar ciudades (hasta 12)':'Pulsa el plano para agregar una ciudad (hasta 12); el recorrido se recalcula';refresca();});
+$('#a8l2-svg').addEventListener('click',function(ev){
+  if(modo!=='plano'||pts.length>=12)return;
+  var r=this.getBoundingClientRect(),x=(ev.clientX-r.left)*640/r.width,y=(ev.clientY-r.top)*430/r.height;pts.push([x,y]);refresca();});
+$('#a8l2-azar').addEventListener('click',function(){if(modo!=='plano'){raiz.querySelector('#a8l2-modo').value='plano';modo='plano';$('#a8l2-rot').textContent='Pulsa el plano para agregar una ciudad (hasta 12); el recorrido se recalcula';}aleatorias(8,azar(semilla));refresca();});
+$('#a8l2-sem').addEventListener('click',function(){semilla++;if(modo==='plano'){aleatorias(8,azar(semilla));refresca();}});
+$('#a8l2-quita').addEventListener('click',function(){if(modo==='plano'){pts.pop();refresca();}});
+$('#a8l2-limpia').addEventListener('click',function(){if(modo==='plano'){pts=[];refresca();}});
+$('#a8l2-mala').addEventListener('click',function(){
+  if(modo!=='plano'){$('#a8l2-modo').value='plano';modo='plano';}
+  var peor=0,mejorPts=null,r=azar(semilla*1000+7);
+  for(var t=0;t<300;t++){aleatorias(9,r);distPlano();var ar=prim(),cl=largo(christofides(ar).ciclo),ol=largo(optimo());if(cl/ol>peor){peor=cl/ol;mejorPts=pts.slice();}}
+  pts=mejorPts;refresca();
+  $('#a8l2-out').querySelector('span').textContent='De 300 conjuntos al azar de 9 ciudades, el peor para Christofides tiene razón '+f(peor,3)+'. '+$('#a8l2-out').querySelector('span').textContent;
+});
+['v1','v2','v3','v4'].forEach(function(k){$('#a8l2-'+k).addEventListener('change',pinta);});
+refresca();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="08-lab-3"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e;}
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function miles(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var CACHE={w:[12,7,11,8,9,6,14,5],v:[240,130,200,160,170,110,260,90],cap:40,u:'GB'};
+var semilla=42,I,OPT,SW;
+function aleatoria(sem){var r=azar(sem),w=[],v=[],n=25,tot=0;
+  for(var i=0;i<n;i++){w.push(5+Math.floor(r()*26));v.push(1000+Math.floor(r()*99000));tot+=w[i];}
+  return{w:w,v:v,cap:Math.floor(tot/3),u:'GB'};}
+function exacta(inst){var dp=new Array(inst.cap+1).fill(0);for(var i=0;i<inst.w.length;i++)for(var c=inst.cap;c>=inst.w[i];c--)dp[c]=Math.max(dp[c],dp[c-inst.w[i]]+inst.v[i]);return dp[inst.cap];}
+function fptas(inst,eps){
+  var n=inst.w.length,vmax=Math.max.apply(null,inst.v),K=eps*vmax/n,vs=inst.v.map(function(x){return Math.floor(x/K);}),V=vs.reduce(function(a,b){return a+b;},0);
+  var peso=new Float64Array(V+1).fill(Infinity);peso[0]=0;var ch=[];
+  for(var i=0;i<n;i++){ch.push(new Uint8Array(V+1));for(var s=V;s>=vs[i];s--){var q=peso[s-vs[i]]+inst.w[i];if(q<peso[s]){peso[s]=q;ch[i][s]=1;}}}
+  var mej=0;for(var s2=0;s2<=V;s2++)if(peso[s2]<=inst.cap)mej=s2;
+  var el=[],s3=mej;for(i=n-1;i>=0;i--)if(ch[i][s3]===1){el.push(i);s3-=vs[i];}
+  el.reverse();
+  return{el:el,valor:el.reduce(function(a,i){return a+inst.v[i];},0),celdas:n*(V+1),K:K,V:V};
+}
+function prepara(){
+  I=$('#a8l3-ins').value==='cache'?CACHE:aleatoria(semilla);OPT=exacta(I);
+  SW=[];for(var e=1;e<=20;e++){var ep=e*0.05,r=fptas(I,ep);SW.push({e:ep,q:r.valor/OPT,c:r.celdas});}
+  pinta();
+}
+function pinta(){
+  var eps=+$('#a8l3-e').value;$('#a8l3-eo').textContent=f(eps,2);
+  var t0=performance.now(),r=fptas(I,eps),ms=performance.now()-t0;
+  var svg=$('#a8l3-svg');svg.textContent='';
+  function txt(x,y,s,a,c,sz){svg.appendChild(el('text',{x:x,y:y,'text-anchor':a||'middle','font-size':sz||10.5,fill:c||'var(--muted)','font-family':'var(--f-mono)'},s));}
+  // panel izquierdo: calidad
+  var L=50,T=24,W=250,H=170,qmin=0.4;
+  svg.appendChild(el('rect',{x:L,y:T,width:W,height:H,fill:'none',stroke:'var(--line)'}));
+  txt(L,14,'calidad: valor / óptimo','start','var(--ink)',11);
+  var X=function(e){return L+e*W;},Y=function(q){return T+H-(Math.max(q,qmin)-qmin)/(1-qmin+0.03)*H;};
+  [0.5,0.75,1].forEach(function(q){txt(L-5,Y(q)+4,f(q,2),'end');svg.appendChild(el('line',{x1:L,y1:Y(q),x2:L+W,y2:Y(q),stroke:'var(--line)','stroke-dasharray':'2 4'}));});
+  [0,0.25,0.5,0.75,1].forEach(function(e){txt(X(e),T+H+14,f(e,2));});
+  txt(L+W/2,T+H+30,'ε');
+  svg.appendChild(el('line',{x1:X(0),y1:Y(1),x2:X(1),y2:Y(0.4+0.0),stroke:'var(--good)','stroke-width':2,'stroke-dasharray':'6 4'}));
+  svg.appendChild(el('polyline',{points:SW.map(function(p){return X(p.e)+','+Y(p.q);}).join(' '),fill:'none',stroke:'var(--accent)','stroke-width':2.2}));
+  SW.forEach(function(p){svg.appendChild(el('circle',{cx:X(p.e),cy:Y(p.q),r:2.6,fill:'var(--accent)'}));});
+  svg.appendChild(el('circle',{cx:X(eps),cy:Y(r.valor/OPT),r:6,fill:'var(--warm)',stroke:'var(--card)','stroke-width':1.5}));
+  // panel derecho: celdas
+  var L2=390,W2=250,mx=Math.max.apply(null,SW.map(function(p){return p.c;}));
+  svg.appendChild(el('rect',{x:L2,y:T,width:W2,height:H,fill:'none',stroke:'var(--line)'}));
+  txt(L2,14,'celdas de la tabla (n · (Σ v′ + 1))','start','var(--ink)',11);
+  var X2=function(e){return L2+e*W2;},Y2=function(c){return T+H-c/mx*H;};
+  [0,0.25,0.5,0.75,1].forEach(function(e){txt(X2(e),T+H+14,f(e,2));});
+  txt(L2+W2/2,T+H+30,'ε');
+  txt(L2-5,T+10,miles(mx),'end');txt(L2-5,T+H,'0','end');
+  svg.appendChild(el('polyline',{points:SW.map(function(p){return X2(p.e)+','+Y2(p.c);}).join(' '),fill:'none',stroke:'var(--accent)','stroke-width':2.2}));
+  svg.appendChild(el('circle',{cx:X2(eps),cy:Y2(r.celdas),r:6,fill:'var(--warm)',stroke:'var(--card)','stroke-width':1.5}));
+  // tabla
+  var tb=$('#a8l3-tbl');tb.textContent='';
+  var h=document.createElement('tr');['colección','tamaño','valor v','v′ = ⌊v / K⌋','elegida'].forEach(function(x){var th=document.createElement('th');th.textContent=x;h.appendChild(th);});tb.appendChild(h);
+  I.w.forEach(function(w,i){var tr=document.createElement('tr'),on=r.el.indexOf(i)>=0;if(on)tr.className='s';
+    [String(i+1),w+' '+I.u,miles(I.v[i]),String(Math.floor(I.v[i]/r.K)),on?'sí':''].forEach(function(x){var td=document.createElement('td');td.textContent=x;tr.appendChild(td);});tb.appendChild(tr);});
+  var tot=I.v.reduce(function(a,b){return a+b;},0),n=I.w.length;
+  var out=$('#a8l3-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var peso=r.el.reduce(function(a,i){return a+I.w[i];},0);
+  sp.textContent='ε = '+f(eps,2)+', K = '+f(r.K,2)+'. El esquema elige '+r.el.length+' colecciones ('+r.el.map(function(i){return i+1;}).join(', ')+'), con peso '+peso+' de '+I.cap+' '+I.u+' y valor '+miles(r.valor)+'. El óptimo es '+miles(OPT)+': calidad '+f(r.valor/OPT,4)+' ≥ 1 − ε = '+f(1-eps,2)+(r.valor/OPT>=1-eps-1e-9?' (se cumple). ':' (¡no se cumple!). ')+'La tabla tiene '+miles(r.celdas)+' celdas (Σ v′ = '+miles(r.V)+') y tardó '+f(ms,1)+' ms; la programación dinámica exacta por valores tendría n · Σ v = '+miles(n*tot)+' celdas.';
+}
+$('#a8l3-ins').addEventListener('change',prepara);
+$('#a8l3-sem').addEventListener('click',function(){semilla++;prepara();});
+$('#a8l3-e').addEventListener('input',pinta);
+prepara();
+})();
+</script>
+</body>
+</html>

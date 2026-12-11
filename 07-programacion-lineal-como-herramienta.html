@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Programación lineal · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="programacion-lineal-como-herramienta">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 07 DE 11</span><h1>La programación lineal como herramienta de diseño</h1><p class="lede">Biblioteca Ejemplo digitaliza libros antiguos y modernos con una cantidad fija de horas de escáner y de revisión. ¿Cuántos de cada tipo conviene digitalizar? Este capítulo no usa la programación lineal para calcular (el símplex está en Investigación de operaciones), sino para pensar: formular un problema, dualizarlo y relajarlo. El dual sirve como demostración (certifica que una solución es óptima) y la relajación, como herramienta de diseño: es la cota inferior que el capítulo 8 usa para aproximar.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Formular un problema combinatorio como programa lineal</h2><div class="prose"><p>Cada semana, Biblioteca Ejemplo decide cuántos libros digitalizar. Hay dos tipos: antiguos (<code>A</code>), que exigen más cuidado, y modernos (<code>M</code>). Se dispone de 120 horas de escáner y de 130 de revisión; un libro antiguo gasta 2 h de escáner y 3 de revisión, y uno moderno, 3 y 2. Por política, no se digitalizan más de 40 antiguos por semana (la cuota). Cada antiguo aporta 5 centenas de lecturas esperadas y cada moderno, 4. ¿Cuánto de cada uno?</p><div class="math-display">\begin{aligned}
+\text{maximizar}\quad &amp; 5A + 4M\\
+\text{sujeto a}\quad &amp; 2A + 3M \le 120 \quad\text{(escáner)}\\
+&amp; 3A + 2M \le 130 \quad\text{(revisión)}\\
+&amp; A \le 40 \quad\text{(cuota)}, \qquad A, M \ge 0.
+\end{aligned}</div><p>Eso es un <b>programa lineal</b> (<i>linear program</i>, LP): optimizar una función lineal de variables reales sujeta a desigualdades lineales. En forma compacta, <span class="math">\max\; c^\top x</span> sujeto a <span class="math">Ax \le b,\; x \ge 0</span>. Aquí <span class="math">c = (5,4)</span>, <span class="math">b = (120, 130, 40)</span> y las filas de <span class="math">A</span> son <span class="math">(2,3)</span>, <span class="math">(3,2)</span> y <span class="math">(1,0)</span>. Cómo se resuelve a mano con el método símplex está en <a href="https://aaramirez.github.io/investigacion-de-operaciones/03-metodo-simplex.html" target="_blank" rel="noopener">Investigación de operaciones, capítulo 3</a>; aquí interesa la forma del problema, no el método.</p><p>La <b>región factible</b> (<i>feasible region</i>) es la intersección de semiplanos: un polígono convexo. Como el objetivo es lineal, el máximo se alcanza en un <b>vértice</b>; basta mirar las cinco esquinas del polígono, con valores 0, 200, 220, 230 y 160. El óptimo es <span class="math">(A,M) = (30, 20)</span> con valor 230. La figura lo dibuja.</p></div><figure class="fig fig-esquema" id="07-diagrama-1"><div class="lienzo"><svg viewBox="0 0 800 480" style="min-width:800px" role="img" aria-label="El programa lineal de la biblioteca en el plano de libros antiguos A y libros modernos M por semana. Las restricciones 2A + 3M menor o igual a 120 de escáner, 3A + 2M menor o igual a 130 de revisión y A menor o igual a 40 de cuota forman un pentágono con vértices en (0,0), (40,0), (40,5), (30,20) y (0,40). La recta del objetivo 5A + 4M = 230 toca el pentágono solo en el vértice (30,20): ese es el óptimo, con valor 230. Los otros vértices valen 0, 200, 220 y 160." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f71-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f71-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f71-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f71-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL PRIMAL: LA REGIÓN FACTIBLE Y EL VÉRTICE ÓPTIMO</text>
+<line x1="70" y1="440" x2="560" y2="440" style="stroke:var(--ink);stroke-width:1.4"/>
+<line x1="70" y1="440" x2="70" y2="40" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="560" y="474" class="t t-s t-m" text-anchor="end">A: libros antiguos por semana</text>
+<text x="78" y="50" class="t t-s t-m" text-anchor="start">M: libros modernos por semana</text>
+<line x1="70" y1="440" x2="70" y2="444" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="70" y="456" class="t t-s t-m" text-anchor="middle">0</text>
+<line x1="130" y1="440" x2="130" y2="444" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="130" y="456" class="t t-s t-m" text-anchor="middle">10</text>
+<line x1="190" y1="440" x2="190" y2="444" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="190" y="456" class="t t-s t-m" text-anchor="middle">20</text>
+<line x1="250" y1="440" x2="250" y2="444" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="250" y="456" class="t t-s t-m" text-anchor="middle">30</text>
+<line x1="310" y1="440" x2="310" y2="444" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="310" y="456" class="t t-s t-m" text-anchor="middle">40</text>
+<line x1="370" y1="440" x2="370" y2="444" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="370" y="456" class="t t-s t-m" text-anchor="middle">50</text>
+<line x1="430" y1="440" x2="430" y2="444" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="430" y="456" class="t t-s t-m" text-anchor="middle">60</text>
+<line x1="66" y1="380" x2="70" y2="380" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="62" y="384" class="t t-s t-m" text-anchor="end">10</text>
+<line x1="66" y1="320" x2="70" y2="320" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="62" y="324" class="t t-s t-m" text-anchor="end">20</text>
+<line x1="66" y1="260" x2="70" y2="260" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="62" y="264" class="t t-s t-m" text-anchor="end">30</text>
+<line x1="66" y1="200" x2="70" y2="200" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="62" y="204" class="t t-s t-m" text-anchor="end">40</text>
+<line x1="66" y1="140" x2="70" y2="140" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="62" y="144" class="t t-s t-m" text-anchor="end">50</text>
+<line x1="66" y1="80" x2="70" y2="80" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="62" y="84" class="t t-s t-m" text-anchor="end">60</text>
+<line x1="70" y1="200" x2="430" y2="440" style="stroke:var(--muted);stroke-width:1.2" stroke-dasharray="5 4"/>
+<line x1="70" y1="50" x2="329.98" y2="440" style="stroke:var(--muted);stroke-width:1.2" stroke-dasharray="5 4"/>
+<line x1="310" y1="440" x2="310" y2="68" style="stroke:var(--muted);stroke-width:1.2" stroke-dasharray="5 4"/>
+<polygon points="70,440 310,440 310,410 250,320 70,200" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.2;opacity:.9"/>
+<line x1="70" y1="95" x2="346" y2="440" style="stroke:var(--warm);stroke-width:2.2" stroke-dasharray="5 4"/>
+<line x1="250" y1="320" x2="296" y2="283" style="stroke:var(--warm);stroke-width:2.2" marker-end="url(#f71-w)"/>
+<text x="302" y="278" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">c = (5, 4)</text>
+<text x="112" y="140" class="t t-s t-mono" text-anchor="start" style="fill:var(--warm)">5A + 4M = 230</text>
+<circle cx="70" cy="440" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="310" cy="440" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="310" cy="410" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="70" cy="200" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="250" cy="320" r="7" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="78" y="432" class="t t-s t-mono" text-anchor="start">(0, 0): 0</text>
+<text x="320" y="414" class="t t-s t-mono" text-anchor="start">(40, 5): 220</text>
+<text x="320" y="432" class="t t-s t-mono" text-anchor="start">(40, 0): 200</text>
+<text x="80" y="192" class="t t-s t-mono" text-anchor="start">(0, 40): 160</text>
+<text x="238" y="342" class="t t-s t-b" text-anchor="end" style="fill:var(--good)">(30, 20): 230</text>
+<text x="346" y="356" class="t t-s t-b" text-anchor="start">escáner</text>
+<text x="346" y="370" class="t t-s t-mono" text-anchor="start">2A + 3M ≤ 120</text>
+<text x="106" y="68" class="t t-s t-mono" text-anchor="start">revisión 3A + 2M ≤ 130</text>
+<text x="318" y="80" class="t t-s t-mono" text-anchor="start">cuota A ≤ 40</text>
+<rect x="600" y="60" width="180" height="190" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="612" y="82" class="t t-s t-b" text-anchor="start">Vértices</text>
+<text x="612" y="104" class="t t-s t-mono" text-anchor="start">(0, 0)</text>
+<text x="768" y="104" class="t t-s t-mono" text-anchor="end">0</text>
+<text x="612" y="126" class="t t-s t-mono" text-anchor="start">(40, 0)</text>
+<text x="768" y="126" class="t t-s t-mono" text-anchor="end">200</text>
+<text x="612" y="148" class="t t-s t-mono" text-anchor="start">(40, 5)</text>
+<text x="768" y="148" class="t t-s t-mono" text-anchor="end">220</text>
+<text x="612" y="170" class="t t-s t-mono" text-anchor="start">(0, 40)</text>
+<text x="768" y="170" class="t t-s t-mono" text-anchor="end">160</text>
+<text x="612" y="192" class="t t-s t-mono" text-anchor="start">(30, 20)</text>
+<text x="768" y="192" class="t t-s t-mono t-b" text-anchor="end" style="fill:var(--good)">230</text>
+<text x="612" y="230" class="t t-s t-m" text-anchor="start">El óptimo es un vértice.</text>
+<text x="612" y="244" class="t t-s t-m" text-anchor="start">La cuota no está activa.</text>
+</svg></div><figcaption><b>El primal.</b> El pentágono es la región factible; la recta naranja de trazos, el objetivo <span class="math">5A + 4M = 230</span>, apoya su borde en el vértice verde <span class="math">(30,20)</span>. Moverla hacia arriba lo dejaría fuera de la región. La cuota <span class="math">A \le 40</span> pasa por el costado y no toca el óptimo.</figcaption></figure><div class="prose"><p>La programación lineal sirve para diseñar algoritmos cuando el problema es <b>combinatorio</b>: elegir subconjuntos, recorridos, asignaciones. El truco es escribirlo con variables enteras y luego soltar el entero. Por ejemplo, la <b>cobertura de vértices</b> (<i>vertex cover</i>) de la ciudad del curso pide el menor conjunto de barrios tal que cada avenida tenga al menos un extremo en él. Con <span class="math">x_v = 1</span> si el barrio <span class="math">v</span> entra:</p><div class="math-display">\text{minimizar } \sum_{v} x_v \quad\text{sujeto a}\quad x_u + x_v \ge 1 \text{ para cada avenida } \{u,v\},\qquad x_v \in \{0,1\}.</div><p>Con la condición <span class="math">x_v \in \{0,1\}</span> es un <b>programa entero</b> (<i>integer program</i>), un problema de la clase <b>NP</b> (<i>nondeterministic polynomial time</i>, tiempo polinomial no determinista: sus soluciones se verifican en tiempo polinomial) y <b>NP-difícil</b> (<i>NP-hard</i>: resolverlo rápido resolvería rápido todos los de esa clase). Si se cambia por <span class="math">0 \le x_v \le 1</span>, es un LP, que se resuelve en tiempo polinomial. Esa relajación es el tema de la cuarta sección; antes, la herramienta que explica por qué un LP se puede certificar.</p></div></section>
+<section><h2>El teorema de dualidad fuerte y la holgura complementaria</h2><div class="prose"><p>Hay una pregunta que se hace sin saber resolver el problema: ¿cómo se convence a alguien de que 230 es de verdad el máximo? Con una cota superior. Mira las dos restricciones activas: si se multiplica la de escáner por <span class="math">y_1</span> y la de revisión por <span class="math">y_2</span> (ambos no negativos) y se suman, queda <span class="math">(2y_1 + 3y_2)A + (3y_1 + 2y_2)M \le 120y_1 + 130y_2</span>. Si los coeficientes de la izquierda son al menos <span class="math">5</span> y <span class="math">4</span>, entonces <span class="math">5A + 4M \le 120y_1 + 130y_2</span> para todo punto factible: se acaba de acotar el objetivo desde arriba. Con <span class="math">y_1 = 0{,}4</span> y <span class="math">y_2 = 1{,}4</span> los coeficientes son exactamente 5 y 4, y la cota es <span class="math">120 \cdot 0{,}4 + 130 \cdot 1{,}4 = 230</span>. Es el valor del óptimo: la cota es ajustada.</p><p>Buscar la mejor cota de este tipo es otro programa lineal, el <b>dual</b> (<i>dual</i>). Dado el <b>primal</b> <span class="math">\max\{c^\top x : Ax \le b,\ x \ge 0\}</span>, su dual es <span class="math">\min\{b^\top y : A^\top y \ge c,\ y \ge 0\}</span>: una variable <span class="math">y_i</span> por restricción del primal, una restricción por variable. El dual de la digitalización es</p><div class="math-display">\text{minimizar } 120y_1 + 130y_2 + 40y_3 \quad\text{con}\quad 2y_1 + 3y_2 + y_3 \ge 5,\quad 3y_1 + 2y_2 \ge 4,\quad y \ge 0.</div></div><div class="enunciado enunciado-teorema" id="a7-debil"><p class="enunciado-t"><b>Teorema 7.1</b> <span class="nombre">(dualidad débil (weak duality))</span></p><p>Si <span class="math">x</span> es factible para el primal y <span class="math">y</span> es factible para el dual, entonces <span class="math">c^\top x \le b^\top y</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a7-debil">Teorema 7.1</a></summary><p>Como <span class="math">y \ge 0</span> y <span class="math">Ax \le b</span>, se tiene <span class="math">y^\top A x \le y^\top b</span>. Como <span class="math">x \ge 0</span> y <span class="math">A^\top y \ge c</span>, se tiene <span class="math">x^\top A^\top y \ge x^\top c</span>, es decir, <span class="math">y^\top A x \ge c^\top x</span>. Juntando las dos desigualdades: <span class="math">c^\top x \le y^\top A x \le b^\top y</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Es una demostración de una línea y tiene una consecuencia fuerte: si se encuentran <span class="math">x</span> e <span class="math">y</span> factibles con <span class="math">c^\top x = b^\top y</span>, <b>ambos son óptimos</b>, y el dual es el certificado. La figura lo muestra como una recta numérica: todos los valores del primal quedan a la izquierda de todos los del dual.</p></div><figure class="fig fig-comparacion" id="07-diagrama-3"><div class="lienzo"><svg viewBox="0 0 860 330" style="min-width:860px" role="img" aria-label="Dualidad débil en una recta numérica. Cada programa primal factible da un valor que está a la izquierda del óptimo 230, y cada programa dual factible da un valor a la derecha: los primales valen 0, 160, 200, 220 y 230; los duales, 300, 260, 250 y 230. Todos los valores primales son menores o iguales a todos los duales, y la dualidad fuerte dice que ambos extremos se encuentran en 230." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f73-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f73-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f73-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f73-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">TODO PRIMAL QUEDA A LA IZQUIERDA DE TODO DUAL</text>
+<line x1="60" y1="170" x2="865" y2="170" style="stroke:var(--ink);stroke-width:1.8"/>
+<line x1="70" y1="165" x2="70" y2="175" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="70" y="192" class="t t-s t-m" text-anchor="middle">0</text>
+<line x1="195" y1="165" x2="195" y2="175" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="195" y="192" class="t t-s t-m" text-anchor="middle">50</text>
+<line x1="320" y1="165" x2="320" y2="175" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="320" y="192" class="t t-s t-m" text-anchor="middle">100</text>
+<line x1="445" y1="165" x2="445" y2="175" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="445" y="192" class="t t-s t-m" text-anchor="middle">150</text>
+<line x1="570" y1="165" x2="570" y2="175" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="570" y="192" class="t t-s t-m" text-anchor="middle">200</text>
+<line x1="695" y1="165" x2="695" y2="175" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="695" y="192" class="t t-s t-m" text-anchor="middle">250</text>
+<line x1="820" y1="165" x2="820" y2="175" style="stroke:var(--ink);stroke-width:1.4"/>
+<text x="820" y="192" class="t t-s t-m" text-anchor="middle">300</text>
+<rect x="70" y="167" width="575" height="6" style="fill:var(--accent);opacity:.35"/>
+<rect x="645" y="167" width="175" height="6" style="fill:var(--warm);opacity:.35"/>
+<circle cx="70" cy="170" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="70" y="124" class="t t-s t-mono" text-anchor="middle">(0, 0)</text>
+<line x1="70" y1="138" x2="70" y2="164" style="stroke:var(--accent);stroke-width:1" stroke-dasharray="5 4"/>
+<circle cx="470" cy="170" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="470" y="124" class="t t-s t-mono" text-anchor="middle">(0, 40)</text>
+<line x1="470" y1="138" x2="470" y2="164" style="stroke:var(--accent);stroke-width:1" stroke-dasharray="5 4"/>
+<circle cx="570" cy="170" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="570" y="138" class="t t-s t-mono" text-anchor="middle">(40, 0)</text>
+<line x1="570" y1="152" x2="570" y2="164" style="stroke:var(--accent);stroke-width:1" stroke-dasharray="5 4"/>
+<circle cx="620" cy="170" r="5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="620" y="124" class="t t-s t-mono" text-anchor="middle">(40, 5)</text>
+<line x1="620" y1="138" x2="620" y2="164" style="stroke:var(--accent);stroke-width:1" stroke-dasharray="5 4"/>
+<circle cx="695" cy="170" r="5" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="695" y="234" class="t t-s t-mono" text-anchor="middle">y = (1, 1, 0)</text>
+<line x1="695" y1="178" x2="695" y2="222" style="stroke:var(--warm);stroke-width:1" stroke-dasharray="5 4"/>
+<circle cx="720" cy="170" r="5" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="720" y="252" class="t t-s t-mono" text-anchor="middle">y = (0, 2, 0)</text>
+<line x1="720" y1="178" x2="720" y2="240" style="stroke:var(--warm);stroke-width:1" stroke-dasharray="5 4"/>
+<circle cx="820" cy="170" r="5" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="842" y="234" class="t t-s t-mono" text-anchor="end">y = (2,5; 0; 0)</text>
+<line x1="820" y1="178" x2="820" y2="222" style="stroke:var(--warm);stroke-width:1" stroke-dasharray="5 4"/>
+<circle cx="645" cy="170" r="8" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="645" y="108" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">230: primal (30, 20) y dual (0,4; 1,4; 0)</text>
+<line x1="645" y1="118" x2="645" y2="158" style="stroke:var(--good);stroke-width:1.2"/>
+<text x="70" y="62" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">valores del primal (se maximiza): cotas inferiores</text>
+<text x="820" y="62" class="t t-s t-b" text-anchor="end" style="fill:var(--warm)">valores del dual (se minimiza): cotas superiores</text>
+<text x="430" y="300" class="t t-s t-m" text-anchor="middle">si encuentras un primal y un dual con el mismo valor, los dos son óptimos: el dual certifica</text>
+</svg></div><figcaption><b>Dualidad débil.</b> Cada punto azul es el valor de un plan factible (0, 160, 200, 220); cada punto naranja, el valor de una cota dual (250, 260, 300). Ninguno azul pasa de ninguno naranja. El verde, 230, es donde se tocan: primal <span class="math">(30, 20)</span> y dual <span class="math">(0{,}4;\ 1{,}4;\ 0)</span>.</figcaption></figure><div class="prose"><p>¿Siempre se tocan? Sí.</p></div><div class="enunciado enunciado-teorema" id="a7-fuerte"><p class="enunciado-t"><b>Teorema 7.2</b> <span class="nombre">(dualidad fuerte (strong duality))</span></p><p>Si el primal tiene óptimo finito <span class="math">v^*</span>, el dual también lo tiene y su valor es <span class="math">v^*</span>.</p></div><div class="prose"><p>La demostración usa el <b>lema de Farkas</b> (<i>Farkas' lemma</i>, en la versión de Gale): para una matriz <span class="math">G</span> y un vector <span class="math">h</span>, o bien existe <span class="math">y \ge 0</span> con <span class="math">Gy \ge h</span>, o bien existe <span class="math">w \ge 0</span> con <span class="math">G^\top w \le 0</span> y <span class="math">h^\top w &gt; 0</span>, y no ocurren ambas. (Que no ocurren ambas es una línea: <span class="math">0 &lt; h^\top w \le w^\top G y = (G^\top w)^\top y \le 0</span>. Que al menos una ocurre es un argumento geométrico de hiperplano separador, y se demuestra en <a href="https://aaramirez.github.io/investigacion-de-operaciones/04-dualidad-y-sensibilidad.html" target="_blank" rel="noopener">Investigación de operaciones, capítulo 4</a>.)</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a7-fuerte">Teorema 7.2</a></summary><p>Por la dualidad débil, todo <span class="math">y</span> dual factible cumple <span class="math">b^\top y \ge v^*</span>. Se quiere ver que existe uno con <span class="math">b^\top y \le v^*</span>. Supón que no: el sistema <span class="math">A^\top y \ge c,\ -b^\top y \ge -v^*,\ y \ge 0</span> no tiene solución. Es de la forma <span class="math">Gy \ge h</span> con <span class="math">G = \begin{pmatrix} A^\top \\ -b^\top \end{pmatrix}</span> y <span class="math">h = \begin{pmatrix} c \\ -v^* \end{pmatrix}</span>. Por Farkas existe <span class="math">w = (x, \lambda) \ge 0</span> con <span class="math">G^\top w \le 0</span> y <span class="math">h^\top w &gt; 0</span>, es decir,</p><div class="math-display">Ax - \lambda b \le 0 \qquad\text{y}\qquad c^\top x - \lambda v^* &gt; 0.</div><p><i>Caso <span class="math">\lambda &gt; 0</span>.</i> Entonces <span class="math">x/\lambda</span> es factible para el primal (<span class="math">A(x/\lambda) \le b</span> y <span class="math">x/\lambda \ge 0</span>) y su valor es <span class="math">c^\top x/\lambda &gt; v^*</span>: contradice que <span class="math">v^*</span> sea el óptimo. <i>Caso <span class="math">\lambda = 0</span>.</i> Entonces <span class="math">Ax \le 0</span>, <span class="math">x \ge 0</span> y <span class="math">c^\top x &gt; 0</span>. Si <span class="math">x_0</span> es factible, <span class="math">x_0 + tx</span> es factible para todo <span class="math">t \ge 0</span> y su valor <span class="math">c^\top x_0 + t\, c^\top x</span> crece sin límite, lo que contradice que el óptimo sea finito. En los dos casos hay contradicción, así que existe un dual con <span class="math">b^\top y \le v^*</span>, y por la dualidad débil, igual a <span class="math">v^*</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Del teorema sale otra propiedad útil, la <b>holgura complementaria</b> (<i>complementary slackness</i>). Si <span class="math">x^*</span> e <span class="math">y^*</span> son óptimos, en la cadena de la dualidad débil todas las desigualdades son igualdades. De <span class="math">y^{*\top}Ax^* = y^{*\top}b</span> sale <span class="math">y^*_i\,(b_i - A_i x^*) = 0</span> para cada fila <span class="math">i</span>: <b>si una restricción tiene holgura, su variable dual es cero; si su variable dual es positiva, la restricción está activa.</b> Y de <span class="math">x^{*\top}A^\top y^* = x^{*\top}c</span> sale lo simétrico para las variables.</p><p>En la digitalización, el óptimo <span class="math">(30, 20)</span> gasta todas las horas de escáner y de revisión (activas) pero solo 30 de las 40 plazas de cuota (holgura 10). Entonces <span class="math">y_3 = 0</span>, y el dual es <span class="math">y = (0{,}4;\ 1{,}4;\ 0)</span>: una hora más de escáner vale 0,4 centenas de lecturas, una de revisión, 1,4, y una plaza más de cuota, nada. Son los <b>precios sombra</b> (<i>shadow prices</i>) de la sensibilidad.</p></div><figure class="fig fig-esquema" id="07-diagrama-2"><div class="lienzo"><svg viewBox="0 0 800 400" style="min-width:800px" role="img" aria-label="Geometría del dual. El vector del objetivo c = (5, 4) cae dentro del cono que forman las normales de las dos restricciones activas en el óptimo, la del escáner n1 = (2, 3) y la de revisión n2 = (3, 2). Se escribe como c = 0,4 por n1 más 1,4 por n2. Esos coeficientes, 0,4 y 1,4, son las variables duales: el precio de una hora de escáner y el de una hora de revisión. La restricción de cuota no está activa y su variable dual vale 0." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f72-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f72-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f72-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f72-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL OBJETIVO ES UNA MEZCLA DE LAS RESTRICCIONES ACTIVAS: LOS COEFICIENTES SON EL DUAL</text>
+<polygon points="80,360 184,204 340,152 236,256" style="fill:var(--accent-soft);opacity:.45;stroke:none"/>
+<line x1="80" y1="360" x2="121.6" y2="297.6" style="stroke:var(--accent);stroke-width:1.2" stroke-dasharray="5 4"/>
+<line x1="121.6" y1="297.6" x2="340" y2="152" style="stroke:var(--accent);stroke-width:1.2" stroke-dasharray="5 4"/>
+<line x1="80" y1="360" x2="298.4" y2="214.4" style="stroke:var(--accent);stroke-width:1.2" stroke-dasharray="5 4"/>
+<line x1="298.4" y1="214.4" x2="340" y2="152" style="stroke:var(--accent);stroke-width:1.2" stroke-dasharray="5 4"/>
+<line x1="80" y1="360" x2="184" y2="204" style="stroke:var(--accent);stroke-width:2.4" marker-end="url(#f72-n)"/>
+<line x1="80" y1="360" x2="236" y2="256" style="stroke:var(--good);stroke-width:2.4" marker-end="url(#f72-g)"/>
+<line x1="80" y1="360" x2="340" y2="152" style="stroke:var(--warm);stroke-width:3" marker-end="url(#f72-w)"/>
+<text x="176" y="198" class="t t-s t-b" text-anchor="end">n1 = (2, 3) escáner</text>
+<text x="244" y="270" class="t t-s t-b" text-anchor="start">n2 = (3, 2) revisión</text>
+<text x="348" y="146" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">c = (5, 4) objetivo</text>
+<text x="113.6" y="301.6" class="t t-s t-mono" text-anchor="end">0,4·n1</text>
+<text x="304.4" y="230.4" class="t t-s t-mono" text-anchor="start">1,4·n2</text>
+<rect x="470" y="60" width="310" height="290" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="484" y="84" class="t t-s t-b" text-anchor="start">En el óptimo (30, 20)</text>
+<text x="484" y="106" class="t t-s t-mono" text-anchor="start">activas: escáner y revisión</text>
+<text x="484" y="124" class="t t-s t-mono" text-anchor="start">inactiva: cuota (A = 30 &lt; 40)</text>
+<text x="484" y="154" class="t t-s t-mono" text-anchor="start">c = y1·n1 + y2·n2 + y3·n3</text>
+<text x="484" y="172" class="t t-s t-mono" text-anchor="start">(5, 4) = 0,4·(2, 3) + 1,4·(3, 2) + 0·(1, 0)</text>
+<text x="484" y="202" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Dual: y = (0,4; 1,4; 0)</text>
+<text x="484" y="224" class="t t-s t-mono" text-anchor="start">b·y = 120·0,4 + 130·1,4 + 40·0</text>
+<text x="484" y="242" class="t t-s t-mono" text-anchor="start">    = 48 + 182 = 230 = valor primal</text>
+<text x="484" y="272" class="t t-s t-m" text-anchor="start">Una hora más de escáner vale</text>
+<text x="484" y="288" class="t t-s t-m" text-anchor="start">0,4 centenas de lecturas;</text>
+<text x="484" y="304" class="t t-s t-m" text-anchor="start">una de revisión, 1,4; una plaza</text>
+<text x="484" y="320" class="t t-s t-m" text-anchor="start">más de cuota, nada.</text>
+</svg></div><figcaption><b>La geometría del dual.</b> El vector del objetivo <span class="math">c = (5,4)</span> es una mezcla con coeficientes no negativos de las normales de las restricciones activas: <span class="math">c = 0{,}4\,(2,3) + 1{,}4\,(3,2)</span>. Los coeficientes son exactamente las variables duales. Si <span class="math">c</span> cayera fuera de ese cono, el vértice no sería óptimo.</figcaption></figure><div class="lab" id="07-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Un programa lineal en dos variables: mueve las restricciones y mira el óptimo del primal y el del dual coincidir</h3></div><p class="hint">Los deslizadores cambian las horas de escáner, las de revisión, la cuota y el valor de cada tipo de libro. El pentágono se redibuja, el óptimo se desplaza (a veces salta a otro vértice) y el dual, resuelto aparte entre los vértices de su propia región, da siempre el mismo valor. La tabla muestra las variables duales, las holguras y su producto, que es 0 en las tres filas. Con «Sortear» se eligen un plan factible y una cota dual al azar para ver que el primero queda a la izquierda del óptimo y la segunda a la derecha.</p><style>
+[id="07-lab-1"] .a7l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="07-lab-1"] .a7l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="07-lab-1"] .a7l1-pan{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:760px){[id="07-lab-1"] .a7l1-pan{grid-template-columns:minmax(0,1fr)}}
+[id="07-lab-1"] svg.a7l1-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="07-lab-1"] .a7l1-tbl{border-collapse:collapse;font:500 .78rem var(--f-mono);width:100%}
+[id="07-lab-1"] .a7l1-tbl th,[id="07-lab-1"] .a7l1-tbl td{border:1px solid var(--line);padding:3px 6px;text-align:right}
+[id="07-lab-1"] .a7l1-tbl th{font:600 .66rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="07-lab-1"] .a7l1-tbl td:first-child,[id="07-lab-1"] .a7l1-tbl th:first-child{text-align:left}
+</style>
+<div class="ctls">
+  <div class="ctl"><label for="a7l1-b1">Horas de escáner (b1)</label><output id="a7l1-b1o">120</output><input type="range" id="a7l1-b1" min="40" max="200" step="5" value="120"></div>
+  <div class="ctl"><label for="a7l1-b2">Horas de revisión (b2)</label><output id="a7l1-b2o">130</output><input type="range" id="a7l1-b2" min="40" max="200" step="5" value="130"></div>
+  <div class="ctl"><label for="a7l1-b3">Cuota de libros antiguos (b3)</label><output id="a7l1-b3o">40</output><input type="range" id="a7l1-b3" min="5" max="80" step="1" value="40"></div>
+  <div class="ctl"><label for="a7l1-c1">Valor de un libro antiguo (c1)</label><output id="a7l1-c1o">5,0</output><input type="range" id="a7l1-c1" min="1" max="10" step="0.5" value="5"></div>
+  <div class="ctl"><label for="a7l1-c2">Valor de un libro moderno (c2)</label><output id="a7l1-c2o">4,0</output><input type="range" id="a7l1-c2" min="1" max="10" step="0.5" value="4"></div>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="a7l1-par">Sortear un primal y un dual factibles</button>
+  <button type="button" id="a7l1-sem">Otra semilla</button>
+  <button type="button" id="a7l1-rs">Valores del capítulo</button>
+</div>
+<div class="a7l1-pan">
+  <div class="a7l1-caja"><span class="a7l1-rot">El primal: región factible, objetivo (naranja) y vértice óptimo (verde)</span>
+    <svg class="a7l1-svg" id="a7l1-svg" viewBox="0 0 560 420" role="img" aria-label="Región factible del programa lineal con la recta del objetivo y el vértice óptimo"></svg></div>
+  <div class="a7l1-caja"><span class="a7l1-rot">El dual: una variable por restricción</span>
+    <table class="a7l1-tbl" id="a7l1-tbl" aria-label="Variables duales, holguras y su producto"></table>
+    <span class="a7l1-rot" style="margin-top:10px">Primal ≤ dual, y se tocan en el óptimo</span>
+    <svg class="a7l1-svg" id="a7l1-rec" viewBox="0 0 300 100" role="img" aria-label="Recta con los valores del primal factible, el óptimo y el dual factible"></svg></div>
+</div>
+<div class="readout texto" id="a7l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Mueve las horas disponibles o los valores de cada libro y mira el vértice óptimo cambiar. El dual se resuelve aparte, buscando entre los vértices de su propia región, y su valor coincide con el del primal: es la dualidad fuerte. La variable dual de una restricción con holgura es 0 (holgura complementaria); la de una activa es su precio sombra.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Resuelve el primal y el dual con <code>scipy</code> y comprueba la holgura complementaria</h3></div><p>Vas a resolver los dos programas de la digitalización con <code>scipy.optimize.linprog</code> y la relajación de la cobertura de vértices de la ciudad. Usa la carpeta <code>avanzados</code> (con <code>biblioteca.py</code>) del capítulo 1, y su entorno virtual; instala <code>scipy</code>:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>cd $HOME\avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install scipy</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/avanzados</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install scipy</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>dual.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""dual.py: el primal y el dual de un programa lineal, y la relajación de la cobertura de vértices (capítulo 7).</span>
+<span class="ln"></span>
+<span class="ln">Biblioteca Ejemplo digitaliza libros antiguos (A) y modernos (M) cada semana.</span>
+<span class="ln">  maximizar   5 A + 4 M        (centenas de lecturas esperadas por semana)</span>
+<span class="ln">  sujeto a    2 A + 3 M &lt;= 120 (horas de escáner)</span>
+<span class="ln">              3 A + 2 M &lt;= 130 (horas de revisión)</span>
+<span class="ln">                  A     &lt;=  40 (cuota de libros antiguos)</span>
+<span class="ln">              A, M &gt;= 0</span>
+<span class="ln"></span>
+<span class="ln">Uso: python dual.py       (necesita scipy y biblioteca.py en la misma carpeta)</span>
+<span class="ln">"""</span>
+<span class="ln">import numpy as np</span>
+<span class="ln">from scipy.optimize import linprog, milp, LinearConstraint, Bounds</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import AVENIDAS, BARRIOS</span>
+<span class="ln"></span>
+<span class="ln">c = np.array([5, 4])</span>
+<span class="ln">A = np.array([[2, 3], [3, 2], [1, 0]])</span>
+<span class="ln">b = np.array([120, 130, 40])</span>
+<span class="ln"></span>
+<span class="ln"># Primal: linprog minimiza, así que se cambia el signo de c.</span>
+<span class="ln">primal = linprog(-c, A_ub=A, b_ub=b, bounds=(0, None), method="highs")</span>
+<span class="ln">print("PRIMAL   (A, M) =", primal.x, " valor =", -primal.fun)</span>
+<span class="ln"></span>
+<span class="ln"># Dual: minimizar b·y sujeto a Aᵀ y &gt;= c, y &gt;= 0  (se escribe -Aᵀ y &lt;= -c).</span>
+<span class="ln">dual = linprog(b, A_ub=-A.T, b_ub=-c, bounds=(0, None), method="highs")</span>
+<span class="ln">print("DUAL     y =", np.round(dual.x, 4), " valor =", dual.fun)</span>
+<span class="ln">print("Dualidad fuerte: primal == dual -&gt;", np.isclose(-primal.fun, dual.fun))</span>
+<span class="ln"></span>
+<span class="ln"># Holgura complementaria: y_i * (b_i - A_i x) = 0 para cada restricción.</span>
+<span class="ln">holgura = b - A @ primal.x</span>
+<span class="ln">print("holguras b - Ax =", holgura, "  y * holgura =", np.round(dual.x * holgura, 10))</span>
+<span class="ln">print("El precio sombra de la cuota (y3) es 0 porque sobra cuota: A =", primal.x[0], "&lt; 40")</span>
+<span class="ln"></span>
+<span class="ln"># Sensibilidad: una hora más de escáner vale y1 centenas de lecturas.</span>
+<span class="ln">mas = linprog(-c, A_ub=A, b_ub=b + np.array([1, 0, 0]), bounds=(0, None), method="highs")</span>
+<span class="ln">print("Con 121 horas de escáner el valor sube de", -primal.fun, "a", round(-mas.fun, 4), "(y1 =", round(dual.x[0], 4), ")")</span>
+<span class="ln"></span>
+<span class="ln"># Relajación lineal de la cobertura de vértices en la ciudad: min sum x_v, x_u + x_v &gt;= 1, 0 &lt;= x &lt;= 1.</span>
+<span class="ln">n = len(BARRIOS)</span>
+<span class="ln">M = np.zeros((len(AVENIDAS), n))</span>
+<span class="ln">for i, (u, v, _) in enumerate(AVENIDAS):</span>
+<span class="ln">    M[i, BARRIOS.index(u)] = M[i, BARRIOS.index(v)] = 1</span>
+<span class="ln">fraccionaria = linprog(np.ones(n), A_ub=-M, b_ub=-np.ones(len(AVENIDAS)), bounds=(0, 1), method="highs")</span>
+<span class="ln">entera = milp(np.ones(n), constraints=LinearConstraint(M, lb=1), integrality=np.ones(n), bounds=Bounds(0, 1))</span>
+<span class="ln">print("Cobertura de vértices en la ciudad: relajación =", fraccionaria.fun, " entera =", round(entera.fun),</span>
+<span class="ln">      " brecha =", round(entera.fun / fraccionaria.fun, 3))</span>
+<span class="ln">print("  x fraccionario:", {v: float(round(x, 2)) for v, x in zip(BARRIOS, fraccionaria.x)})</span>
+<span class="ln">print("  cobertura entera:", [BARRIOS[i] for i in range(n) if entera.x[i] &gt; 0.5])</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 49 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>python dual.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 dual.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> el primal da <span class="math">(A, M) = (30, 20)</span> con valor 230 y el dual <span class="math">y = (0{,}4;\ 1{,}4;\ 0)</span> con el mismo valor 230: la dualidad fuerte. Las holguras son <code>[0, 0, 10]</code> y el producto con <span class="math">y</span> es cero en las tres filas, que es la holgura complementaria. Con 121 horas de escáner el valor sube de 230 a 230,4: exactamente <span class="math">y_1 = 0{,}4</span>. Al final, la relajación de la cobertura de vértices cuesta 4 (con <span class="math">x_v = \tfrac12</span> en los ocho barrios) y la mejor cobertura entera, 5: una brecha de 1,25 que el cuarto apartado explica.</p></div></section>
+<section><h2>Flujo máximo y corte mínimo como un par de programas duales</h2><div class="prose"><p>El <a href="06-flujo-en-redes.html">teorema de flujo máximo y corte mínimo del capítulo 6</a> es un caso de dualidad fuerte. El flujo máximo se escribe como programa lineal, agregando una arista de retorno de <span class="math">t</span> a <span class="math">s</span> y maximizando su flujo:</p><div class="math-display">\text{máx } f_{ts} \quad\text{con}\quad \sum_{e\ \text{entra a } v} f_e - \sum_{e\ \text{sale de } v} f_e = 0 \ \ (\forall v),\qquad f_e \le c_e,\qquad f \ge 0.</div><p>Dualizando (una variable libre <span class="math">d(v)</span> por la conservación en cada nodo y una <span class="math">z_e \ge 0</span> por cada capacidad) queda:</p><div class="math-display">\text{mín } \sum_{e} c_e z_e \quad\text{con}\quad z_{(u,v)} \ge d(v) - d(u)\ \ \text{para cada arista},\qquad d(t) - d(s) \ge 1,\qquad z \ge 0.</div><p>Se lee como un <b>corte fraccionario</b>: <span class="math">d(v)</span> es una distancia de <span class="math">v</span> a la fuente, y <span class="math">z_e</span> es cuánto «cruza» la arista <span class="math">e</span>. Un corte de verdad es el caso en que <span class="math">d</span> vale 0 en <span class="math">S</span> y 1 en <span class="math">T</span>, y entonces <span class="math">z_e = 1</span> exactamente en las aristas que van de <span class="math">S</span> a <span class="math">T</span>, y <span class="math">\sum c_e z_e = c(S,T)</span>. La figura lo dibuja con la red del capítulo 6.</p></div><figure class="fig fig-esquema" id="07-diagrama-4"><div class="lienzo"><svg viewBox="0 0 880 420" style="min-width:880px" role="img" aria-label="El flujo máximo y el corte mínimo como un par de programas duales, sobre la red de seis nodos del capítulo 6. En el primal, una variable de flujo por arista con restricciones de capacidad y de conservación. En el dual, una variable d(v) por nodo, que vale 0 del lado de la fuente y 1 del lado del sumidero, y una variable z(e) por arista, que vale 1 si la arista cruza el corte. En la red, s y b valen 0 y las aristas s a a y b a d, de capacidades 10 y 9, valen 1: el dual cuesta 19, igual que el flujo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f74-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f74-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f74-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f74-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL PAR PRIMAL-DUAL DEL FLUJO: d(v) = 0 EN S, 1 EN T</text>
+<line x1="62.0208" y1="177.979" x2="146.565" y2="93.435" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f74-w)"/>
+<text x="75" y="131" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">z = 1 · 10</text>
+<line x1="62.0208" y1="202.021" x2="146.565" y2="286.565" style="stroke:var(--muted);stroke-width:1.3" marker-end="url(#f74-m)"/>
+<text x="89" y="259" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10</text>
+<line x1="160" y1="97" x2="160" y2="281" style="stroke:var(--muted);stroke-width:1.3" marker-end="url(#f74-m)"/>
+<text x="174" y="194" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">2</text>
+<line x1="177" y1="80" x2="301" y2="80" style="stroke:var(--muted);stroke-width:1.3" marker-end="url(#f74-m)"/>
+<text x="240" y="72" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">4</text>
+<line x1="169.999" y1="93.7485" x2="308.825" y2="284.634" style="stroke:var(--muted);stroke-width:1.3" marker-end="url(#f74-m)"/>
+<text x="218" y="192" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">8</text>
+<line x1="177" y1="300" x2="301" y2="300" style="stroke:var(--warm);stroke-width:2.4" marker-end="url(#f74-w)"/>
+<text x="240" y="318" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">z = 1 · 9</text>
+<line x1="332.021" y1="92.0208" x2="416.565" y2="176.565" style="stroke:var(--muted);stroke-width:1.3" marker-end="url(#f74-m)"/>
+<text x="391" y="129" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10</text>
+<line x1="320" y1="283" x2="320" y2="99" style="stroke:var(--muted);stroke-width:1.3" marker-end="url(#f74-m)"/>
+<text x="334" y="194" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">6</text>
+<line x1="332.021" y1="287.979" x2="416.565" y2="203.435" style="stroke:var(--muted);stroke-width:1.3" marker-end="url(#f74-m)"/>
+<text x="391" y="261" class="t t-s t-mono" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">10</text>
+<circle cx="50" cy="190" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="50" y="194.5" class="t t-b" text-anchor="middle">s</text>
+<text x="50" y="224" class="t t-s t-mono t-m" text-anchor="middle">d = 0</text>
+<circle cx="160" cy="80" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="160" y="84.5" class="t t-b" text-anchor="middle">a</text>
+<text x="160" y="54" class="t t-s t-mono t-m" text-anchor="middle">d = 1</text>
+<circle cx="160" cy="300" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="160" y="304.5" class="t t-b" text-anchor="middle">b</text>
+<text x="160" y="334" class="t t-s t-mono t-m" text-anchor="middle">d = 0</text>
+<circle cx="320" cy="80" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="320" y="84.5" class="t t-b" text-anchor="middle">c</text>
+<text x="320" y="54" class="t t-s t-mono t-m" text-anchor="middle">d = 1</text>
+<circle cx="320" cy="300" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="320" y="304.5" class="t t-b" text-anchor="middle">d</text>
+<text x="320" y="334" class="t t-s t-mono t-m" text-anchor="middle">d = 1</text>
+<circle cx="430" cy="190" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="430" y="194.5" class="t t-b" text-anchor="middle">t</text>
+<text x="430" y="224" class="t t-s t-mono t-m" text-anchor="middle">d = 1</text>
+<rect x="480" y="50" width="390" height="350" rx="8" style="fill:var(--card);stroke:var(--line);stroke-width:1.4"/>
+<text x="494" y="74" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">PRIMAL (flujo)</text>
+<text x="494" y="96" class="t t-s t-mono" text-anchor="start">máx  |f|  (lo que sale de s)</text>
+<text x="494" y="114" class="t t-s t-mono" text-anchor="start">0 ≤ f(e) ≤ c(e)   una por arista</text>
+<text x="494" y="132" class="t t-s t-mono" text-anchor="start">entra = sale en cada nodo salvo s y t</text>
+<text x="494" y="168" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">DUAL (corte)</text>
+<text x="494" y="190" class="t t-s t-mono" text-anchor="start">mín  Σ c(e)·z(e)</text>
+<text x="494" y="208" class="t t-s t-mono" text-anchor="start">z(e) ≥ d(v) − d(u)  para e = (u, v)</text>
+<text x="494" y="226" class="t t-s t-mono" text-anchor="start">d(t) − d(s) = 1,   z(e) ≥ 0</text>
+<text x="494" y="262" class="t t-s t-b" text-anchor="start">DICCIONARIO</text>
+<text x="494" y="284" class="t t-s t-mono" text-anchor="start">una variable primal f(e)  ↔  una restricción dual</text>
+<text x="494" y="302" class="t t-s t-mono" text-anchor="start">una restricción primal  ↔  una variable dual</text>
+<text x="494" y="320" class="t t-s t-mono" text-anchor="start">valor primal = valor dual = 19</text>
+<text x="494" y="338" class="t t-s t-mono" text-anchor="start">(el corte entero sale porque la matriz es TU)</text>
+<text x="494" y="372" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">z(e) = 1 solo para s→a y b→d: 10 + 9 = 19.</text>
+</svg></div><figcaption><b>El par primal-dual del flujo.</b> A la izquierda, la red con <span class="math">d(v) = 0</span> en <span class="math">S = \{s, b\}</span> y 1 en el resto, y <span class="math">z = 1</span> en las dos aristas que cruzan (naranja): el dual cuesta <span class="math">10 + 9 = 19</span>. A la derecha, el diccionario: cada variable de flujo es una restricción del dual y cada restricción, una variable.</figcaption></figure><div class="prose"><p>La dualidad fuerte dice que el mínimo de este dual es igual al flujo máximo. Falta ver que ese mínimo se alcanza en un corte de verdad (con <span class="math">d \in \{0,1\}</span>), y la demostración es corta y bonita: dada cualquier solución dual <span class="math">(d, z)</span> con <span class="math">d(s) = 0</span> y <span class="math">d(t) \ge 1</span>, se elige un umbral <span class="math">\theta</span> al azar, uniforme en <span class="math">[0,1)</span>, y se toma <span class="math">S_\theta = \{v : d(v) \le \theta\}</span>. Una arista <span class="math">(u,v)</span> cruza de <span class="math">S_\theta</span> a su complemento cuando <span class="math">d(u) \le \theta \lt d(v)</span>, y eso ocurre con probabilidad a lo más <span class="math">\max(0,\, d(v) - d(u)) \le z_{(u,v)}</span>. Entonces el valor esperado de la capacidad del corte es a lo más <span class="math">\sum c_e z_e</span>, y existe algún <span class="math">\theta</span> cuyo corte cuesta eso o menos. El mínimo fraccionario no es mejor que el mejor corte, y con la dualidad fuerte se recupera el teorema del capítulo 6. Es una segunda demostración, más general: la misma técnica (umbral aleatorio sobre una solución fraccionaria) aparece en el redondeo del capítulo 8.</p></div></section>
+<section><h2>Relajación lineal y la brecha de integralidad</h2><div class="prose"><p>Para la cobertura de vértices, soltar la condición <span class="math">x_v \in \{0,1\}</span> da el LP</p><div class="math-display">\text{mín } \sum_v x_v\quad\text{con}\quad x_u + x_v \ge 1\ \ (\text{cada avenida}),\qquad 0 \le x_v \le 1.</div><p>Es una <b>relajación lineal</b> (<i>linear relaxation</i>): se relajan las exigencias. Como todo programa entero factible lo es también para el relajado, el óptimo del LP es una <b>cota inferior</b> del óptimo entero: <span class="math">\text{LP} \le \text{OPT}</span>. Es una cota que se calcula en tiempo polinomial, y eso es exactamente lo que hace falta para aproximar (capítulo 8).</p><p>¿Qué tan buena es la cota? La <b>brecha de integralidad</b> (<i>integrality gap</i>) es el peor cociente <span class="math">\text{OPT}/\text{LP}</span> sobre todas las instancias. En la ciudad, la relajación da 4 (poniendo <span class="math">\tfrac12</span> en los ocho barrios: cada avenida suma 1) y la mejor cobertura entera necesita 5: una razón de 1,25. En un triángulo, la relajación pone <span class="math">\tfrac12</span> en cada vértice y cuesta 1,5, mientras que cualquier cobertura entera necesita 2. En el grafo completo de <span class="math">n</span> vértices, el LP cuesta <span class="math">n/2</span> y el entero <span class="math">n - 1</span>, así que la razón tiende a 2.</p></div><figure class="fig fig-comparacion" id="07-diagrama-5"><div class="lienzo"><svg viewBox="0 0 860 380" style="min-width:860px" role="img" aria-label="La brecha de integralidad de la cobertura de vértices. En un triángulo, la relajación lineal pone un medio en cada vértice y cuesta 1,5, mientras que cualquier cobertura entera necesita 2 vértices. En el grafo completo de n vértices, la relajación cuesta n sobre 2 y la cobertura entera n menos 1: para n igual a 3, 4, 6 y 8 la razón es 1,33, 1,5, 1,67 y 1,75, y se acerca a 2." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f75-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f75-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f75-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f75-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LA BRECHA DE INTEGRALIDAD: LA RELAJACIÓN SE PASA DE OPTIMISTA</text>
+<line x1="120.077" y1="117.365" x2="59.9228" y2="222.635" style="stroke:var(--muted);stroke-width:2"/>
+<line x1="70" y1="240" x2="190" y2="240" style="stroke:var(--muted);stroke-width:2"/>
+<line x1="200.077" y1="222.635" x2="139.923" y2="117.365" style="stroke:var(--muted);stroke-width:2"/>
+<circle cx="130" cy="100" r="20" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="130" y="105" class="t t-b" text-anchor="middle">½</text>
+<circle cx="50" cy="240" r="20" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="50" y="245" class="t t-b" text-anchor="middle">½</text>
+<circle cx="210" cy="240" r="20" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="210" y="245" class="t t-b" text-anchor="middle">½</text>
+<text x="130" y="290" class="t t-s t-mono" text-anchor="middle">x = (1/2, 1/2, 1/2): cuesta 1,5</text>
+<text x="130" y="308" class="t t-s t-mono" text-anchor="middle">entero mínimo: 2 vértices</text>
+<text x="130" y="330" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">brecha 2 / 1,5 = 1,33</text>
+<text x="330" y="56" class="t t-s t-b" text-anchor="start">Grafo completo de n vértices</text>
+<text x="330" y="102" class="t t-s t-mono" text-anchor="start">n = 3</text>
+<rect x="386" y="84" width="104" height="16" rx="3" style="fill:var(--accent);opacity:.85"/>
+<rect x="386" y="106" width="78" height="16" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="496" y="97" class="t t-s t-mono" text-anchor="start">2</text>
+<text x="470" y="119" class="t t-s t-mono" text-anchor="start">1,5</text>
+<text x="820" y="108" class="t t-s t-b" text-anchor="end">razón 1,33</text>
+<text x="330" y="164" class="t t-s t-mono" text-anchor="start">n = 4</text>
+<rect x="386" y="146" width="156" height="16" rx="3" style="fill:var(--accent);opacity:.85"/>
+<rect x="386" y="168" width="104" height="16" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="548" y="159" class="t t-s t-mono" text-anchor="start">3</text>
+<text x="496" y="181" class="t t-s t-mono" text-anchor="start">2</text>
+<text x="820" y="170" class="t t-s t-b" text-anchor="end">razón 1,50</text>
+<text x="330" y="226" class="t t-s t-mono" text-anchor="start">n = 6</text>
+<rect x="386" y="208" width="260" height="16" rx="3" style="fill:var(--accent);opacity:.85"/>
+<rect x="386" y="230" width="156" height="16" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="652" y="221" class="t t-s t-mono" text-anchor="start">5</text>
+<text x="548" y="243" class="t t-s t-mono" text-anchor="start">3</text>
+<text x="820" y="232" class="t t-s t-b" text-anchor="end">razón 1,67</text>
+<text x="330" y="288" class="t t-s t-mono" text-anchor="start">n = 8</text>
+<rect x="386" y="270" width="364" height="16" rx="3" style="fill:var(--accent);opacity:.85"/>
+<rect x="386" y="292" width="208" height="16" rx="3" style="fill:var(--warm);opacity:.85"/>
+<text x="756" y="283" class="t t-s t-mono" text-anchor="start">7</text>
+<text x="600" y="305" class="t t-s t-mono" text-anchor="start">4</text>
+<text x="820" y="294" class="t t-s t-b" text-anchor="end">razón 1,75</text>
+<text x="330" y="340" class="t t-s t-mono" text-anchor="start">entero = n − 1 · fraccionario = n / 2 · razón → 2</text>
+</svg></div><figcaption><b>La brecha de integralidad.</b> A la izquierda, el triángulo con <span class="math">x = \tfrac12</span> en cada vértice: cuesta 1,5 y el mejor entero, 2. A la derecha, el grafo completo de <span class="math">n</span> vértices (azul, el entero <span class="math">n - 1</span>; naranja, el fraccionario <span class="math">n/2</span>): la razón sube a 1,33, 1,5, 1,67 y 1,75 con <span class="math">n = 3, 4, 6, 8</span>, y tiende a 2.</figcaption></figure><div class="prose"><p>Esa brecha tiene dos lecturas. Una pesimista: ninguna técnica que compare con el LP puede prometer mejor que 2 para la cobertura de vértices. Una optimista: como en esta relajación las soluciones básicas óptimas solo usan 0, <span class="math">\tfrac12</span> y 1 (Nemhauser y Trotter, 1975), redondear «<span class="math">x_v \ge \tfrac12</span> pasa a 1» da una cobertura válida que cuesta a lo más el doble del LP; es la 2-aproximación del capítulo 8.</p></div><div class="lab" id="07-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La relajación de la cobertura de vértices en un grafo pequeño: compara el óptimo fraccionario con el entero</h3></div><p class="hint">La ciudad de Biblioteca Ejemplo con un valor 0, ½ o 1 en cada barrio (pulsa un barrio para cambiarlo). El laboratorio calcula el óptimo fraccionario (4) y el entero (5) y marca en naranja las avenidas que tu asignación no cubre. Con «Poner el óptimo fraccionario» todos los barrios valen ½; con «Redondear» pasan a 1 los que valen ½ o más, y la cobertura resultante cuesta a lo más el doble. Pulsa «Grafo completo» o «Un triángulo» para ver cómo crece la brecha, y quita avenidas para armar grafos propios.</p><style>
+[id="07-lab-2"] .a7l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="07-lab-2"] .a7l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="07-lab-2"] svg.a7l2-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto;touch-action:manipulation}
+[id="07-lab-2"] .a7l2-barras{display:grid;gap:6px;margin-top:8px}
+[id="07-lab-2"] .a7l2-b{display:grid;grid-template-columns:8.5rem 1fr auto;gap:8px;align-items:center;font:600 .78rem var(--f-display)}
+[id="07-lab-2"] .a7l2-b i{display:block;height:15px;border-radius:4px;min-width:2px}
+[id="07-lab-2"] .a7l2-b output{font:600 .78rem var(--f-mono)}
+</style>
+<div class="btns" role="group" aria-label="Soluciones y grafos">
+  <button type="button" class="primary" id="a7l2-frac">Poner el óptimo fraccionario</button>
+  <button type="button" id="a7l2-ent">Poner el óptimo entero</button>
+  <button type="button" id="a7l2-red">Redondear: ≥ ½ pasa a 1</button>
+  <button type="button" id="a7l2-cero">Todo en 0</button>
+  <button type="button" id="a7l2-ciu">La ciudad</button>
+  <button type="button" id="a7l2-comp">Grafo completo</button>
+  <button type="button" id="a7l2-tri">Un triángulo</button>
+</div>
+<div class="a7l2-caja"><span class="a7l2-rot">Pulsa un barrio: 0 → ½ → 1. Pulsa una avenida: la quita o la pone</span>
+  <svg class="a7l2-svg" id="a7l2-svg" viewBox="0 0 680 440" role="img" aria-label="La ciudad con un valor de cobertura 0, un medio o 1 en cada barrio"></svg>
+  <div class="a7l2-barras" id="a7l2-bar"></div>
+</div>
+<div class="readout texto" id="a7l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El programa lineal es: minimizar la suma de los x(v) con x(u) + x(v) ≥ 1 en cada avenida y 0 ≤ x ≤ 1. Su óptimo siempre usa solo 0, ½ y 1 (resultado de Nemhauser y Trotter), así que el laboratorio lo encuentra revisando las 3⁸ combinaciones. El entero revisa las 2⁸. La razón entre ambos es la brecha de integralidad; con el grafo completo se acerca a 2.</p></div></section>
+<section><h2>Matrices totalmente unimodulares: cuándo la relajación da soluciones enteras</h2><div class="prose"><p>A veces la brecha es cero: el LP siempre tiene un óptimo entero y no hace falta redondear. Pasa con el flujo (el capítulo 6 lo mostró con otro argumento) y con el emparejamiento bipartito. Una condición sobre la matriz lo explica.</p><p>Una matriz es <b>totalmente unimodular</b> (<i>totally unimodular</i>, TU) si todo menor cuadrado (el determinante de cualquier submatriz cuadrada) vale <span class="math">0</span>, <span class="math">1</span> o <span class="math">-1</span>.</p></div><div class="enunciado enunciado-teorema" id="a7-tu"><p class="enunciado-t"><b>Teorema 7.3</b> <span class="nombre">(TU implica vértices enteros (Hoffman y Kruskal, 1956))</span></p><p>Si <span class="math">A</span> es totalmente unimodular y <span class="math">b</span> es entero, todo vértice del poliedro <span class="math">\{x : Ax \le b,\ x \ge 0\}</span> es entero.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a7-tu">Teorema 7.3</a></summary><p>Un vértice <span class="math">x^*</span> del poliedro es la solución única de un sistema de <span class="math">n</span> ecuaciones linealmente independientes tomadas de las restricciones activas: <span class="math">Bx^* = b'</span>, con <span class="math">B</span> una submatriz cuadrada invertible de las filas de <span class="math">A</span> y de las filas <span class="math">-I</span> (para las variables que valen 0), y <span class="math">b'</span> las partes derechas correspondientes, que son enteras. Si <span class="math">B</span> incluye filas de <span class="math">-I</span>, el determinante de <span class="math">B</span> coincide, salvo el signo, con el de una submatriz cuadrada de <span class="math">A</span>, así que vale <span class="math">\pm 1</span> (no es 0 porque <span class="math">B</span> es invertible); si no incluye filas de <span class="math">-I</span>, es una submatriz de <span class="math">A</span> y vale <span class="math">\pm 1</span> por la misma razón. Por la regla de Cramer, <span class="math">x^*_j = \det(B_j)/\det(B)</span>, donde <span class="math">B_j</span> es <span class="math">B</span> con la columna <span class="math">j</span> reemplazada por <span class="math">b'</span>. El numerador es un determinante de enteros, entero, y el denominador es <span class="math">\pm 1</span>. Entonces <span class="math">x^*_j \in \mathbb{Z}</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Hace falta saber cuándo una matriz es TU, y hay una familia grande que lo es.</p></div><div class="enunciado enunciado-teorema" id="a7-bip"><p class="enunciado-t"><b>Teorema 7.4</b> <span class="nombre">(la matriz de incidencia de un grafo bipartito es TU)</span></p><p>Si <span class="math">G</span> es bipartito, su matriz de incidencia vértice-arista (una fila por vértice, una columna por arista, con un 1 donde el vértice es extremo de la arista) es totalmente unimodular.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#a7-bip">Teorema 7.4</a></summary><p>Por inducción en el tamaño <span class="math">k</span> de la submatriz cuadrada <span class="math">N</span>. Para <span class="math">k = 1</span> todas las entradas son 0 o 1. Sea <span class="math">k &gt; 1</span>. Cada columna de <span class="math">N</span> tiene a lo más dos 1 (una arista tiene dos extremos). Tres casos. (1) Si alguna columna es toda ceros, <span class="math">\det N = 0</span>. (2) Si alguna columna tiene exactamente un 1, se desarrolla el determinante por esa columna: <span class="math">\det N = \pm \det N'</span> con <span class="math">N'</span> de tamaño <span class="math">k-1</span>, que es <span class="math">0</span> o <span class="math">\pm 1</span> por hipótesis. (3) Si todas las columnas tienen exactamente dos 1, como el grafo es bipartito, uno de los dos 1 está en una fila de un lado (libros) y el otro en una fila del otro lado (servidores). La suma de las filas del primer lado es el vector de unos, igual que la de las filas del segundo lado: las filas son linealmente dependientes y <span class="math">\det N = 0</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Las consecuencias son directas. El LP de emparejamiento máximo, <span class="math">\max \sum x_e</span> con <span class="math">\sum_{e \ni v} x_e \le 1</span> en cada vértice, tiene matriz TU y partes derechas enteras: sus vértices son enteros, así que el LP <b>es</b> el emparejamiento. El dual (la cobertura de vértices de un grafo bipartito) también tiene vértices enteros, y por la dualidad fuerte, <b>el emparejamiento máximo es igual a la cobertura mínima</b> en un grafo bipartito (teorema de König). Y la matriz de incidencia de un grafo dirigido (la del flujo) es TU, que da la integridad del flujo sin hablar de caminos de aumento.</p><p>La condición de bipartito es necesaria: el triángulo no es bipartito, su matriz de incidencia tiene determinante 2, y por eso el LP de su cobertura tiene el vértice <span class="math">(\tfrac12, \tfrac12, \tfrac12)</span>, el de la brecha.</p></div><figure class="fig fig-comparacion" id="07-diagrama-6"><div class="lienzo"><svg viewBox="0 0 880 400" style="min-width:880px" role="img" aria-label="Unimodularidad total. A la izquierda, un grafo bipartito de cuatro vértices, L1 y L2 contra s1 y s2, con su matriz de incidencia vértice-arista: todos sus menores valen 0, 1 o menos 1, es totalmente unimodular, y los vértices del poliedro son enteros. A la derecha, el triángulo, que no es bipartito: su matriz de incidencia tiene determinante 2, y el poliedro tiene el vértice fraccionario con un medio en cada coordenada." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f76-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f76-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f76-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f76-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">BIPARTITO: TODOS LOS MENORES EN {−1, 0, 1}</text>
+<text x="450" y="22" class="t t-xs t-b t-m" text-anchor="start">CICLO IMPAR: UN MENOR VALE 2</text>
+<line x1="87" y1="100" x2="233" y2="100" style="stroke:var(--muted);stroke-width:1.8"/>
+<text x="160" y="96" class="t t-s t-mono t-m" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">e1</text>
+<line x1="84.1449" y1="109.43" x2="235.855" y2="210.57" style="stroke:var(--muted);stroke-width:1.8"/>
+<text x="118" y="136" class="t t-s t-mono t-m" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">e2</text>
+<line x1="84.1449" y1="210.57" x2="235.855" y2="109.43" style="stroke:var(--muted);stroke-width:1.8"/>
+<text x="118" y="190" class="t t-s t-mono t-m" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">e3</text>
+<line x1="87" y1="220" x2="233" y2="220" style="stroke:var(--muted);stroke-width:1.8"/>
+<text x="160" y="234" class="t t-s t-mono t-m" text-anchor="middle" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--ink)">e4</text>
+<circle cx="70" cy="100" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="70" y="104.5" class="t t-b" text-anchor="middle">L1</text>
+<circle cx="70" cy="220" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="70" y="224.5" class="t t-b" text-anchor="middle">L2</text>
+<circle cx="250" cy="100" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="250" y="104.5" class="t t-b" text-anchor="middle">s1</text>
+<circle cx="250" cy="220" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="250" y="224.5" class="t t-b" text-anchor="middle">s2</text>
+<text x="40" y="280" class="t t-s t-m" text-anchor="start">matriz de incidencia (filas: vértices; columnas: e1 a e4)</text>
+<text x="40" y="304" class="t t-s t-mono" text-anchor="start">L1   1  1  0  0</text>
+<text x="40" y="322" class="t t-s t-mono" text-anchor="start">L2   0  0  1  1</text>
+<text x="40" y="340" class="t t-s t-mono" text-anchor="start">s1   1  0  1  0</text>
+<text x="40" y="358" class="t t-s t-mono" text-anchor="start">s2   0  1  0  1</text>
+<line x1="651.09" y1="104.478" x2="588.91" y2="205.522" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="597" y1="220" x2="723" y2="220" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="731.09" y1="205.522" x2="668.91" y2="104.478" style="stroke:var(--muted);stroke-width:1.8"/>
+<circle cx="660" cy="90" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="660" y="94.5" class="t t-b" text-anchor="middle">u</text>
+<circle cx="580" cy="220" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="580" y="224.5" class="t t-b" text-anchor="middle">v</text>
+<circle cx="740" cy="220" r="17" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="740" y="224.5" class="t t-b" text-anchor="middle">w</text>
+<text x="660" y="262" class="t t-s t-m" text-anchor="middle">aristas: uv, vw, wu</text>
+<text x="470" y="296" class="t t-s t-m" text-anchor="start">matriz de incidencia:</text>
+<text x="470" y="316" class="t t-s t-mono" text-anchor="start">u   1  0  1</text>
+<text x="470" y="334" class="t t-s t-mono" text-anchor="start">v   1  1  0</text>
+<text x="470" y="352" class="t t-s t-mono" text-anchor="start">w   0  1  1</text>
+<text x="600" y="322" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">determinante = 2</text>
+<text x="600" y="340" class="t t-s t-mono" text-anchor="start">vértice del poliedro (1/2, 1/2, 1/2)</text>
+<text x="600" y="358" class="t t-s t-mono" text-anchor="start">x(u) + x(v) ≥ 1 en las tres aristas</text>
+</svg></div><figcaption><b>Cuándo la relajación da enteros.</b> A la izquierda, el grafo bipartito (libros contra servidores) con su matriz de incidencia, totalmente unimodular: sus vértices son enteros. A la derecha, el triángulo, con determinante 2: el poliedro tiene un vértice fraccionario, el <span class="math">(\tfrac12, \tfrac12, \tfrac12)</span>.</figcaption></figure></section>
+<section><h2>Tiempo polinomial: el elipsoide (Khachiyan, 1979) y los puntos interiores (Karmarkar, 1984)</h2><div class="prose"><p>La dualidad explica por qué un LP se puede certificar. Queda saber si se puede resolver rápido. El método símplex de Dantzig (1947) recorre vértices del poliedro mejorando el objetivo, y en la práctica es rapidísimo, pero en el peor caso toma tiempo exponencial: Klee y Minty (1972) construyeron poliedros donde visita todos los vértices. Spielman y Teng (2004) explicaron por qué casi nunca ocurre con su análisis suavizado, que perturba un poco los datos.</p><p>Que la programación lineal está en <b>P</b> (<i>polynomial time</i>, la clase de problemas que se resuelven en tiempo polinomial) lo demostró <b>Khachiyan</b> (1979) con el <b>método del elipsoide</b> (<i>ellipsoid method</i>): mantiene un elipsoide que contiene al poliedro, pregunta si su centro es factible y, si no lo es, usa la restricción violada para cortar a la mitad y encerrar lo que queda en otro elipsoide de menor volumen. Con un número polinomial de pasos, o el centro cae dentro, o el volumen baja de lo que puede tener un poliedro no vacío. Es teóricamente polinomial y en la práctica lento, pero tiene una virtud conceptual: solo necesita un <b>oráculo de separación</b> (<i>separation oracle</i>: dado un punto, decir una restricción que viola), de modo que sirve incluso si el LP tiene exponencialmente muchas restricciones, mientras se sepa separar en tiempo polinomial.</p><p><b>Karmarkar</b> (1984) dio el primer método de <b>puntos interiores</b> (<i>interior point method</i>) polinomial que además es competitivo en la práctica: en lugar de caminar por el borde, avanza por el interior de la región factible siguiendo una trayectoria central hacia el óptimo. Las bibliotecas actuales combinan ambos mundos: HiGHS (el solucionador que usa SciPy, el de la práctica) trae símplex dual y puntos interiores, y los solucionadores comerciales y libres hacen lo mismo. Si existe un algoritmo de tiempo <b>fuertemente</b> polinomial para la programación lineal (que no dependa del tamaño de los números) es una pregunta abierta.</p></div><div class="ml"><b>En la práctica</b><p>Un solucionador de LP es una pieza de infraestructura: la usan planificadores de producción, empresas de energía para repartir carga, aerolíneas para asignar tripulaciones y compañías de telecomunicaciones para dimensionar redes. En código, el trabajo del ingeniero es formular: decidir las variables, escribir restricciones y objetivo, y pasar <span class="math">A</span>, <span class="math">b</span> y <span class="math">c</span> al solucionador. Para los problemas enteros se usa un solucionador de programación entera mixta (por ejemplo, el que trae <code>scipy.optimize.milp</code>), que resuelve relajaciones lineales una y otra vez, dentro de un esquema de ramificación y corte.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>El dual de un programa lineal es una cota que certifica la optimalidad: resolver uno es demostrar el otro. La dualidad débil, de una línea, dice que toda solución del dual acota toda solución del primal; la fuerte, que existe un par que se toca. Con ella, el teorema de flujo máximo y corte mínimo es un caso particular. Si el problema es entero, su relajación lineal es una cota inferior calculable en tiempo polinomial, y la brecha de integralidad mide cuánto se aleja del entero; cuando la matriz es totalmente unimodular, la brecha es cero.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Con el primal <span class="math">\max 5A + 4M</span> del capítulo, ¿qué cota dual da <span class="math">y = (1, 1, 0)</span> y por qué es factible?</summary><p>Es factible porque <span class="math">2\cdot 1 + 3 \cdot 1 + 0 = 5 \ge 5</span> y <span class="math">3 \cdot 1 + 2 \cdot 1 = 5 \ge 4</span>. Da la cota <span class="math">120 + 130 = 250</span>: ningún plan factible vale más de 250.</p></details><details><summary>Si encuentras un plan que vale 230 y una cota dual de 230, ¿qué puedes afirmar sin resolver nada más?</summary><p>Que ambos son óptimos. Por la dualidad débil, ningún plan supera 230 y el plan alcanza 230.</p></details><details><summary>¿Qué indica una variable dual positiva sobre la restricción que le corresponde en el óptimo?</summary><p>Que la restricción está activa (sin holgura) en todo óptimo primal, por la holgura complementaria, y que relajarla una unidad subiría el valor en esa variable dual, que es su precio sombra.</p></details><details><summary>¿Por qué en un triángulo la relajación de la cobertura de vértices cuesta 1,5?</summary><p>Porque poner <span class="math">\tfrac12</span> en cada vértice cumple <span class="math">x_u + x_v = 1</span> en las tres aristas y suma 1,5, y no hay solución factible más barata: sumando las tres restricciones sale <span class="math">2\sum x \ge 3</span>.</p></details><details><summary>¿Qué falla con el triángulo para que su matriz de incidencia no sea totalmente unimodular?</summary><p>Su determinante vale 2, porque el grafo tiene un ciclo impar, y por eso el poliedro tiene el vértice fraccionario <span class="math">(\tfrac12, \tfrac12, \tfrac12)</span>. En un grafo bipartito las filas de un lado suman lo mismo que las del otro y el determinante se anula.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>El <b>método símplex</b> recorre vértices; ¿qué es una <b>base</b> y qué es la <b>degeneración</b> y por qué puede hacer que el símplex dé vueltas sin avanzar?<small>Pista: busca «simplex degeneracy cycling Bland's rule».</small></li><li>El poliedro de <b>Klee-Minty</b> es un cubo deformado. ¿Cuáles son sus inecuaciones en tres variables y qué reglas de pivote lo recorren entero y cuáles no?<small>Pista: busca «Klee-Minty cube inequalities pivot rule».</small></li><li>¿Qué es la <b>programación semidefinida</b> y en qué se parece y se diferencia de la programación lineal?<small>Pista: busca «semidefinite programming Goemans Williamson max cut».</small></li><li>¿Qué es el <b>método de ramificación y corte</b> (<i>branch and cut</i>) con que los solucionadores resuelven programas enteros?<small>Pista: busca «branch and cut Gomory cuts integer programming».</small></li><li>¿Qué es la <b>dualidad lagrangiana</b> y cómo generaliza el dual de un LP a problemas no lineales?<small>Pista: busca «Lagrangian duality Karush Kuhn Tucker conditions».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://aaramirez.github.io/investigacion-de-operaciones/04-dualidad-y-sensibilidad.html" target="_blank" rel="noopener">Investigación de operaciones: dualidad y sensibilidad <small>precios sombra, el lema de Farkas y la interpretación económica</small></a><a class="vid" href="https://www.designofapproxalgs.com/" target="_blank" rel="noopener">Williamson y Shmoys, The Design of Approximation Algorithms <small>libro gratuito; el capítulo 1 usa la relajación lineal y el dual como herramienta de diseño, en inglés</small></a><a class="vid" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linprog.html" target="_blank" rel="noopener">Documentación de scipy.optimize.linprog <small>el solucionador de la práctica, con HiGHS, en inglés</small></a><a class="vid" href="https://es.wikipedia.org/wiki/Programaci%C3%B3n_lineal" target="_blank" rel="noopener">Programación lineal (Wikipedia) <small>historia del símplex, el elipsoide y los puntos interiores</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Unimodular_matrix" target="_blank" rel="noopener">Matriz totalmente unimodular (Wikipedia) <small>propiedades y ejemplos, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="07-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e;}
+function f(x,d){var s=x.toFixed(d);if(/^-0(\.0+)?$/.test(s))s=s.slice(1);return s.replace('.',',');}
+function azar(semilla){var a=semilla>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+var semilla=42,rnd=azar(semilla),sorteo=null;
+var CH={b1:120,b2:130,b3:40,c1:5,c2:4};
+function leer(){return{b1:+$('#a7l1-b1').value,b2:+$('#a7l1-b2').value,b3:+$('#a7l1-b3').value,c1:+$('#a7l1-c1').value,c2:+$('#a7l1-c2').value};}
+function gauss(M,v){
+  var n=v.length,A=M.map(function(r,i){return r.concat([v[i]]);});
+  for(var i=0;i<n;i++){var p=i;for(var r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;
+    if(Math.abs(A[p][i])<1e-9)return null;var t=A[i];A[i]=A[p];A[p]=t;
+    for(r=0;r<n;r++)if(r!==i){var k=A[r][i]/A[i][i];for(var c=i;c<=n;c++)A[r][c]-=k*A[i][c];}}
+  return A.map(function(r,i){return r[n]/r[i];});
+}
+function combinaciones(n,k){var out=[];(function rec(s,c){if(c.length===k){out.push(c.slice());return;}for(var i=s;i<n;i++){c.push(i);rec(i+1,c);c.pop();}})(0,[]);return out;}
+function resolver(P){
+  var A=[[2,3],[3,2],[1,0]],b=[P.b1,P.b2,P.b3],c=[P.c1,P.c2];
+  var G=A.map(function(r,i){return{a:r,b:b[i]};}).concat([{a:[-1,0],b:0},{a:[0,-1],b:0}]);
+  var vs=[];
+  combinaciones(5,2).forEach(function(cb){var x=gauss([G[cb[0]].a,G[cb[1]].a],[G[cb[0]].b,G[cb[1]].b]);
+    if(x&&G.every(function(g){return g.a[0]*x[0]+g.a[1]*x[1]<=g.b+1e-7;}))vs.push(x);});
+  var mejor=null,val=-Infinity;vs.forEach(function(x){var v=c[0]*x[0]+c[1]*x[1];if(v>val+1e-9){val=v;mejor=x;}});
+  // dual: min b.y  s.t.  2y1+3y2+y3>=c1 ; 3y1+2y2>=c2 ; y>=0
+  var D=[{a:[1,0,0],b:0},{a:[0,1,0],b:0},{a:[0,0,1],b:0},{a:[2,3,1],b:c[0]},{a:[3,2,0],b:c[1]}];
+  var dm=null,dv=Infinity;
+  combinaciones(5,3).forEach(function(cb){var y=gauss(cb.map(function(i){return D[i].a;}),cb.map(function(i){return D[i].b;}));
+    if(!y)return;
+    var ok=y.every(function(t){return t>=-1e-7;})&&y[0]*2+y[1]*3+y[2]>=c[0]-1e-7&&y[0]*3+y[1]*2>=c[1]-1e-7;
+    if(ok){var v=b[0]*y[0]+b[1]*y[1]+b[2]*y[2];if(v<dv-1e-9){dv=v;dm=y;}}});
+  return{vs:vs,x:mejor,val:val,y:dm,dval:dv,A:A,b:b,c:c};
+}
+function orden(vs){var cx=0,cy=0;vs.forEach(function(v){cx+=v[0];cy+=v[1];});cx/=vs.length;cy/=vs.length;
+  return vs.slice().sort(function(p,q){return Math.atan2(p[1]-cy,p[0]-cx)-Math.atan2(q[1]-cy,q[0]-cx);});}
+var OX=52,OY=380,SX=6.0,SY=5.4,AMAX=84,MMAX=68,rotulos=[];
+function X(a){return OX+SX*a;}function Y(m){return OY-SY*m;}
+function recta(svg,a1,m1,a2,m2,st){svg.appendChild(el('line',Object.assign({x1:X(a1),y1:Y(m1),x2:X(a2),y2:Y(m2)},st)));}
+function recorta(a,b,c,svg,st,txt){ // a*A+b*M=c dentro del cuadro
+  var pts=[];
+  if(b!==0){[0,AMAX].forEach(function(A){var M=(c-a*A)/b;if(M>=-0.01&&M<=MMAX)pts.push([A,M]);});}
+  if(a!==0){[0,MMAX].forEach(function(M){var A=(c-b*M)/a;if(A>=-0.01&&A<=AMAX)pts.push([A,M]);});}
+  if(pts.length<2)return;
+  recta(svg,pts[0][0],pts[0][1],pts[1][0],pts[1][1],st);
+  if(txt){var q=pts[0][1]>pts[1][1]?pts[0]:pts[1];rotulos.push(el('text',{x:X(q[0])+6,y:Y(q[1])+12,'font-size':10.5,'font-family':'var(--f-mono)',fill:st.stroke,stroke:'var(--card)','stroke-width':4,'paint-order':'stroke'},txt));}
+}
+function pinta(){
+  var P=leer();var R=resolver(P);
+  ['b1','b2','b3'].forEach(function(k){$('#a7l1-'+k+'o').textContent=P[k];});
+  ['c1','c2'].forEach(function(k){$('#a7l1-'+k+'o').textContent=f(P[k],1);});
+  var svg=$('#a7l1-svg');svg.textContent='';rotulos=[];
+  svg.appendChild(el('line',{x1:OX,y1:OY,x2:X(AMAX),y2:OY,stroke:'var(--ink)','stroke-width':1.3}));
+  svg.appendChild(el('line',{x1:OX,y1:OY,x2:OX,y2:Y(MMAX),stroke:'var(--ink)','stroke-width':1.3}));
+  for(var a=0;a<=80;a+=20){svg.appendChild(el('text',{x:X(a),y:OY+15,'text-anchor':'middle','font-size':10,fill:'var(--muted)','font-family':'var(--f-mono)'},String(a)));}
+  for(var m=0;m<=60;m+=20){svg.appendChild(el('text',{x:OX-6,y:Y(m)+4,'text-anchor':'end','font-size':10,fill:'var(--muted)','font-family':'var(--f-mono)'},String(m)));}
+  svg.appendChild(el('text',{x:X(AMAX),y:OY+30,'text-anchor':'end','font-size':11,fill:'var(--muted)'},'A: libros antiguos por semana'));
+  svg.appendChild(el('text',{x:OX+6,y:16,'font-size':11,fill:'var(--muted)'},'M: libros modernos por semana'));
+  var dis={stroke:'var(--muted)','stroke-width':1,'stroke-dasharray':'4 4'};
+  recorta(2,3,P.b1,svg,dis,'escáner');recorta(3,2,P.b2,svg,dis,'revisión');recorta(1,0,P.b3,svg,dis,'cuota');
+  var pol=orden(R.vs);
+  svg.appendChild(el('polygon',{points:pol.map(function(v){return X(v[0])+','+Y(v[1]);}).join(' '),fill:'var(--accent-soft)',stroke:'var(--accent)','stroke-width':2.2,'fill-opacity':.85}));
+  recorta(P.c1,P.c2,R.val,svg,{stroke:'var(--warm)','stroke-width':2.2,'stroke-dasharray':'7 4'});
+  R.vs.forEach(function(v){svg.appendChild(el('circle',{cx:X(v[0]),cy:Y(v[1]),r:4,fill:'var(--card)',stroke:'var(--accent)','stroke-width':1.6}));});
+  svg.appendChild(el('circle',{cx:X(R.x[0]),cy:Y(R.x[1]),r:7,fill:'var(--good-soft)',stroke:'var(--good)','stroke-width':2.2}));
+  svg.appendChild(el('text',{x:X(R.x[0])+10,y:Y(R.x[1])-9,'font-size':11.5,'font-weight':700,fill:'var(--good)','font-family':'var(--f-mono)'},'('+f(R.x[0],1)+'; '+f(R.x[1],1)+')'));
+  rotulos.forEach(function(r){svg.appendChild(r);});
+  if(sorteo){svg.appendChild(el('circle',{cx:X(sorteo.x[0]),cy:Y(sorteo.x[1]),r:4.5,fill:'var(--accent)'}));}
+  // dual
+  var tb=$('#a7l1-tbl');tb.textContent='';
+  var h=document.createElement('tr');['restricción','y','holgura','y · holgura'].forEach(function(t){var th=document.createElement('th');th.textContent=t;h.appendChild(th);});tb.appendChild(h);
+  var nom=['escáner','revisión','cuota'],prodmax=0;
+  for(var i=0;i<3;i++){var hol=R.b[i]-(R.A[i][0]*R.x[0]+R.A[i][1]*R.x[1]),y=R.y[i];prodmax=Math.max(prodmax,Math.abs(y*hol));
+    var tr=document.createElement('tr');[nom[i],f(y,3),f(hol,2),f(y*hol,3)].forEach(function(t){var td=document.createElement('td');td.textContent=t;tr.appendChild(td);});tb.appendChild(tr);}
+  var tr2=document.createElement('tr');['valor','','',''].forEach(function(t,j){var td=document.createElement('td');td.textContent=j===0?'primal / dual':(j===1?f(R.val,2):(j===2?f(R.dval,2):''));tr2.appendChild(td);});tb.appendChild(tr2);
+  // recta
+  var rc=$('#a7l1-rec');rc.textContent='';
+  var vmax=Math.max(R.dval*1.25,sorteo?sorteo.vy*1.05:0,10),SXr=270/vmax;
+  rc.appendChild(el('line',{x1:15,y1:50,x2:285,y2:50,stroke:'var(--ink)','stroke-width':1.5}));
+  function marca(v,col,txt,arriba,ty){ty=ty||(arriba?36:70);rc.appendChild(el('circle',{cx:15+v*SXr,cy:50,r:5,fill:col,stroke:'var(--ink)','stroke-width':.8}));
+    if(ty>70)rc.appendChild(el('line',{x1:15+v*SXr,y1:56,x2:15+v*SXr,y2:ty-11,stroke:'var(--muted)','stroke-width':1,'stroke-dasharray':'2 2'}));
+    rc.appendChild(el('text',{x:15+v*SXr,y:ty,'text-anchor':'middle','font-size':10,'font-family':'var(--f-mono)',fill:'var(--ink)'},txt));}
+  if(sorteo){marca(sorteo.vx,'var(--accent)','x: '+f(sorteo.vx,0),true);marca(sorteo.vy,'var(--warm)','y: '+f(sorteo.vy,0),false);}
+  marca(R.val,'var(--good)','óptimo '+f(R.val,1),true,sorteo?90:36);
+  var out=$('#a7l1-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var act=[];for(i=0;i<3;i++){if(Math.abs(R.b[i]-(R.A[i][0]*R.x[0]+R.A[i][1]*R.x[1]))<1e-6)act.push(nom[i]);}
+  var t='Óptimo primal: A = '+f(R.x[0],2)+', M = '+f(R.x[1],2)+', valor '+f(R.val,2)+'. Óptimo dual: y = ('+f(R.y[0],3)+'; '+f(R.y[1],3)+'; '+f(R.y[2],3)+'), valor '+f(R.dval,2)+'. Brecha: '+f(Math.abs(R.val-R.dval),4)+' (dualidad fuerte). Restricciones activas: '+(act.join(' y ')||'ninguna')+'; el precio sombra de una hora de escáner es '+f(R.y[0],3)+' y el de una de revisión, '+f(R.y[1],3)+'. Holgura complementaria: el producto y · holgura vale 0 en las tres filas.';
+  if(sorteo)t+=' Sorteo: un primal factible vale '+f(sorteo.vx,1)+' y un dual factible '+f(sorteo.vy,1)+' (primal ≤ óptimo ≤ dual: dualidad débil).';
+  sp.textContent=t;
+}
+function sortear(){
+  var P=leer(),R=resolver(P),x=null,y=null,i;
+  for(i=0;i<4000&&!x;i++){var a=rnd()*60,m=rnd()*66;if(2*a+3*m<=P.b1&&3*a+2*m<=P.b2&&a<=P.b3)x=[a,m];}
+  for(i=0;i<4000&&!y;i++){var y1=rnd()*4,y2=rnd()*4,y3=rnd()*6;if(2*y1+3*y2+y3>=P.c1&&3*y1+2*y2>=P.c2)y=[y1,y2,y3];}
+  if(!x)x=[0,0];if(!y)y=R.y;
+  sorteo={x:x,vx:P.c1*x[0]+P.c2*x[1],vy:P.b1*y[0]+P.b2*y[1]+P.b3*y[2]};pinta();
+}
+['b1','b2','b3','c1','c2'].forEach(function(k){$('#a7l1-'+k).addEventListener('input',function(){sorteo=null;pinta();});});
+$('#a7l1-par').addEventListener('click',sortear);
+$('#a7l1-sem').addEventListener('click',function(){semilla+=1;rnd=azar(semilla);sortear();});
+$('#a7l1-rs').addEventListener('click',function(){for(var k in CH)$('#a7l1-'+k).value=CH[k];semilla=42;rnd=azar(semilla);sorteo=null;pinta();});
+pinta();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="07-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e;}
+function f(x,d){return x.toFixed(d).replace('.',',');}
+var B=['C','P','M','V','D','R','E','B'];
+var POS={P:[90,70],M:[290,130],B:[610,70],R:[470,210],C:[130,230],V:[290,290],D:[170,390],E:[490,390]};
+var AV=[['C','P'],['C','M'],['C','V'],['C','D'],['P','M'],['P','B'],['M','V'],['V','D'],['V','R'],['D','E'],['R','E'],['R','B'],['E','B'],['M','R']];
+var TODAS=[];for(var i=0;i<8;i++)for(var j=i+1;j<8;j++)TODAS.push([B[i],B[j]]);
+var activa={},x={};
+function clave(a,b){return a<b?a+b:b+a;}
+function ciudad(){activa={};AV.forEach(function(e){activa[clave(e[0],e[1])]=1;});}
+function ceros(){B.forEach(function(v){x[v]=0;});}
+function aristas(){return TODAS.filter(function(e){return activa[clave(e[0],e[1])];});}
+function optimos(){
+  var E=aristas(),ent=null,fr=null,ei=Infinity,ef=Infinity;
+  for(var m=0;m<256;m++){var c=0,v={};B.forEach(function(n,i){v[n]=m>>i&1;c+=v[n];});
+    if(c<ei&&E.every(function(e){return v[e[0]]+v[e[1]]>=1;})){ei=c;ent=v;}}
+  var tot=Math.pow(3,8);
+  for(var k=0;k<tot;k++){var t=k,w={},s=0;B.forEach(function(n){var d=t%3;t=(t-d)/3;w[n]=d/2;s+=d/2;});
+    if(s<ef-1e-9&&E.every(function(e){return w[e[0]]+w[e[1]]>=1;})){ef=s;fr=w;}}
+  return{ent:ent,ei:ei,fr:fr,ef:ef};
+}
+function costo(){var s=0;B.forEach(function(n){s+=x[n];});return s;}
+function factible(){return aristas().every(function(e){return x[e[0]]+x[e[1]]>=1-1e-9;});}
+var O;
+function pinta(){
+  O=optimos();
+  var svg=$('#a7l2-svg');svg.textContent='';
+  var tx=function(p){return[p[0]+25,p[1]+20];};
+  var E=aristas(),viol={};
+  TODAS.forEach(function(e){
+    var pa=tx(POS[e[0]]),pb=tx(POS[e[1]]),on=activa[clave(e[0],e[1])];
+    var mala=on&&x[e[0]]+x[e[1]]<1-1e-9;
+    if(on)svg.appendChild(el('line',{x1:pa[0],y1:pa[1],x2:pb[0],y2:pb[1],stroke:mala?'var(--warm)':'var(--muted)','stroke-width':mala?3.2:1.6}));
+    else svg.appendChild(el('line',{x1:pa[0],y1:pa[1],x2:pb[0],y2:pb[1],stroke:'var(--line)','stroke-width':1,'stroke-dasharray':'2 5','stroke-opacity':.7}));
+    var h=el('line',{x1:pa[0],y1:pa[1],x2:pb[0],y2:pb[1],stroke:'transparent','stroke-width':14,style:'cursor:pointer'});
+    h.addEventListener('click',function(){var k=clave(e[0],e[1]);if(activa[k])delete activa[k];else activa[k]=1;pinta();});
+    var tt=el('title',{});tt.textContent='Avenida '+e[0]+'–'+e[1]+(on?' (pulsa para quitarla)':' (pulsa para ponerla)');h.appendChild(tt);svg.appendChild(h);
+  });
+  B.forEach(function(n){
+    var p=tx(POS[n]),v=x[n],rel=v===1?'var(--accent)':v===.5?'var(--good-soft)':'var(--card)',bor=v===0?'var(--muted)':(v===1?'var(--accent)':'var(--good)');
+    var g=el('g',{style:'cursor:pointer',role:'button',tabindex:0,'aria-label':'Barrio '+n+', valor '+(v===.5?'un medio':v)});
+    g.appendChild(el('circle',{cx:p[0],cy:p[1],r:23,fill:rel,stroke:bor,'stroke-width':2.4}));
+    g.appendChild(el('text',{x:p[0],y:p[1]-1,'text-anchor':'middle','font-size':15,'font-weight':700,'font-family':'var(--f-display)',fill:v===1?'var(--card)':'var(--ink)'},n));
+    g.appendChild(el('text',{x:p[0],y:p[1]+14,'text-anchor':'middle','font-size':11,'font-family':'var(--f-mono)',fill:v===1?'var(--card)':'var(--muted)'},v===.5?'½':String(v)));
+    var cic=function(){x[n]=v===0?.5:(v===.5?1:0);pinta();};
+    g.addEventListener('click',cic);g.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();cic();}});
+    svg.appendChild(g);
+  });
+  // barras
+  var mx=Math.max(O.ei,costo(),B.length*.5,1),bar=$('#a7l2-bar');bar.textContent='';
+  [['Tu solución',costo(),factible()?'var(--accent)':'var(--warm)'],['Óptimo fraccionario',O.ef,'var(--warm)'],['Óptimo entero',O.ei,'var(--accent)']].forEach(function(r){
+    var d=document.createElement('div');d.className='a7l2-b';var l=document.createElement('span');l.textContent=r[0];var w=document.createElement('span'),i=document.createElement('i');
+    i.style.width=(100*r[1]/Math.max(mx,B.length)*1).toFixed(1)+'%';i.style.background=r[2];w.appendChild(i);var o=document.createElement('output');o.textContent=f(r[1],1);d.appendChild(l);d.appendChild(w);d.appendChild(o);bar.appendChild(d);});
+  var out=$('#a7l2-out');out.textContent='';var sp=document.createElement('span');out.appendChild(sp);
+  var n=E.length,ok=factible();
+  var t;
+  if(n===0)t='No hay avenidas: no hace falta cubrir nada.';
+  else{
+    var gap=O.ef>0?O.ei/O.ef:1;
+    t='Hay '+n+' avenidas. Óptimo fraccionario: '+f(O.ef,1)+'. Óptimo entero: '+O.ei+'. Brecha de integralidad: '+O.ei+' / '+f(O.ef,1)+' = '+f(gap,2)+' (el redondeo nunca pierde más de un factor 2). ';
+    t+=ok?'Tu solución es factible y cuesta '+f(costo(),1)+(Math.abs(costo()-O.ef)<1e-9?': es un óptimo de la relajación'+(Math.abs(O.ef-O.ei)>1e-9?', pero no es entera: ningún entero cuesta menos de '+O.ei+'.':'.'):'.')+(costo()>O.ei+1e-9?' Hay soluciones enteras más baratas.':''):'Tu solución no es factible: las avenidas en naranja suman menos de 1 en sus extremos.';
+    var R=0;B.forEach(function(v){if(x[v]>=.5)R++;});
+    t+=' Redondeando «≥ ½ pasa a 1» desde tu solución saldrían '+R+' barrios; con la solución fraccionaria óptima, el redondeo cuesta a lo más el doble de '+f(O.ef,1)+' = '+f(2*O.ef,1)+'.';
+  }
+  sp.textContent=t;
+}
+function poner(o){B.forEach(function(v){x[v]=o[v];});pinta();}
+$('#a7l2-frac').addEventListener('click',function(){poner(O.fr);});
+$('#a7l2-ent').addEventListener('click',function(){poner(O.ent);});
+$('#a7l2-red').addEventListener('click',function(){B.forEach(function(v){x[v]=x[v]>=.5?1:0;});pinta();});
+$('#a7l2-cero').addEventListener('click',function(){ceros();pinta();});
+$('#a7l2-ciu').addEventListener('click',function(){ciudad();ceros();pinta();});
+$('#a7l2-comp').addEventListener('click',function(){activa={};TODAS.forEach(function(e){activa[clave(e[0],e[1])]=1;});ceros();pinta();});
+$('#a7l2-tri').addEventListener('click',function(){activa={};activa[clave('C','P')]=1;activa[clave('C','M')]=1;activa[clave('P','M')]=1;ceros();pinta();});
+ciudad();ceros();pinta();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1162 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hashing avanzado · Algoritmos avanzados · Algoritmos avanzados</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las técnicas que siguen después de un primer curso de algoritmos: análisis amortizado, algoritmos aleatorizados, hashing avanzado, estructuras de datos avanzadas, arreglos de sufijos, flujo en redes, programación lineal como herramienta, aproximación, algoritmos en línea, bosquejos para datos masivos y complejidad parametrizada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="hashing-avanzado">
+<header class="topbar"><a class="brand" href="index.html">Algoritmos <b>avanzados</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 03 DE 11</span><h1>Hashing avanzado</h1><p class="lede">Biblioteca Ejemplo guarda millones de títulos y quiere buscar sin leer disco, repartirlos entre servidores que entran y salen, y encontrar las ediciones casi idénticas de un mismo libro. Todo eso lo resuelve una idea: elegir la función hash al azar de una familia con propiedades demostrables. Este capítulo presenta el hashing universal de Carter y Wegman con su prueba, la tabla perfecta de dos niveles, el hashing cuckoo con búsqueda en dos lecturas, el filtro de Bloom con su fórmula, el hashing consistente y la combinación de MinHash y LSH que detecta copias sin comparar todos los pares.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Hashing universal (Carter y Wegman, 1979) y la independencia de <i>k</i> vías</h2><div class="prose"><p>Una tabla hash promete tiempo constante <b>en promedio</b>, pero el promedio es sobre las llaves: si un adversario conoce la función hash, elige <span class="math">n</span> llaves que caigan en la misma casilla y la tabla tarda <span class="math">\Theta(n)</span> por búsqueda. El remedio es el del capítulo 2: tirar la moneda <b>dentro</b> del algoritmo. Se fija una <b>familia</b> <span class="math">\mathcal{H}</span> de funciones de un universo <span class="math">U</span> a <span class="math">\{0, \dots, m-1\}</span> y, al crear la tabla, se <b>sortea</b> una <span class="math">h \in \mathcal{H}</span> que el adversario no ve.</p></div><div class="analogia"><b>Imagínalo así</b><p>El reparto de un mazo de cartas. Si el crupier siempre reparte igual, un tramposo que lo sabe coloca las cartas a su favor. Si el crupier <b>baraja</b> antes de cada mano con un procedimiento que ninguna colocación del mazo puede anticipar, ya no hay un mazo «malo». La función hash sorteada es esa barajada: el peor caso deja de ser una entrada concreta y pasa a ser mala suerte con probabilidad pequeña.</p></div><div class="prose"><p>Una familia <span class="math">\mathcal{H}</span> es <b>universal</b> (de ahí el <b>hashing universal</b>, <i>universal hashing</i>) si, para cualesquiera dos llaves distintas <span class="math">x \ne y</span> de <span class="math">U</span>, <span class="math">\Pr_{h \in \mathcal{H}}[h(x) = h(y)] \le 1/m</span>. Es la probabilidad de colisión de una función perfectamente aleatoria, y eso basta para el análisis: por linealidad de la esperanza, una llave <span class="math">x</span> comparte casilla con en promedio <span class="math">\le (n-1)/m</span> de las otras <span class="math">n - 1</span> llaves guardadas, y la lista de su casilla tiene longitud esperada <span class="math">\le 1 + n/m</span>, <b>para cualquier conjunto de llaves</b>.</p><p>Carter y Wegman (1979) dieron una familia concreta. Se toma un primo <span class="math">p \ge |U|</span> y se define</p><div class="math-display">h_{a,b}(x) = \bigl((a x + b) \bmod p\bigr) \bmod m, \qquad a \in \{1, \dots, p-1\},\; b \in \{0, \dots, p-1\}.</div><p>Sortear <span class="math">h</span> es sortear los dos números <span class="math">a</span> y <span class="math">b</span>. Con <span class="math">p = 101</span>, <span class="math">m = 8</span>, <span class="math">a = 3</span> y <span class="math">b = 7</span>, la llave 12 cae en <span class="math">((36 + 7) \bmod 101) \bmod 8 = 43 \bmod 8 = 3</span>.</p></div><div class="enunciado enunciado-teorema" id="c3-universal"><p class="enunciado-t"><b>Teorema 3.1</b> <span class="nombre">(la familia de Carter y Wegman es universal)</span></p><p>Si <span class="math">p</span> es primo, <span class="math">x \ne y</span> son enteros de <span class="math">\{0, \dots, p-1\}</span> y <span class="math">(a, b)</span> se elige uniformemente, entonces <span class="math">\Pr[h_{a,b}(x) = h_{a,b}(y)] \le 1/m</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c3-universal">Teorema 3.1</a></summary><p>Sea <span class="math">r = (a x + b) \bmod p</span> y <span class="math">s = (a y + b) \bmod p</span>. Como <span class="math">x \ne y</span> y <span class="math">p</span> es primo, <span class="math">r \ne s</span>: restando, <span class="math">r - s \equiv a(x - y)</span>, que no es 0 porque <span class="math">a \ne 0</span> y <span class="math">x - y</span> es invertible módulo <span class="math">p</span>.</p><p>La correspondencia <span class="math">(a, b) \mapsto (r, s)</span> es una <b>biyección</b> entre los <span class="math">p(p-1)</span> pares con <span class="math">a \ne 0</span> y los <span class="math">p(p-1)</span> pares ordenados con <span class="math">r \ne s</span>: dados <span class="math">r \ne s</span> se recuperan <span class="math">a = (r - s)(x - y)^{-1} \bmod p</span> y <span class="math">b = (r - a x) \bmod p</span>. Entonces elegir <span class="math">(a, b)</span> uniforme equivale a elegir <span class="math">(r, s)</span> uniforme entre los pares distintos.</p><p>Hay colisión cuando <span class="math">r \equiv s \pmod m</span>. Para un <span class="math">r</span> fijo, los valores <span class="math">s \in \{0, \dots, p-1\}</span> con <span class="math">s \ne r</span> y <span class="math">s \equiv r \pmod m</span> son a lo más <span class="math">\lceil p/m \rceil - 1 \le (p-1)/m</span>. Así,</p><div class="math-display">\Pr[\text{colisión}] \le \frac{p \cdot (p-1)/m}{p(p-1)} = \frac{1}{m}. \qquad \blacksquare</div><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p><b>Independencia de <span class="math">k</span> vías</b> (<i><span class="math">k</span>-wise independence</i>). Universal es una condición sobre pares y solo sobre las colisiones. Una familia es <b><span class="math">k</span>-independiente</b> si, para <span class="math">k</span> llaves distintas cualesquiera, sus valores hash son independientes y uniformes. Con <span class="math">h(x) = (a x + b) \bmod p</span>, <b>sin</b> el último módulo <span class="math">m</span> y con <span class="math">a \in \{0, \dots, p-1\}</span> (también <span class="math">a = 0</span>: con <span class="math">a \ne 0</span> los pares solo cubren los <span class="math">p(p-1)</span> pares distintos y no serían uniformes sobre los <span class="math">p^2</span>), los pares <span class="math">(h(x), h(y))</span> son uniformes en todos los <span class="math">p^2</span> pares: es la misma biyección, ahora con <span class="math">a</span> libre, y por eso es <b>2-independiente</b>. En general, un polinomio aleatorio <span class="math">c_{k-1}x^{k-1} + \dots + c_1 x + c_0 \bmod p</span> es <span class="math">k</span>-independiente (la matriz de Vandermonde de <span class="math">k</span> puntos distintos es invertible). Cuanto mayor <span class="math">k</span>, más semilla (los <span class="math">k</span> coeficientes) y más costo por evaluación, pero también más garantías:</p><ul><li>2 vías bastan para Chebyshev y para el análisis de listas encadenadas; MinHash, en cambio, pide familias <b>min-independientes</b> (<i>min-wise independent</i>) o una función tratada como aleatoria, que es lo que supone el laboratorio;</li><li>el <b>sondeo lineal</b> (<i>linear probing</i>) necesita 5 vías para tiempo esperado constante (Pagh, Pagh y Ružić, 2007); con solo 4 puede degradarse a <span class="math">\Theta(\log n)</span> (Pătraşcu y Thorup, 2010);</li><li>los bosquejos del capítulo 10 (Count-Min, Count Sketch) usan 2 y 4 vías.</li></ul><p>Las funciones <code>hash32(x, i)</code> que usa este curso en los laboratorios y prácticas son una familia <b>práctica</b>: mezclan bien en la práctica, pero no está demostrado que sean universales. La teoría de este capítulo se cumple para <span class="math">h_{a,b}</span>; los números medidos, para la familia práctica, quedan cerca. Esa brecha entre lo demostrado y lo usado es normal en el área.</p></div><div class="ml"><b>En la práctica</b><p>Los lenguajes no sortean <span class="math">a</span> y <span class="math">b</span> en cada tabla, pero sí protegen la función hash de los textos con una clave secreta aleatoria por proceso (SipHash, mencionado en el capítulo 2), y varios mapas de lenguajes modernos pasan de listas a árboles cuando una casilla se llena demasiado. La idea es la de esta sección: que el adversario no conozca la función.</p></div></section>
+<section><h2>Hashing perfecto de dos niveles (Fredman, Komlós y Szemerédi)</h2><div class="prose"><p>Un diccionario <b>estático</b> (el conjunto de llaves no cambia: el índice de un libro impreso, las palabras reservadas de un lenguaje) puede responder en <b>tiempo constante en el peor caso</b>, no solo en promedio: es el <b>hashing perfecto</b> (<i>perfect hashing</i>). Fredman, Komlós y Szemerédi (1984, de ahí las siglas <b>FKS</b>) lo lograron con <b>dos niveles</b> y <span class="math">O(n)</span> espacio.</p><p>El primer nivel usa una <span class="math">h</span> universal con <span class="math">m = n</span> casillas; cada casilla <span class="math">i</span> recibe <span class="math">b_i</span> llaves. En lugar de una lista, cada casilla con <span class="math">b_i \ge 1</span> lleva su <b>propia tabla</b> de <span class="math">b_i^2</span> casillas y su propia <span class="math">h_i</span> universal, repetida hasta que <b>no haya colisiones</b> dentro de la casilla. Buscar es leer <span class="math">h(x)</span>, ir a esa tabla y leer <span class="math">h_i(x)</span>: dos lecturas.</p></div><figure class="fig fig-esquema" id="03-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Hashing perfecto de dos niveles (FKS) con ocho llaves: 12, 25, 37, 58, 63, 71, 84 y 96, y p = 101. La función del primer nivel es h(x) = ((3x + 7) mod 101) mod 8. Reparte las llaves en ocho cubetas: la cubeta 0 tiene la 58, la 1 tiene la 37 y la 84, la 2 tiene la 25 y la 71, la 3 la 12, la 5 la 96, la 7 la 63; las cubetas 4 y 6 están vacías. Cada cubeta con b llaves tiene una tabla de b al cuadrado casillas con su propia función sin colisiones: 1 casilla para las de una llave y 4 para las de dos. La suma de los cuadrados es 12, menor que 2n igual a 16, y en total se usan 8 más 12 casillas. Buscar una llave son dos lecturas." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f31-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f31-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f31-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f31-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">HASHING PERFECTO DE DOS NIVELES: LA TABLA DEL PRIMER NIVEL Y UNA TABLA SIN COLISIONES POR CUBETA</text>
+<text x="20" y="60" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">Nivel 1: h(x) = ((3x + 7) mod 101) mod 8</text>
+<text x="450" y="60" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Nivel 2: una tabla de bᵢ² casillas con su propia hᵢ</text>
+<rect x="20" y="76" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="96" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<rect x="64" y="76" width="160" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="144" y="96" class="t t-s t-b" text-anchor="middle">58</text>
+<line x1="228" y1="91" x2="300" y2="91" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f31-m)"/>
+<rect x="306" y="76" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="327" y="96" class="t t-s t-b" text-anchor="middle">58</text>
+<text x="362" y="96" class="t t-xs" text-anchor="start" style="fill:var(--muted)">1² = 1 casilla</text>
+<rect x="20" y="114" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="134" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">1</text>
+<rect x="64" y="114" width="160" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="144" y="134" class="t t-s t-b" text-anchor="middle">37, 84</text>
+<line x1="228" y1="129" x2="300" y2="129" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f31-m)"/>
+<rect x="306" y="114" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="327" y="134" class="t t-s t-b" text-anchor="middle">84</text>
+<rect x="350" y="114" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="371" y="134" class="t t-s t-b" text-anchor="middle">37</text>
+<rect x="394" y="114" width="42" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<rect x="438" y="114" width="42" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="494" y="134" class="t t-xs" text-anchor="start" style="fill:var(--muted)">2² = 4 casillas</text>
+<text x="494" y="122" class="t t-xs" text-anchor="start" style="fill:var(--muted)">a=1, b=0: 84→0, 37→1</text>
+<rect x="20" y="152" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">2</text>
+<rect x="64" y="152" width="160" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="144" y="172" class="t t-s t-b" text-anchor="middle">25, 71</text>
+<line x1="228" y1="167" x2="300" y2="167" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f31-m)"/>
+<rect x="306" y="152" width="42" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<rect x="350" y="152" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="371" y="172" class="t t-s t-b" text-anchor="middle">25</text>
+<rect x="394" y="152" width="42" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<rect x="438" y="152" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="459" y="172" class="t t-s t-b" text-anchor="middle">71</text>
+<text x="494" y="172" class="t t-xs" text-anchor="start" style="fill:var(--muted)">2² = 4 casillas</text>
+<text x="494" y="160" class="t t-xs" text-anchor="start" style="fill:var(--muted)">a=1, b=0: 25→1, 71→3</text>
+<rect x="20" y="190" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="210" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">3</text>
+<rect x="64" y="190" width="160" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="144" y="210" class="t t-s t-b" text-anchor="middle">12</text>
+<line x1="228" y1="205" x2="300" y2="205" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f31-m)"/>
+<rect x="306" y="190" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="327" y="210" class="t t-s t-b" text-anchor="middle">12</text>
+<text x="362" y="210" class="t t-xs" text-anchor="start" style="fill:var(--muted)">1² = 1 casilla</text>
+<rect x="20" y="228" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="248" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">4</text>
+<rect x="64" y="228" width="160" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="144" y="248" class="t t-s" text-anchor="middle" style="fill:var(--muted)">vacía</text>
+<rect x="20" y="266" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="286" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">5</text>
+<rect x="64" y="266" width="160" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="144" y="286" class="t t-s t-b" text-anchor="middle">96</text>
+<line x1="228" y1="281" x2="300" y2="281" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f31-m)"/>
+<rect x="306" y="266" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="327" y="286" class="t t-s t-b" text-anchor="middle">96</text>
+<text x="362" y="286" class="t t-xs" text-anchor="start" style="fill:var(--muted)">1² = 1 casilla</text>
+<rect x="20" y="304" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="324" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">6</text>
+<rect x="64" y="304" width="160" height="30" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="144" y="324" class="t t-s" text-anchor="middle" style="fill:var(--muted)">vacía</text>
+<rect x="20" y="342" width="40" height="30" rx="6" class="caja" style=""/>
+<text x="40" y="362" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">7</text>
+<rect x="64" y="342" width="160" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="144" y="362" class="t t-s t-b" text-anchor="middle">63</text>
+<line x1="228" y1="357" x2="300" y2="357" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f31-m)"/>
+<rect x="306" y="342" width="42" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="327" y="362" class="t t-s t-b" text-anchor="middle">63</text>
+<text x="362" y="362" class="t t-xs" text-anchor="start" style="fill:var(--muted)">1² = 1 casilla</text>
+<rect x="630" y="90" width="250" height="160" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="755" y="114" class="t t-s t-b" text-anchor="middle">Tamaño total</text>
+<text x="755" y="138" class="t t-s" text-anchor="middle">8 casillas (nivel 1)</text>
+<text x="755" y="158" class="t t-s" text-anchor="middle">+ Σ bᵢ² = 1 + 4 + 4 + 1 + 1 + 1 = 12</text>
+<text x="755" y="182" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">= 20 casillas para 8 llaves</text>
+<text x="755" y="208" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">Garantía: E[Σ bᵢ²] &lt; 2n = 16;</text>
+<text x="755" y="224" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">por Markov, Σ bᵢ² &lt; 4n con prob. ≥ 1/2</text>
+<rect x="630" y="266" width="250" height="100" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="755" y="290" class="t t-s t-b" text-anchor="middle">Buscar x</text>
+<text x="755" y="312" class="t t-xs" text-anchor="middle">1. calcular j = h(x) en el nivel 1</text>
+<text x="755" y="330" class="t t-xs" text-anchor="middle">2. leer la casilla hⱼ(x) de la tabla j</text>
+<text x="755" y="350" class="t t-xs t-b" text-anchor="middle" style="fill:var(--good)">Dos lecturas, siempre: O(1) en el peor caso</text>
+<text x="450" y="436" class="t t-s" text-anchor="middle">Sin colisión en el nivel 2: con bᵢ² casillas, una hᵢ universal choca con probabilidad ≤ C(bᵢ,2)/bᵢ² &lt; 1/2, así que bastan pocos intentos.</text>
+<text x="450" y="456" class="t t-s" text-anchor="middle" style="fill:var(--muted)">Las 8 llaves del ejemplo son fijas (hashing estático): FKS no admite inserciones.</text>
+</svg></div><figcaption><b>Ocho llaves en dos niveles.</b> El primer nivel, con <span class="math">h(x) = ((3x + 7) \bmod 101) \bmod 8</span>, reparte las llaves 12, 25, 37, 58, 63, 71, 84 y 96 en ocho cubetas. Las cubetas con una llave llevan una tabla de 1 casilla; las dos con dos llaves (37 y 84, 25 y 71) llevan una de 4 casillas, donde una función propia las separa. En total, <span class="math">8 + 12 = 20</span> casillas para 8 llaves.</figcaption></figure><div class="enunciado enunciado-teorema" id="c3-fks"><p class="enunciado-t"><b>Teorema 3.2</b> <span class="nombre">(el espacio de FKS es lineal)</span></p><p>Si <span class="math">h</span> es universal con <span class="math">m = n</span> casillas, el primer nivel cumple <span class="math">E\bigl[\sum_i b_i^2\bigr] &lt; 2n</span>. Por tanto, con probabilidad al menos <span class="math">1/2</span> se tiene <span class="math">\sum_i b_i^2 &lt; 4n</span>, y entonces el espacio total, <span class="math">n + \sum b_i^2</span>, es menor que <span class="math">5n</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c3-fks">Teorema 3.2</a></summary><p>Se cuentan los pares ordenados de llaves que caen juntas: <span class="math">b_i^2 = b_i + 2\binom{b_i}{2}</span>, así que <span class="math">\sum_i b_i^2 = n + 2C</span>, donde <span class="math">C</span> es el número de <b>pares</b> <span class="math">\{x, y\}</span> que colisionan. Por universalidad y linealidad, <span class="math">E[C] \le \binom{n}{2}\cdot\frac{1}{n} = \frac{n-1}{2}</span>. Entonces</p><div class="math-display">E\Bigl[\sum_i b_i^2\Bigr] \le n + 2 \cdot \frac{n-1}{2} = 2n - 1 &lt; 2n.</div><p>Como <span class="math">\sum b_i^2 \ge 0</span>, la desigualdad de Markov da <span class="math">\Pr[\sum b_i^2 \ge 4n] \le 2n/4n = 1/2</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Falta el segundo nivel. En una casilla con <span class="math">b</span> llaves y una tabla de <span class="math">b^2</span> casillas, el número esperado de pares que colisionan es a lo más <span class="math">\binom{b}{2}/b^2 &lt; 1/2</span>. Por Markov, la probabilidad de <b>alguna</b> colisión es menor que <span class="math">1/2</span>: en promedio se necesitan menos de 2 intentos por casilla. Se repite todo el primer nivel si la suma de cuadrados es grande y cada tabla pequeña si colisiona; el costo total esperado de la construcción es <span class="math">O(n)</span>.</p><p>En el ejemplo, la suma <span class="math">1 + 4 + 4 + 1 + 1 + 1 = 12</span> es menor que <span class="math">2n = 16</span> (otros sorteos son peores: con <span class="math">a = 5</span> y <span class="math">b = 11</span> la suma es 34). El hashing perfecto no admite inserciones; para un conjunto que cambia, el cuckoo de la sección siguiente da la misma búsqueda en dos lecturas con inserción rápida.</p></div></section>
+<section><h2>Hashing cuckoo: dos lugares posibles y búsqueda en tiempo constante</h2><div class="prose"><p>El <b>hashing cuckoo</b> (Pagh y Rodler, 2001) debe su nombre al cuco, que pone su huevo en nido ajeno y empuja a los que encuentra. Hay <b>dos tablas</b> <span class="math">T_1</span> y <span class="math">T_2</span> de <span class="math">m</span> casillas y dos funciones <span class="math">h_1</span>, <span class="math">h_2</span>. Cada llave <span class="math">x</span> vive <b>siempre</b> en <span class="math">T_1[h_1(x)]</span> o en <span class="math">T_2[h_2(x)]</span>. Buscar son dos lecturas, en el peor caso; borrar es vaciar la casilla.</p><p><b>Insertar</b> <span class="math">x</span>: se pone en <span class="math">T_1[h_1(x)]</span>. Si la casilla estaba ocupada por <span class="math">y</span>, <span class="math">y</span> se desaloja y se manda a su <b>otra</b> casilla, <span class="math">T_2[h_2(y)]</span>, desalojando a quien esté, y así alternando. Si la cadena termina en una casilla vacía, listo. Si pasa de unos <span class="math">4\lceil\log_2 2m\rceil</span> pasos, se supone un ciclo, se <b>sortean</b> dos funciones nuevas y se reinsertan todas las llaves.</p></div><figure class="fig fig-flujo" id="03-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 450" style="min-width:760px" role="img" aria-label="Hashing cuckoo con dos tablas T1 y T2 de 8 casillas. Antes de insertar la llave 8, T1 tiene 4, 7, 3 y 6 en las casillas 0, 1, 3 y 6, y T2 tiene 1, 5 y 2 en las casillas 0, 2 y 5. La llave 8 va a T1[1] y desaloja al 7. El 7 va a T2[2] y desaloja al 5. El 5 vuelve a T1[1] y desaloja al 8. El 8 va a T2[7], que está vacía, y la inserción termina con tres desalojos. Después: T1 tiene 4, 5, 3 y 6 en las casillas 0, 1, 3 y 6, y T2 tiene 1, 7, 2 y 8 en las casillas 0, 2, 5 y 7. Buscar cualquier llave son como máximo dos lecturas." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f32-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f32-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f32-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f32-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">HASHING CUCKOO: CADA LLAVE TIENE DOS CASILLAS POSIBLES Y AL INSERTAR SE DESALOJA EN CADENA</text>
+<rect x="20" y="40" width="410" height="200" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="225" y="62" class="t t t-b" text-anchor="middle">Antes de insertar la llave 8</text>
+<text x="34" y="112" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">T1</text>
+<rect x="60" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="81" y="114" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="81" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0</text>
+<rect x="105" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="126" y="114" class="t t-s t-b" text-anchor="middle">7</text>
+<text x="126" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1</text>
+<rect x="150" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="171" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">2</text>
+<rect x="195" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="216" y="114" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="216" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">3</text>
+<rect x="240" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="261" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">4</text>
+<rect x="285" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="306" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">5</text>
+<rect x="330" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="351" y="114" class="t t-s t-b" text-anchor="middle">6</text>
+<text x="351" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">6</text>
+<rect x="375" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="396" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">7</text>
+<text x="34" y="182" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">T2</text>
+<rect x="60" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="81" y="184" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="81" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0</text>
+<rect x="105" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="126" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1</text>
+<rect x="150" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="171" y="184" class="t t-s t-b" text-anchor="middle">5</text>
+<text x="171" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">2</text>
+<rect x="195" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="216" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">3</text>
+<rect x="240" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="261" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">4</text>
+<rect x="285" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="306" y="184" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="306" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">5</text>
+<rect x="330" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="351" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">6</text>
+<rect x="375" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="396" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">7</text>
+<rect x="470" y="40" width="410" height="200" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="675" y="62" class="t t t-b" text-anchor="middle">Después</text>
+<text x="484" y="112" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">T1</text>
+<rect x="510" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="531" y="114" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="531" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0</text>
+<rect x="555" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="576" y="114" class="t t-s t-b" text-anchor="middle">5</text>
+<text x="576" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1</text>
+<rect x="600" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="621" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">2</text>
+<rect x="645" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="666" y="114" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="666" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">3</text>
+<rect x="690" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="711" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">4</text>
+<rect x="735" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="756" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">5</text>
+<rect x="780" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="801" y="114" class="t t-s t-b" text-anchor="middle">6</text>
+<text x="801" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">6</text>
+<rect x="825" y="92" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="846" y="140" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">7</text>
+<text x="484" y="182" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">T2</text>
+<rect x="510" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="531" y="184" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="531" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0</text>
+<rect x="555" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="576" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1</text>
+<rect x="600" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="621" y="184" class="t t-s t-b" text-anchor="middle">7</text>
+<text x="621" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">2</text>
+<rect x="645" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="666" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">3</text>
+<rect x="690" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="711" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">4</text>
+<rect x="735" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="756" y="184" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="756" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">5</text>
+<rect x="780" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="801" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">6</text>
+<rect x="825" y="162" width="43" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="846" y="184" class="t t-s t-b" text-anchor="middle">8</text>
+<text x="846" y="210" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">7</text>
+<circle cx="48" cy="268" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="48" y="272" class="t t-xs t-b" text-anchor="middle">1</text>
+<text x="70" y="272" class="t t-s" text-anchor="start">El 8 entra en T1[1] y desaloja al 7.</text>
+<circle cx="48" cy="294" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="48" y="298" class="t t-xs t-b" text-anchor="middle">2</text>
+<text x="70" y="298" class="t t-s" text-anchor="start">El 7 va a su otra casilla, T2[2], y desaloja al 5.</text>
+<circle cx="48" cy="320" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="48" y="324" class="t t-xs t-b" text-anchor="middle">3</text>
+<text x="70" y="324" class="t t-s" text-anchor="start">El 5 va a su otra casilla, T1[1], y desaloja al 8.</text>
+<circle cx="48" cy="346" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="48" y="350" class="t t-xs t-b" text-anchor="middle">4</text>
+<text x="70" y="350" class="t t-s" text-anchor="start">El 8 va a T2[7], que está vacía: fin (3 desalojos).</text>
+<rect x="500" y="252" width="380" height="112" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="690" y="276" class="t t-s t-b" text-anchor="middle">Buscar la llave x</text>
+<text x="690" y="298" class="t t-s" text-anchor="middle">mirar T1[h₁(x)] y T2[h₂(x)]: dos lecturas,</text>
+<text x="690" y="316" class="t t-s" text-anchor="middle">siempre, aunque la tabla esté llena casi a la mitad</text>
+<text x="690" y="344" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">Si la cadena pasa de ≈ 4 log₂(2m) pasos:</text>
+<text x="690" y="358" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">nuevas h₁ y h₂ y se reinsertan todas</text>
+<text x="450" y="398" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">La inserción tarda O(1) esperado mientras la carga n/(2m) sea menor que 1/2 (Pagh y Rodler, 2001).</text>
+<text x="450" y="420" class="t t-s" text-anchor="middle" style="fill:var(--muted)">A partir de 1/2 las cadenas dejan de terminar y la tabla se rehace una y otra vez.</text>
+</svg></div><figcaption><b>Insertar la llave 8 con tres desalojos.</b> El 8 entra en <span class="math">T_1[1]</span> y desaloja al 7, que va a <span class="math">T_2[2]</span> y desaloja al 5, que vuelve a <span class="math">T_1[1]</span> y desaloja al 8, que ahora cae en <span class="math">T_2[7]</span> (vacía). A la derecha, las casillas que cambiaron (en naranja).</figcaption></figure><div class="prose"><p><b>Por qué funciona (y por qué hasta la mitad).</b> Se dibuja un grafo cuyos <b>nodos</b> son las <span class="math">2m</span> casillas y cuyas <b>aristas</b> son las llaves, cada una uniendo <span class="math">T_1[h_1(x)]</span> con <span class="math">T_2[h_2(x)]</span>. Colocar todas las llaves equivale a <b>orientar</b> cada arista hacia la casilla donde vive, con una llave por casilla. Eso es posible si y solo si cada componente conexa tiene a lo más <b>un ciclo</b> (si tiene dos, hay más aristas que nodos). Con funciones aleatorias, el grafo es un grafo aleatorio bipartito, y es conocido que con <span class="math">n</span> aristas sobre <span class="math">2m</span> nodos las componentes son pequeñas y casi todas son árboles mientras <span class="math">n &lt; m</span>, o sea mientras la carga <span class="math">n/(2m)</span> sea menor que <span class="math">1/2</span>; al pasar de <span class="math">1/2</span> aparece una componente gigante con muchos ciclos y las inserciones fallan. De ahí el teorema de Pagh y Rodler: con <span class="math">m \ge (1 + \varepsilon)n</span>, la inserción tarda <span class="math">O(1)</span> esperado (amortizado) y la probabilidad de tener que rehacer es <span class="math">O(1/n)</span>.</p></div><div class="lab" id="03-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Hashing cuckoo: inserta llaves y mira los desalojos en cadena hasta que hace falta rehacer la tabla</h3></div><p class="hint">Inserta los títulos 1, 2, 3… con «Insertar una llave» y mira, en naranja, las casillas que movió la última inserción. Con 16 casillas por tabla y semilla 42 caben 16 llaves (carga 1/2) con 9 desalojos en total y ninguna rehecha; con 64 casillas, las 64 llaves fuerzan una rehecha. Pulsa «Pasar de la mitad» y mira cómo las rehechas se multiplican: más allá de la carga 1/2 la tabla casi nunca logra colocar todo. «Otra semilla» cambia el par de funciones.</p><style>
+[id="03-lab-2"] .a3l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin:8px 0}
+[id="03-lab-2"] .a3l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="03-lab-2"] svg text{font-family:var(--f-display)}
+[id="03-lab-2"] svg.a3l2-svg{width:100%;height:auto;display:block;max-width:720px;margin:0 auto}
+[id="03-lab-2"] .a3l2-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
+[id="03-lab-2"] .a3l2-res div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--paper)}
+[id="03-lab-2"] .a3l2-res b{display:block;font:700 1.1rem var(--f-mono)}
+[id="03-lab-2"] .a3l2-res span{font:600 .68rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+</style>
+<div class="ctls">
+  <div class="ctl"><label for="a3l2-m">Casillas por tabla (m)</label>
+    <select id="a3l2-m"><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option><option value="64">64</option></select></div>
+</div>
+<div class="btns" role="group" aria-label="Controles">
+  <button type="button" id="a3l2-uno">Insertar una llave</button>
+  <button type="button" id="a3l2-cinco">Insertar 4 llaves</button>
+  <button type="button" id="a3l2-lleno">Llenar hasta la mitad (m llaves)</button>
+  <button type="button" id="a3l2-pasar">Pasar de la mitad (hasta 1,2·m)</button>
+  <button type="button" id="a3l2-reset">Reiniciar</button>
+  <button type="button" id="a3l2-sem">Otra semilla</button>
+</div>
+<div class="a3l2-caja"><span class="a3l2-rot">Las dos tablas: cada llave vive en T1[h1(x)] o en T2[h2(x)] (naranja: las llaves movidas por la última inserción)</span>
+  <svg class="a3l2-svg" id="a3l2-svg" viewBox="0 0 720 230" role="img" aria-label="Las dos tablas del hashing cuckoo con las llaves ocupando sus casillas"></svg></div>
+<div class="a3l2-res">
+  <div><span>Llaves guardadas</span><b id="a3l2-n">0</b></div>
+  <div><span>Factor de carga n/2m</span><b id="a3l2-c">0,00</b></div>
+  <div><span>Desalojos (última)</span><b id="a3l2-d">0</b></div>
+  <div><span>Desalojos (total)</span><b id="a3l2-dt">0</b></div>
+  <div><span>Rehechas de la tabla</span><b id="a3l2-r">0</b></div>
+</div>
+<div class="readout texto" id="a3l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Las llaves son los títulos 1, 2, 3… Cada una tiene dos casillas posibles, hash(x, 2r+1) y hash(x, 2r+2) módulo m, donde r cuenta las veces que se rehízo la tabla. Si la casilla elegida está ocupada, la llave que estaba se desaloja y va a su otra casilla, y así en cadena; si la cadena pasa de 4·⌈log₂ 2m⌉ pasos, se elige otro par de funciones (r + 1) y se reinsertan todas. Con la semilla 42 y m = 64, las 64 llaves (carga 1/2) fuerzan una rehecha; con m = 16 y hasta 16 llaves no hace falta ninguna. Con m = 64 las casillas son tan angostas que no caben los números: se ven solo los colores.</p></div><div class="prose"><p>Hay variantes con <span class="math">d</span> funciones y casillas que guardan varias llaves, que llenan la tabla al 90 % o más con la misma búsqueda de pocas lecturas, y por eso aparecen en tablas de enrutamiento de equipos de red y en cachés. Una desventaja: la tabla hay que <b>rehacerla</b> de vez en cuando, y esa operación cuesta <span class="math">O(n)</span>.</p></div></section>
+<section><h2>Filtros de Bloom: pertenencia con falsos positivos controlados</h2><div class="prose"><p>Biblioteca Ejemplo guarda sus índices en disco. Antes de pagar una lectura de disco para saber si el título 7.123.456 existe, quiere una respuesta rápida desde memoria: «seguro no está» o «quizá está». Un <b>filtro de Bloom</b> (<i>Bloom filter</i>, Burton Bloom, 1970) es un arreglo de <span class="math">m</span> bits, todos en 0, y <span class="math">k</span> funciones hash. <b>Agregar</b> <span class="math">x</span>: poner en 1 los bits <span class="math">h_1(x), \dots, h_k(x)</span>. <b>Preguntar</b> por <span class="math">x</span>: si <b>algún</b> bit está en 0, <b>seguro no está</b>; si todos están en 1, <b>quizá está</b>.</p></div><figure class="fig fig-esquema" id="03-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Un filtro de Bloom de 20 bits con k igual a 3 funciones. Se agregan los títulos 1, 2 y 3. El 1 marca los bits 11, 16 y 4; el 2 marca 15, 9 y 8; el 3 marca 19, 14 y 9. Quedan en 1 los bits 4, 8, 9, 11, 14, 15, 16 y 19. Se pregunta por el título 4: sus bits son 4, 4 y 17, y el 17 está en 0, así que seguro no está. Se pregunta por el título 41: sus bits son 15, 19 y 4, todos en 1, así que el filtro responde quizá está, pero no se agregó: es un falso positivo. Con n igual a 1000, m igual a 10000 y k igual a 7, la tasa es 0,00819." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f33-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f33-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f33-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f33-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">FILTRO DE BLOOM: M = 20 BITS, K = 3 FUNCIONES, TRES TÍTULOS AGREGADOS</text>
+<rect x="50" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="69" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="69" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0</text>
+<rect x="90" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="109" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="109" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1</text>
+<rect x="130" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="149" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="149" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">2</text>
+<rect x="170" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="189" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="189" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">3</text>
+<rect x="210" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="229" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="229" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">4</text>
+<rect x="250" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="269" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="269" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">5</text>
+<rect x="290" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="309" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="309" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">6</text>
+<rect x="330" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="349" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="349" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">7</text>
+<rect x="370" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="389" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="389" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">8</text>
+<rect x="410" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="429" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="429" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">9</text>
+<rect x="450" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="469" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="469" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">10</text>
+<rect x="490" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="509" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="509" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">11</text>
+<rect x="530" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="549" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="549" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">12</text>
+<rect x="570" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="589" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="589" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">13</text>
+<rect x="610" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="629" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="629" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">14</text>
+<rect x="650" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="669" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="669" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">15</text>
+<rect x="690" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="709" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="709" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">16</text>
+<rect x="730" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="749" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="749" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">17</text>
+<rect x="770" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="789" y="172" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">0</text>
+<text x="789" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">18</text>
+<rect x="810" y="150" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="829" y="172" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="829" y="198" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">19</text>
+<text x="450" y="52" class="t t-s t-b" text-anchor="middle">Agregar un título: se marcan sus 3 bits</text>
+<rect x="150" y="62" width="80" height="26" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="190" y="80" class="t t-s t-b" text-anchor="middle">título 1</text>
+<line x1="190" y1="90" x2="509" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<line x1="190" y1="90" x2="709" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<line x1="190" y1="90" x2="229" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<text x="236" y="80" class="t t-xs" text-anchor="start" style="fill:var(--muted)">bits 11, 16, 4</text>
+<rect x="410" y="62" width="80" height="26" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450" y="80" class="t t-s t-b" text-anchor="middle">título 2</text>
+<line x1="450" y1="90" x2="669" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<line x1="450" y1="90" x2="429" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<line x1="450" y1="90" x2="389" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<text x="496" y="80" class="t t-xs" text-anchor="start" style="fill:var(--muted)">bits 15, 9, 8</text>
+<rect x="670" y="62" width="80" height="26" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="710" y="80" class="t t-s t-b" text-anchor="middle">título 3</text>
+<line x1="710" y1="90" x2="829" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<line x1="710" y1="90" x2="629" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<line x1="710" y1="90" x2="429" y2="148" style="stroke:var(--good);stroke-width:1.4" marker-end="url(#f33-g)"/>
+<text x="756" y="80" class="t t-xs" text-anchor="start" style="fill:var(--muted)">bits 19, 14, 9</text>
+<rect x="180" y="300" width="80" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="220" y="318" class="t t-s t-b" text-anchor="middle">título 4</text>
+<line x1="220" y1="298" x2="229" y2="202" style="stroke:var(--warm);stroke-width:1.4" marker-end="url(#f33-w)"/>
+<line x1="220" y1="298" x2="749" y2="202" style="stroke:var(--warm);stroke-width:1.4" marker-end="url(#f33-w)"/>
+<rect x="600" y="300" width="80" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="640" y="318" class="t t-s t-b" text-anchor="middle">título 41</text>
+<line x1="640" y1="298" x2="229" y2="202" style="stroke:var(--warm);stroke-width:1.4" marker-end="url(#f33-w)"/>
+<line x1="640" y1="298" x2="669" y2="202" style="stroke:var(--warm);stroke-width:1.4" marker-end="url(#f33-w)"/>
+<line x1="640" y1="298" x2="829" y2="202" style="stroke:var(--warm);stroke-width:1.4" marker-end="url(#f33-w)"/>
+<rect x="150" y="228" width="600" height="24" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="245" class="t t-s t-b" text-anchor="middle">Preguntar por un título: si algún bit está en 0, seguro no está; si todos están en 1, quizá está</text>
+<text x="220" y="346" class="t t-xs" text-anchor="middle">bits 4, 4, 17: el bit 17 está en 0</text>
+<text x="220" y="364" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">Seguro NO está</text>
+<text x="640" y="346" class="t t-xs" text-anchor="middle">bits 15, 19, 4: todos en 1</text>
+<text x="640" y="364" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">Quizá está (nunca se agregó: falso positivo)</text>
+<rect x="20" y="388" width="860" height="64" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="410" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">Tasa de falsos positivos ≈ (1 − e^(−kn/m))^k;  mejor k = (m/n)·ln 2;  para una tasa ε hacen falta ≈ 1,44·log₂(1/ε) bits por título</text>
+<text x="450" y="432" class="t t-s" text-anchor="middle">Con n = 1.000 títulos, m = 10.000 bits y k = 7: 0,00819 (medido con el código del capítulo: 0,0091). Nunca hay falsos negativos.</text>
+</svg></div><figcaption><b>Un filtro de 20 bits con 3 funciones.</b> Se agregan los títulos 1, 2 y 3. El título 4 tiene un bit en 0 (el 17): seguro no está. El título 41, que nunca se agregó, cae justo en tres bits que otros títulos ya marcaron: el filtro dice «quizá está» y se equivoca. Los falsos negativos no existen: un título agregado marcó todos sus bits y nunca se borran.</figcaption></figure><div class="prose"><p><b>La tasa de falsos positivos.</b> Tras agregar <span class="math">n</span> títulos, cada bit se puso en 1 por cada uno de los <span class="math">kn</span> intentos con probabilidad <span class="math">1/m</span>, así que sigue en 0 con probabilidad <span class="math">(1 - 1/m)^{kn} \approx e^{-kn/m}</span>. Un título que no está pasa la prueba si sus <span class="math">k</span> bits caen en unos, con lo que</p><div class="math-display">\varepsilon \approx \bigl(1 - e^{-kn/m}\bigr)^k.</div><p>Es una aproximación (los bits no son independientes); Bose et al. (2008) mostraron que subestima ligeramente la tasa real. Con <span class="math">n = 1.000</span> títulos, <span class="math">m = 10.000</span> bits y <span class="math">k = 7</span>, la fórmula da <b>0,00819</b>, y el filtro con el código del curso mide 0,0091.</p><p><b>El mejor <span class="math">k</span>.</b> Sea <span class="math">p = e^{-kn/m}</span> la fracción de bits en 0. Entonces <span class="math">k = -(m/n)\ln p</span> y <span class="math">\varepsilon = \exp\bigl(-(m/n)\ln p\,\ln(1-p)\bigr)</span>. El producto <span class="math">\ln p \cdot \ln(1-p)</span> es simétrico en <span class="math">p \leftrightarrow 1-p</span> y se maximiza en <span class="math">p = 1/2</span>. Por tanto, el mejor <span class="math">k</span> es</p><div class="math-display">k^\ast = \frac{m}{n}\ln 2,</div><p>con la <b>mitad de los bits en 1</b>, y entonces <span class="math">\varepsilon = 2^{-k^\ast} = (0{,}6185)^{m/n}</span>. Despejando, para una tasa <span class="math">\varepsilon</span> hacen falta</p><div class="math-display">\frac{m}{n} = \frac{\log_2(1/\varepsilon)}{\ln 2} \approx 1{,}44\,\log_2\frac{1}{\varepsilon}\ \text{bits por título}.</div><p>Un 1 % de falsos positivos cuesta 9,6 bits por título, <span class="math">k = 7</span>; un 0,1 %, 14,4 bits, <span class="math">k = 10</span>. El número <b>no depende</b> de qué tan largos sean los títulos. Cualquier estructura con esa tasa necesita al menos <span class="math">\log_2(1/\varepsilon)</span> bits por elemento, así que Bloom paga un 44 % de más.</p></div><div class="lab" id="03-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Un filtro de Bloom: mueve el tamaño y el número de funciones hash y mira la tasa de falsos positivos contra la fórmula</h3></div><p class="hint">Mueve <span class="math">n</span>, <span class="math">m</span> y <span class="math">k</span> y mira cómo se llena el filtro. La curva muestra la fórmula contra <span class="math">k</span> y el punto naranja lo medido con 20.000 preguntas. Con <span class="math">k</span> muy pequeño el filtro queda medio vacío y con <span class="math">k</span> muy grande se llena y vuelve a fallar: el mínimo está en <span class="math">(m/n)\ln 2</span>, con la mitad de los bits en 1. El botón «Un filtro pequeño» (5 bits por título) da 9 % de falsos positivos; el del capítulo (10 bits, <span class="math">k = 7</span>) da 0,8 % y mide 0,9 %.</p><style>
+[id="03-lab-1"] .a3l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="03-lab-1"] .a3l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="03-lab-1"] svg text{font-family:var(--f-display)}
+[id="03-lab-1"] svg.a3l1-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="03-lab-1"] canvas.a3l1-cv{width:100%;max-width:420px;display:block;margin:0 auto;border:1px solid var(--line);border-radius:6px;image-rendering:pixelated}
+[id="03-lab-1"] .a3l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
+[id="03-lab-1"] .a3l1-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
+[id="03-lab-1"] .a3l1-res div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--paper)}
+[id="03-lab-1"] .a3l1-res b{display:block;font:700 1.1rem var(--f-mono)}
+[id="03-lab-1"] .a3l1-res span{font:600 .68rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+</style>
+<div class="ctls">
+  <div class="ctl"><label for="a3l1-n">Títulos guardados (n)</label><output id="a3l1-no">1.000</output>
+    <input type="range" id="a3l1-n" min="100" max="2000" step="50" value="1000"></div>
+  <div class="ctl"><label for="a3l1-m">Tamaño del filtro en bits (m)</label><output id="a3l1-mo">10.000</output>
+    <input type="range" id="a3l1-m" min="1000" max="20000" step="500" value="10000"></div>
+  <div class="ctl"><label for="a3l1-k">Funciones hash (k)</label><output id="a3l1-ko">7</output>
+    <input type="range" id="a3l1-k" min="1" max="16" step="1" value="7"></div>
+</div>
+<div class="btns" role="group" aria-label="Atajos">
+  <button type="button" id="a3l1-opt">Poner el k óptimo</button>
+  <button type="button" id="a3l1-peq">Un filtro pequeño (5 bits por título)</button>
+  <button type="button" id="a3l1-cap">El del capítulo (10 bits, k = 7)</button>
+</div>
+<div class="a3l1-pan">
+  <div class="a3l1-caja"><span class="a3l1-rot">Los m bits del filtro (azul: en 1; vacío: en 0)</span>
+    <canvas class="a3l1-cv" id="a3l1-cv" width="420" height="260" role="img" aria-label="Mapa de los bits del filtro de Bloom, los que están en 1 resaltados"></canvas></div>
+  <div class="a3l1-caja"><span class="a3l1-rot">Falsos positivos según k: la fórmula y lo medido</span>
+    <svg class="a3l1-svg" id="a3l1-svg" viewBox="0 0 520 316" role="img" aria-label="Curva de la tasa de falsos positivos de la fórmula en función de k, con el punto actual y el k óptimo"></svg></div>
+</div>
+<div class="a3l1-res">
+  <div><span>Fórmula (1 − e^(−kn/m))^k</span><b id="a3l1-fo">—</b></div>
+  <div><span>Medido (20.000 preguntas)</span><b id="a3l1-me">—</b></div>
+  <div><span>Bits en 1</span><b id="a3l1-un">—</b></div>
+  <div><span>k óptimo (m/n)·ln 2</span><b id="a3l1-ko2">—</b></div>
+</div>
+<div class="readout texto" id="a3l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Se guardan los títulos 1 a n con las funciones hash(x, 1) … hash(x, k) del curso (módulo m) y se pregunta por 20.000 títulos que no están (n + 1 a n + 20.000): cada «quizá está» es un falso positivo. Los guardados nunca fallan (no hay falsos negativos). Con n = 1.000, m = 10.000 y k = 7 la fórmula da 0,00819 y el filtro mide 0,0091. La fórmula supone bits independientes, lo que no es exacto: con filtros muy llenos queda un poco por debajo de lo medido.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Mide los falsos positivos de un filtro de Bloom y compara con la fórmula</h3></div><p>Usa la carpeta <code>avanzados</code> de la práctica del capítulo 1, con el entorno virtual activado y <code>biblioteca.py</code> dentro. Solo usa la biblioteca estándar. Guarda este programa como <code>bloom.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""bloom.py: un filtro de Bloom para los títulos de la biblioteca (capítulo 3).</span>
+<span class="ln"></span>
+<span class="ln">Inserta los títulos 1 a n, pregunta por 20.000 títulos que NO están y mide cuántas veces el filtro</span>
+<span class="ln">dice «quizá está» (un falso positivo). Compara con la fórmula (1 - e^(-kn/m))^k.</span>
+<span class="ln">Uso: python bloom.py</span>
+<span class="ln">"""</span>
+<span class="ln">import math</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import hash32</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">class Bloom:</span>
+<span class="ln">    def __init__(self, m, k):</span>
+<span class="ln">        self.m, self.k = m, k</span>
+<span class="ln">        self.bits = bytearray(m)            # un byte por bit: más simple que empaquetar</span>
+<span class="ln"></span>
+<span class="ln">    def _posiciones(self, x):</span>
+<span class="ln">        return [hash32(x, i) % self.m for i in range(1, self.k + 1)]</span>
+<span class="ln"></span>
+<span class="ln">    def agregar(self, x):</span>
+<span class="ln">        for p in self._posiciones(x):</span>
+<span class="ln">            self.bits[p] = 1</span>
+<span class="ln"></span>
+<span class="ln">    def quiza_esta(self, x):</span>
+<span class="ln">        return all(self.bits[p] for p in self._posiciones(x))</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def falsos_positivos_teoricos(n, m, k):</span>
+<span class="ln">    return (1 - math.exp(-k * n / m)) ** k</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def medir(n, m, k, pruebas=20_000):</span>
+<span class="ln">    f = Bloom(m, k)</span>
+<span class="ln">    for titulo in range(1, n + 1):</span>
+<span class="ln">        f.agregar(titulo)</span>
+<span class="ln">    assert all(f.quiza_esta(t) for t in range(1, n + 1))        # nunca hay falsos negativos</span>
+<span class="ln">    falsos = sum(f.quiza_esta(t) for t in range(n + 1, n + 1 + pruebas))</span>
+<span class="ln">    return falsos / pruebas, sum(f.bits) / m</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">if __name__ == "__main__":</span>
+<span class="ln">    n, m = 1000, 10_000</span>
+<span class="ln">    print(f"n = {n} títulos, m = {m} bits ({m // n} por título). k óptimo = (m/n) ln 2 = {m / n * math.log(2):.2f}")</span>
+<span class="ln">    print(f"{'k':&gt;3} {'bits en 1':&gt;10} {'medido':&gt;9} {'fórmula':&gt;9}")</span>
+<span class="ln">    for k in (1, 2, 3, 5, 7, 10, 14):</span>
+<span class="ln">        medido, llenos = medir(n, m, k)</span>
+<span class="ln">        print(f"{k:&gt;3} {llenos:&gt;10.3f} {medido:&gt;9.5f} {falsos_positivos_teoricos(n, m, k):&gt;9.5f}")</span>
+<span class="ln"></span>
+<span class="ln">    print("\nCuántos bits por título para una tasa objetivo (con el k óptimo):")</span>
+<span class="ln">    for eps in (0.1, 0.01, 0.001):</span>
+<span class="ln">        bits = math.log2(1 / eps) / math.log(2)                  # 1,44 log2(1/eps)</span>
+<span class="ln">        print(f"  tasa {eps}: {bits:.1f} bits por título y k = {round(bits * math.log(2))}")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 52 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>py bloom.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 bloom.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> con <span class="math">n = 1.000</span> y <span class="math">m = 10.000</span>, el <span class="math">k</span> óptimo teórico es 6,93, y el mínimo medido está entre 5 y 7 (0,0098 con <span class="math">k = 5</span> y 0,0091 con <span class="math">k = 7</span>). La fórmula acierta con <span class="math">k</span> pequeño (<span class="math">k = 3</span>: 0,0174 contra 0,0171) pero <b>subestima</b> cuando el filtro se llena (<span class="math">k = 10</span>: 0,0102 contra 0,0120; <span class="math">k = 14</span>: 0,0190 contra 0,0196). Con <span class="math">k = 7</span>, la mitad de los bits (0,507) está en 1. La tabla final da los bits por título para una tasa: 4,8 para 10 %, 9,6 para 1 %, 14,4 para 0,1 %.</p></div><div class="ml"><b>En la práctica</b><p><b>Bigtable</b> (Google, 2006), <b>Cassandra</b> y <b>HBase</b> guardan un filtro de Bloom por cada archivo ordenado en disco: antes de leer el archivo para buscar una fila, preguntan al filtro, y la inmensa mayoría de las lecturas de filas inexistentes se evita con un par de lecturas en memoria. El filtro de Bloom no permite borrar ni listar; las variantes con contadores (<i>counting Bloom filter</i>) o con huellas (<i>cuckoo filter</i>, Fan et al., 2014) permiten borrar.</p></div></section>
+<section><h2>Hashing consistente: repartir llaves entre servidores que entran y salen (su uso está en Sistemas distribuidos)</h2><div class="prose"><p>Biblioteca Ejemplo reparte sus títulos entre servidores <code>s1</code>, <code>s2</code>, <code>s3</code> y <code>s4</code> con la regla <span class="math">\text{servidor} = h(\text{título}) \bmod N</span>. Funciona, hasta que entra un quinto servidor: ahora <span class="math">N = 5</span> y casi todos los títulos cambian de servidor. Con los 1.000 títulos del curso, al pasar de 4 a 5 servidores <b>cambian 795</b> (cerca de <span class="math">4/5</span>). Cada cambio es un título que hay que copiar y una caché que queda fría.</p><p>El <b>hashing consistente</b> (<i>consistent hashing</i>, Karger, Lehman, Leighton, Panigrahy, Levine y Lewin, 1997) coloca tanto las llaves como los servidores sobre un <b>anillo</b> (los enteros de <span class="math">0</span> a <span class="math">2^{32}-1</span>, con el último pegado al primero). Un servidor ocupa uno o más <b>puntos</b> del anillo (el hash de su nombre); una llave pertenece al <b>primer punto de servidor que encuentra</b> yendo en sentido horario desde su posición.</p></div><figure class="fig fig-comparacion" id="03-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Hashing consistente en un anillo. A la izquierda, cuatro servidores s1 a s4 con dos puntos cada uno sobre el anillo, y 40 títulos colocados según su hash; cada título pertenece al primer punto de servidor que encuentra siguiendo el sentido horario. A la derecha, entra el servidor s5 con dos puntos nuevos: solo los 11 títulos que caen justo antes de esos puntos cambian de dueño, todos hacia s5. Con la regla hash módulo N, al pasar de 4 a 5 servidores cambian de dueño 32 de los 40 títulos." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f34-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f34-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f34-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f34-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">HASHING CONSISTENTE: AL ENTRAR UN SERVIDOR SOLO SE MUEVEN LAS LLAVES DE SU TRAMO DEL ANILLO</text>
+<path d="M 123 205 a 112 112 0 1 0 224 0 a 112 112 0 1 0 -224 0" style="fill:none;stroke:var(--line);stroke-width:2"/>
+<text x="235" y="62" class="t t t-b" text-anchor="middle">4 servidores</text>
+<circle cx="348.89" cy="256.51" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="351.58" cy="159.89" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="216.84" cy="328.67" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="332.81" cy="127.16" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="115.43" cy="168.56" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="329.81" cy="286.46" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="306.44" cy="102.43" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="356.81" cy="233.06" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="110.23" cy="197.38" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="168.5" cy="99.16" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="177.08" cy="315.77" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="245.62" cy="329.55" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="171.44" cy="312.64" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="110" cy="205.24" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="115.48" cy="168.41" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="343.54" cy="267" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="132.48" cy="133.49" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="127.81" cy="140.69" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="150.92" cy="112.5" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="122.39" cy="150.74" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="170.93" cy="97.67" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="258.49" cy="327.77" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="121.64" cy="152.33" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="110.67" cy="217.96" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="236.68" cy="329.99" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="111.44" cy="223.92" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="359.01" cy="220.68" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="359.76" cy="212.78" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="349.17" cy="154.11" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="168.76" cy="99" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="355.5" cy="238.23" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="127.33" cy="268.49" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="219.47" cy="80.97" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="243.18" cy="80.27" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="182.24" cy="91.68" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="286.4" cy="318.94" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="164.7" cy="308.36" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="347.69" cy="259.09" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="246.01" cy="329.51" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="306.25" cy="307.71" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="319.83" cy="131.87" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="321.6" cy="133.97" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="323.31" cy="136.12" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="324.98" cy="138.31" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="326.59" cy="140.53" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="328.14" cy="142.8" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="329.64" cy="145.11" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="331.08" cy="147.45" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="332.46" cy="149.82" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="333.79" cy="152.23" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="347" cy="204.41" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="346.98" cy="207.16" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="346.82" cy="211.37" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="346.63" cy="214.12" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="344.96" cy="226.28" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="344.41" cy="228.97" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="343.78" cy="231.65" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="343.1" cy="234.31" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="342.35" cy="236.95" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="341.53" cy="239.58" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="340.65" cy="242.18" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="339.7" cy="244.76" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="238.54" cy="316.94" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="235.79" cy="317" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="188.43" cy="306.86" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="185.95" cy="305.69" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="183.49" cy="304.45" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="181.07" cy="303.16" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="178.67" cy="301.81" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="176.32" cy="300.39" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="173.99" cy="298.93" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="171.7" cy="297.4" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="169.46" cy="295.82" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="167.25" cy="294.18" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="125.35" cy="227.83" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="124.82" cy="225.13" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="124.72" cy="185.44" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="125.23" cy="182.74" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="125.81" cy="180.05" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="126.46" cy="177.38" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="127.17" cy="174.72" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="127.95" cy="172.09" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="128.79" cy="169.47" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="129.69" cy="166.87" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="132.78" cy="159.23" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="133.93" cy="156.73" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="145.39" cy="137.82" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="147.06" cy="135.64" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="130" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="182" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="234" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="286" cy="364" r="0.01" class="caja" style="fill:none"/>
+<path d="M 553 205 a 112 112 0 1 0 224 0 a 112 112 0 1 0 -224 0" style="fill:none;stroke:var(--line);stroke-width:2"/>
+<text x="665" y="62" class="t t t-b" text-anchor="middle">Entra s5</text>
+<circle cx="778.89" cy="256.51" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="781.58" cy="159.89" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="646.84" cy="328.67" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="762.81" cy="127.16" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="545.43" cy="168.56" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="759.81" cy="286.46" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="736.44" cy="102.43" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="786.81" cy="233.06" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="540.23" cy="197.38" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="598.5" cy="99.16" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="607.08" cy="315.77" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="675.62" cy="329.55" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="601.44" cy="312.64" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="540" cy="205.24" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="545.48" cy="168.41" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="773.54" cy="267" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="562.48" cy="133.49" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="557.81" cy="140.69" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="580.92" cy="112.5" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="552.39" cy="150.74" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="600.93" cy="97.67" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="688.49" cy="327.77" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="551.64" cy="152.33" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="540.67" cy="217.96" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="666.68" cy="329.99" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="541.44" cy="223.92" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="789.01" cy="220.68" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="789.76" cy="212.78" r="3.5" class="caja" style="fill:var(--muted);stroke:none;stroke-width:1.5"/>
+<circle cx="779.17" cy="154.11" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="598.76" cy="99" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="785.5" cy="238.23" r="3.5" class="caja" style="fill:var(--good);stroke:none;stroke-width:1.5"/>
+<circle cx="557.33" cy="268.49" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="649.47" cy="80.97" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="673.18" cy="80.27" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="612.24" cy="91.68" r="5" class="caja" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.5"/>
+<circle cx="716.4" cy="318.94" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="594.7" cy="308.36" r="3.5" class="caja" style="fill:var(--accent);stroke:none;stroke-width:1.5"/>
+<circle cx="777.69" cy="259.09" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="676.01" cy="329.51" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="736.25" cy="307.71" r="3.5" class="caja" style="fill:var(--ink);stroke:none;stroke-width:1.5"/>
+<circle cx="728.68" cy="112.86" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="730.92" cy="114.45" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="749.83" cy="131.87" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="751.6" cy="133.97" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="753.31" cy="136.12" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="754.98" cy="138.31" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="756.59" cy="140.53" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="758.14" cy="142.8" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="759.64" cy="145.11" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="761.08" cy="147.45" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="762.46" cy="149.82" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="763.79" cy="152.23" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="777" cy="204.41" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="776.98" cy="207.16" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="776.82" cy="211.37" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="776.63" cy="214.12" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<circle cx="774.96" cy="226.28" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="774.41" cy="228.97" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="773.78" cy="231.65" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="773.1" cy="234.31" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="772.35" cy="236.95" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="771.53" cy="239.58" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="770.65" cy="242.18" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="769.7" cy="244.76" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="668.54" cy="316.94" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="665.79" cy="317" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="618.43" cy="306.86" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="615.95" cy="305.69" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="613.49" cy="304.45" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="611.07" cy="303.16" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="608.67" cy="301.81" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="606.32" cy="300.39" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="603.99" cy="298.93" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="601.7" cy="297.4" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="599.46" cy="295.82" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="597.25" cy="294.18" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="558.59" cy="239.93" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="557.76" cy="237.31" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="557" cy="234.67" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="556.31" cy="232.01" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="555.68" cy="229.34" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="555.35" cy="227.83" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="555.11" cy="226.64" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="554.82" cy="225.13" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<circle cx="554.61" cy="223.94" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="554.18" cy="221.23" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="553.29" cy="213.03" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="553.12" cy="210.29" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<circle cx="554.72" cy="185.44" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="555.23" cy="182.74" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="555.81" cy="180.05" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="556.46" cy="177.38" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="557.17" cy="174.72" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="557.95" cy="172.09" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="558.79" cy="169.47" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="559.69" cy="166.87" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="562.78" cy="159.23" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="563.93" cy="156.73" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<circle cx="575.39" cy="137.82" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="577.06" cy="135.64" r="4.5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<circle cx="560" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="612" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="664" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="716" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="768" cy="364" r="0.01" class="caja" style="fill:none"/>
+<circle cx="300" cy="358" r="5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<text x="312" y="362" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">s1</text>
+<circle cx="405" cy="358" r="5" class="caja" style="fill:var(--paper);stroke:var(--good);stroke-width:2.4"/>
+<text x="417" y="362" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">s2</text>
+<circle cx="510" cy="358" r="5" class="caja" style="fill:var(--paper);stroke:var(--muted);stroke-width:2.4"/>
+<text x="522" y="362" class="t t-xs t-b" text-anchor="start" style="fill:var(--muted)">s3</text>
+<circle cx="615" cy="358" r="5" class="caja" style="fill:var(--paper);stroke:var(--ink);stroke-width:2.4"/>
+<text x="627" y="362" class="t t-xs t-b" text-anchor="start" style="fill:var(--ink)">s4</text>
+<circle cx="720" cy="358" r="5" class="caja" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.4"/>
+<text x="732" y="362" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">s5 (nuevo)</text>
+<text x="20" y="362" class="t t-xs" text-anchor="start" style="fill:var(--muted)">círculo = servidor, punto = título</text>
+<rect x="20" y="376" width="860" height="74" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="396" class="t t-s" text-anchor="middle">Un título es de su sucesor: el primer punto de servidor siguiendo el anillo en sentido horario. Cada servidor ocupa 12 puntos, fnv1a(«s5#j»).</text>
+<text x="450" y="418" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">Con anillo, al pasar de 4 a 5 servidores se mueven 11 de los 40 títulos, todos a s5.  Con «hash mod N», 32 de 40 (cerca de 4/5).</text>
+<text x="450" y="440" class="t t-s" text-anchor="middle" style="fill:var(--muted)">Con pocos puntos virtuales la carga sale despareja (el ideal sería 1/5 = 8 de 40); con 100 o 1.000 por servidor se vuelve pareja (práctica anillo.py).</text>
+</svg></div><figcaption><b>El anillo con 4 servidores y con 5.</b> Los 40 puntos sobre el anillo son títulos, pintados con el color del servidor dueño; los círculos son puntos de servidor. Al entrar <span class="math">s_5</span> solo cambian de dueño (y van todos a <span class="math">s_5</span>) los títulos que caen justo antes de sus puntos: 11 de 40, contra 32 de 40 con la regla «hash módulo <span class="math">N</span>».</figcaption></figure><div class="prose"><p>Al entrar un servidor se mueven <b>solo</b> las llaves de los tramos que él ocupa: en promedio <span class="math">1/(N+1)</span> de todas, y todas hacia el nuevo; si sale, solo se mueven las suyas, que pasan a sus sucesores. Un servidor con un solo punto tiene un tramo de tamaño muy variable, de modo que se le dan <span class="math">v</span> <b>nodos virtuales</b> (<i>virtual nodes</i>): <span class="math">v</span> puntos, cada uno el hash de «nombre#<span class="math">j</span>». Con <span class="math">v = \Theta(\log N)</span> la carga de cada servidor queda dentro de un factor constante del promedio con alta probabilidad (resultado de Karger et al.; aquí se enuncia sin demostrar).</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Mide cuántos títulos se mueven al entrar un servidor, con y sin nodos virtuales</h3></div><p>Usa la carpeta <code>avanzados</code>, con <code>biblioteca.py</code> y el entorno virtual activado. Solo usa la biblioteca estándar. Guarda este programa como <code>anillo.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""anillo.py: hashing consistente para repartir títulos entre servidores (capítulo 3).</span>
+<span class="ln"></span>
+<span class="ln">Reparte los títulos 1 a 1000 entre s1 a s4 y mira cuántos cambian de servidor cuando entra s5:</span>
+<span class="ln">con el anillo y con la regla «hash módulo número de servidores».</span>
+<span class="ln">Uso: python anillo.py</span>
+<span class="ln">"""</span>
+<span class="ln">from bisect import bisect_left</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import fnv1a, hash32</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">class Anillo:</span>
+<span class="ln">    def __init__(self, servidores, nodos_virtuales=100):</span>
+<span class="ln">        # cada servidor ocupa varios puntos del anillo (de 0 a 2^32 - 1)</span>
+<span class="ln">        self.puntos = sorted((fnv1a(f"{s}#{j}"), s) for s in servidores for j in range(nodos_virtuales))</span>
+<span class="ln">        self.posiciones = [p for p, _ in self.puntos]</span>
+<span class="ln"></span>
+<span class="ln">    def duenio(self, titulo):</span>
+<span class="ln">        """El primer servidor que se encuentra yendo en sentido horario desde el título."""</span>
+<span class="ln">        i = bisect_left(self.posiciones, hash32(titulo, 0))</span>
+<span class="ln">        return self.puntos[i % len(self.puntos)][1]</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">if __name__ == "__main__":</span>
+<span class="ln">    titulos = range(1, 1001)</span>
+<span class="ln">    s4 = ["s1", "s2", "s3", "s4"]</span>
+<span class="ln">    s5 = s4 + ["s5"]</span>
+<span class="ln">    print("Al entrar s5 (de 4 a 5 servidores) se esperan 1000/5 = 200 títulos movidos.\n")</span>
+<span class="ln">    print(f"{'nodos virtuales':&gt;16} {'títulos movidos':&gt;16} {'cargas con 5 servidores (s1..s5)':&gt;34}")</span>
+<span class="ln">    for v in (1, 10, 100, 1000):</span>
+<span class="ln">        antes, despues = Anillo(s4, v), Anillo(s5, v)</span>
+<span class="ln">        movidos = sum(antes.duenio(t) != despues.duenio(t) for t in titulos)</span>
+<span class="ln">        cargas = [sum(despues.duenio(t) == s for t in titulos) for s in s5]</span>
+<span class="ln">        print(f"{v:&gt;16} {movidos:&gt;16} {str(cargas):&gt;34}")</span>
+<span class="ln">    modulo = sum(hash32(t, 0) % 4 != hash32(t, 0) % 5 for t in titulos)</span>
+<span class="ln">    print(f"\nCon «hash módulo N» cambian de servidor {modulo} de 1000 títulos.")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 36 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>py anillo.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 anillo.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> al entrar <code>s5</code> se esperan 200 títulos movidos, un quinto del total. Con <b>un</b> punto por servidor se mueven 105 y las cargas con 5 servidores son 311, 137, 357, 90 y 105: muy desparejas. Con 10, 100 y 1.000 puntos virtuales se mueven 139, 147 y 221, y con 1.000 las cargas son 194, 203, 184, 198 y 221, casi parejas. Con «hash módulo <span class="math">N</span>» se mueven <b>795</b>. El costo es memoria: 5.000 puntos que hay que mantener ordenados para buscar el sucesor con búsqueda binaria.</p></div><div class="ml"><b>En la práctica</b><p><b>Amazon Dynamo</b> (2007), <b>Apache Cassandra</b> y las bibliotecas de clientes de <b>memcached</b> con distribución «ketama» usan hashing consistente con nodos virtuales para ubicar datos o cachés. La partición por rangos y por hash, y qué hacer cuando un nodo se cae, se estudian en <a href="https://aaramirez.github.io/sistemas-distribuidos/06-particionado.html" target="_blank" rel="noopener">Sistemas distribuidos</a>.</p></div></section>
+<section><h2>Similitud de Jaccard, MinHash y LSH: los libros casi idénticos de la biblioteca</h2><div class="prose"><p>La biblioteca tiene muchas ediciones de un mismo libro, con diferencias pequeñas: una palabra modernizada, una coma, una nota. Para encontrarlas hay que comparar millones de textos, y comparar todos los pares es cuadrático. Se necesita una <b>medida de parecido</b> y una forma de <b>resumir cada texto</b> en pocos números.</p><p><b>Tejas y Jaccard.</b> Cada texto se parte en <b>tejas</b> (<i>shingles</i>): los grupos de 3 palabras consecutivas (en minúsculas y sin puntuación). Un texto pasa a ser un conjunto de tejas. La <b>similitud de Jaccard</b> de dos conjuntos es</p><div class="math-display">J(A, B) = \frac{|A \cap B|}{|A \cup B|} \in [0, 1].</div><p>Con las dos ediciones del comienzo del Quijote del curso (una dice «de la Mancha… no ha mucho tiempo», la otra «de La Mancha… no hace mucho tiempo»), cada una tiene 31 tejas; comparten 28 y la unión tiene 34, así que <span class="math">J = 28/34 = 0{,}824</span>. Solo difieren 3 tejas por cada lado, las que tocan «ha» o «hace».</p><p><b>MinHash</b> (Broder, 1997) resume un conjunto en una <b>firma</b> de <span class="math">K</span> números: para cada una de <span class="math">K</span> funciones hash <span class="math">h_1, \dots, h_K</span>, el <b>mínimo</b> de <span class="math">h_j</span> sobre las tejas del conjunto.</p></div><div class="enunciado enunciado-teorema" id="c3-minhash"><p class="enunciado-t"><b>Teorema 3.3</b> <span class="nombre">(MinHash estima Jaccard)</span></p><p>Para una función hash aleatoria <span class="math">h</span> sin empates, <span class="math">\Pr[\min h(A) = \min h(B)] = J(A, B)</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c3-minhash">Teorema 3.3</a></summary><p>Se mira la unión <span class="math">A \cup B</span>. Como <span class="math">h</span> es aleatoria, el elemento de <span class="math">A \cup B</span> con el menor valor de <span class="math">h</span> es <b>uniforme</b> sobre los <span class="math">|A \cup B|</span> elementos. Llamémoslo <span class="math">z</span>. Si <span class="math">z \in A \cap B</span>, entonces <span class="math">\min h(A) = h(z) = \min h(B)</span>. Si <span class="math">z</span> está solo en <span class="math">A</span>, <span class="math">\min h(A) = h(z)</span> pero <span class="math">\min h(B) &gt; h(z)</span> (no hay empates), y los mínimos difieren; lo mismo si está solo en <span class="math">B</span>. Así, los mínimos coinciden <b>exactamente</b> cuando <span class="math">z \in A \cap B</span>:</p><div class="math-display">\Pr[\min h(A) = \min h(B)] = \frac{|A \cap B|}{|A \cup B|} = J(A, B). \qquad \blacksquare</div><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>La fracción de posiciones <span class="math">j</span> en que las firmas coinciden es entonces un <b>estimador insesgado</b> (<i>unbiased estimator</i>) de <span class="math">J</span>, con varianza <span class="math">J(1-J)/K</span>. Por la cota de Hoeffding (el resultado conocido que generaliza la técnica de Chernoff del <a href="02-algoritmos-aleatorizados.html">capítulo 2</a>, que allí se demuestra para monedas justas), con <span class="math">K = \ln(2/\delta)/(2\varepsilon^2)</span> posiciones el error es menor que <span class="math">\varepsilon</span> con probabilidad <span class="math">1 - \delta</span>. Cada texto, no importa cuán largo, queda en <span class="math">K</span> números.</p></div><figure class="fig fig-esquema" id="03-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="MinHash con dos ediciones del comienzo del Quijote. Los textos se parten en tejas de 3 palabras: A tiene 31 tejas y B tiene 31; comparten 28 y la unión tiene 34, así que la similitud de Jaccard es 28 sobre 34, es decir 0,824. El mínimo del hash sobre la unión es igual de probable en cualquiera de las 34 tejas, y las dos firmas coinciden cuando ese mínimo cae en las 28 compartidas: probabilidad igual a J. Una tabla con las primeras 8 posiciones de las firmas muestra 6 coincidencias de 8. Con K igual a 16, 64, 128 y 256 funciones, la estimación es 0,688, 0,813, 0,805 y 0,824." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f35-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f35-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f35-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f35-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">MINHASH: LA PROBABILIDAD DE QUE DOS MÍNIMOS COINCIDAN ES EXACTAMENTE LA SIMILITUD DE JACCARD</text>
+<circle cx="130" cy="160" r="80" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5;fill-opacity:.7"/>
+<circle cx="230" cy="160" r="80" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5;fill-opacity:.7"/>
+<text x="85" y="156" class="t t t-b" text-anchor="middle" style="fill:var(--accent)">3</text>
+<text x="85" y="174" class="t t-xs" text-anchor="middle" style="fill:var(--accent)">solo A</text>
+<text x="180" y="150" class="t t t-b" text-anchor="middle">28</text>
+<text x="180" y="168" class="t t-xs" text-anchor="middle">en común</text>
+<text x="275" y="156" class="t t t-b" text-anchor="middle" style="fill:var(--warm)">3</text>
+<text x="275" y="174" class="t t-xs" text-anchor="middle" style="fill:var(--warm)">solo B</text>
+<text x="80" y="62" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">A: «…en un lugar de la Mancha…»</text>
+<text x="230" y="262" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">B: «…en un lugar de La Mancha… no hace mucho…»</text>
+<text x="180" y="284" class="t t-s t-b" text-anchor="middle">|A ∩ B| = 28,  |A ∪ B| = 34,  J = 28/34 = 0,824</text>
+<text x="180" y="308" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">El mínimo de h sobre A ∪ B cae con igual probabilidad</text>
+<text x="180" y="324" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">en cualquiera de las 34 tejas. min(A) = min(B)</text>
+<text x="180" y="340" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">si y solo si cae en las 28 comunes: probabilidad J.</text>
+<rect x="400" y="44" width="480" height="200" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="640" y="66" class="t t-s t-b" text-anchor="middle">Firmas con K funciones: el mínimo de cada hash(·, j) sobre las tejas</text>
+<text x="425" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">j</text>
+<text x="425" y="118" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">A</text>
+<text x="425" y="148" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">B</text>
+<text x="425" y="180" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">igual</text>
+<text x="476" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">1</text>
+<rect x="452" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="477" y="118" class="t t-xs t-mono" text-anchor="middle">04E929</text>
+<rect x="452" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="477" y="148" class="t t-xs t-mono" text-anchor="middle">04E929</text>
+<text x="477" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<text x="529" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">2</text>
+<rect x="505" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="530" y="118" class="t t-xs t-mono" text-anchor="middle">04ECB6</text>
+<rect x="505" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="530" y="148" class="t t-xs t-mono" text-anchor="middle">0A0FDB</text>
+<text x="530" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="582" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">3</text>
+<rect x="558" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="583" y="118" class="t t-xs t-mono" text-anchor="middle">079186</text>
+<rect x="558" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="583" y="148" class="t t-xs t-mono" text-anchor="middle">079186</text>
+<text x="583" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<text x="635" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">4</text>
+<rect x="611" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="636" y="118" class="t t-xs t-mono" text-anchor="middle">0235C0</text>
+<rect x="611" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="636" y="148" class="t t-xs t-mono" text-anchor="middle">103238</text>
+<text x="636" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--warm)">✗</text>
+<text x="688" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">5</text>
+<rect x="664" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="689" y="118" class="t t-xs t-mono" text-anchor="middle">055CFB</text>
+<rect x="664" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="689" y="148" class="t t-xs t-mono" text-anchor="middle">055CFB</text>
+<text x="689" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<text x="741" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">6</text>
+<rect x="717" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="742" y="118" class="t t-xs t-mono" text-anchor="middle">036419</text>
+<rect x="717" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="742" y="148" class="t t-xs t-mono" text-anchor="middle">036419</text>
+<text x="742" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<text x="794" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">7</text>
+<rect x="770" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="795" y="118" class="t t-xs t-mono" text-anchor="middle">19BC25</text>
+<rect x="770" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="795" y="148" class="t t-xs t-mono" text-anchor="middle">19BC25</text>
+<text x="795" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<text x="847" y="92" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)">8</text>
+<rect x="823" y="100" width="51" height="26" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="848" y="118" class="t t-xs t-mono" text-anchor="middle">03447D</text>
+<rect x="823" y="130" width="51" height="26" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="848" y="148" class="t t-xs t-mono" text-anchor="middle">03447D</text>
+<text x="848" y="184" class="t t t-b" text-anchor="middle" style="fill:var(--good)">✓</text>
+<text x="640" y="216" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">6 de 8 posiciones coinciden: estimación 0,750 (con 8 funciones el error típico es 0,13)</text>
+<text x="640" y="232" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">(se muestran los 6 primeros dígitos hexadecimales de cada mínimo)</text>
+<rect x="400" y="262" width="480" height="100" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="640" y="284" class="t t-s t-b" text-anchor="middle">La estimación mejora con K (error típico √(J(1−J)/K))</text>
+<rect x="436" y="298" width="100" height="52" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="486" y="316" class="t t-xs t-b" text-anchor="middle">K = 16</text>
+<text x="486" y="340" class="t t t-b" text-anchor="middle">0,688</text>
+<rect x="548" y="298" width="100" height="52" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="598" y="316" class="t t-xs t-b" text-anchor="middle">K = 64</text>
+<text x="598" y="340" class="t t t-b" text-anchor="middle">0,813</text>
+<rect x="660" y="298" width="100" height="52" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="710" y="316" class="t t-xs t-b" text-anchor="middle">K = 128</text>
+<text x="710" y="340" class="t t t-b" text-anchor="middle">0,805</text>
+<rect x="772" y="298" width="100" height="52" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="822" y="316" class="t t-xs t-b" text-anchor="middle">K = 256</text>
+<text x="822" y="340" class="t t t-b" text-anchor="middle">0,824</text>
+<rect x="20" y="384" width="860" height="66" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="408" class="t t-s" text-anchor="middle">Cada texto se reduce a una firma de K números (K = 128 ocupa 512 bytes) sin importar su tamaño, y comparar dos firmas es contar posiciones iguales.</text>
+<text x="450" y="430" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">Jaccard real = 28/34 = 0,824; la estimación se mueve alrededor de ese valor y la banda se cierra como 1/√K.</text>
+</svg></div><figcaption><b>Las dos ediciones y sus firmas.</b> Los dos conjuntos de tejas comparten 28 de las 34 de la unión. El mínimo de cada función cae con igual probabilidad en cualquiera de esas 34 tejas, y coincide cuando cae en una de las 28 comunes. La tabla muestra 8 posiciones de las firmas (6 coinciden) y cómo mejora la estimación con <span class="math">K</span>: 0,688 con 16, 0,813 con 64, 0,805 con 128 y 0,824 con 256.</figcaption></figure><div class="lab" id="03-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>MinHash: dos textos, sus firmas y la similitud estimada frente a la real al aumentar el número de funciones</h3></div><p class="hint">Mueve <span class="math">K</span> de 1 a 256 y mira la estimación contra la similitud real 0,824 y la banda de un error típico, que se cierra como <span class="math">1/\sqrt{K}</span>. Con <span class="math">K = 16</span> la estimación es 0,6875 (un error típico es 0,095), con <span class="math">K = 64</span> es 0,8125, con 128 es 0,8047 y con 256 es 0,8242. «Otra semilla» usa otras <span class="math">K</span> funciones de la misma familia y el resultado cambia dentro de la banda.</p><style>
+[id="03-lab-3"] .a3l3-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="03-lab-3"] .a3l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="03-lab-3"] svg text{font-family:var(--f-display)}
+[id="03-lab-3"] svg.a3l3-svg{width:100%;height:auto;display:block;max-width:640px;margin:0 auto}
+[id="03-lab-3"] .a3l3-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:start;margin:8px 0}
+[id="03-lab-3"] .a3l3-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
+[id="03-lab-3"] .a3l3-res div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--paper)}
+[id="03-lab-3"] .a3l3-res b{display:block;font:700 1.1rem var(--f-mono)}
+[id="03-lab-3"] .a3l3-res span{font:600 .68rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[id="03-lab-3"] .a3l3-tx{font:.88rem/1.5 var(--f-body);margin:0}
+[id="03-lab-3"] .a3l3-tx mark{background:var(--warm-soft);color:var(--ink);border-radius:3px;padding:0 2px}
+[id="03-lab-3"] table.a3l3-sig{border-collapse:collapse;font:.72rem var(--f-mono);width:100%}
+[id="03-lab-3"] table.a3l3-sig th,[id="03-lab-3"] table.a3l3-sig td{border:1px solid var(--line);padding:3px 6px;text-align:right}
+[id="03-lab-3"] table.a3l3-sig td.a3l3-ig{background:var(--good-soft);font-weight:700}
+</style>
+<div class="ctls">
+  <div class="ctl"><label for="a3l3-k">Funciones hash en la firma (K)</label><output id="a3l3-ko">128</output>
+    <input type="range" id="a3l3-k" min="1" max="256" step="1" value="128"></div>
+</div>
+<div class="btns" role="group" aria-label="Atajos">
+  <button type="button" id="a3l3-16">K = 16</button>
+  <button type="button" id="a3l3-64">K = 64</button>
+  <button type="button" id="a3l3-256">K = 256</button>
+  <button type="button" id="a3l3-sem">Otra semilla (otras K funciones)</button>
+</div>
+<div class="a3l3-pan">
+  <div class="a3l3-caja"><span class="a3l3-rot">Dos ediciones del comienzo del Quijote (naranja: tejas que no comparten)</span>
+    <p class="a3l3-tx" id="a3l3-ta"></p><p class="a3l3-tx" id="a3l3-tb" style="margin-top:8px"></p></div>
+</div>
+<div class="a3l3-caja" style="margin-bottom:12px"><span class="a3l3-rot">Las primeras 8 posiciones de las dos firmas (verde: coinciden)</span>
+    <div style="overflow-x:auto;max-width:100%"><table class="a3l3-sig" id="a3l3-tab"></table></div></div>
+<div class="a3l3-caja"><span class="a3l3-rot">La estimación contra K (línea: Jaccard real; banda: ± un error típico)</span>
+  <svg class="a3l3-svg" id="a3l3-svg" viewBox="0 0 560 270" role="img" aria-label="Estimación de la similitud de Jaccard en función del número de funciones K, con la línea del valor real y la banda de un error típico"></svg></div>
+<div class="a3l3-res">
+  <div><span>Tejas A / B</span><b id="a3l3-nt">—</b></div>
+  <div><span>Jaccard real</span><b id="a3l3-j">—</b></div>
+  <div><span>Estimación con K</span><b id="a3l3-e">—</b></div>
+  <div><span>Error típico √(J(1−J)/K)</span><b id="a3l3-s">—</b></div>
+</div>
+<div class="readout texto" id="a3l3-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada texto se parte en tejas de 3 palabras (minúsculas, sin puntuación). La firma guarda, para cada función hash(·, j), el mínimo sobre las tejas. Dos firmas coinciden en la posición j con probabilidad exactamente igual a la similitud de Jaccard, así que la fracción de posiciones iguales estima J. Con semilla 42: J = 28/34 = 0,824 y las estimaciones con K = 16, 64, 128 y 256 son 0,688, 0,813, 0,805 y 0,824. «Otra semilla» usa otras K funciones de la misma familia y la estimación se mueve dentro de la banda.</p></div><div class="prose"><p><b>LSH por bandas</b>: el <b>hashing sensible a la localidad</b> (<i>locality-sensitive hashing</i>, LSH; Indyk y Motwani, 1998). Aun con firmas pequeñas, comparar todos los pares es cuadrático. La idea: dividir la firma de <span class="math">K = b \cdot r</span> posiciones en <span class="math">b</span> <b>bandas</b> (<i>bands</i>) de <span class="math">r</span> filas, y dar a cada banda una tabla hash: dos textos son <b>candidatos</b> si coinciden <b>por completo</b> en alguna banda. Un par con similitud <span class="math">s</span> coincide en una banda con probabilidad <span class="math">s^r</span> y en alguna con probabilidad</p><div class="math-display">P(s) = 1 - (1 - s^r)^b,</div><p>una curva en <b>S</b> con el salto cerca del <b>umbral</b> <span class="math">(1/b)^{1/r}</span>. Solo se revisan los candidatos, con la similitud real. Con <span class="math">K = 128</span>, <span class="math">b = 16</span> y <span class="math">r = 8</span> el umbral es 0,71: un par con <span class="math">s = 0{,}3</span> es candidato con probabilidad 0,001, con 0,5 con probabilidad 0,061, con 0,7 con 0,613 y las dos ediciones del Quijote (<span class="math">s = 0{,}824</span>) con <b>0,978</b>.</p></div><figure class="fig fig-comparacion" id="03-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="La curva en S de LSH por bandas. En el eje horizontal la similitud de Jaccard de un par, y en el vertical la probabilidad de que el par se vuelva candidato, 1 menos (1 menos s a la r) a la b. Con K igual a 128 funciones hay tres reparticiones: 16 bandas de 8 filas, con umbral cercano a 0,71, que da 0,001 en 0,3, 0,061 en 0,5, 0,613 en 0,7, 0,978 en 0,824 y 0,9999 en 0,9; 32 bandas de 4 filas, con umbral cercano a 0,42, que da 0,23 en 0,3 y 0,87 en 0,5; y 8 bandas de 16 filas, con umbral cercano a 0,88, que da 0,31 en 0,824. Más filas por banda desplazan la curva a la derecha y la hacen más empinada." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f36-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f36-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f36-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f36-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LSH POR BANDAS: LA PROBABILIDAD DE VOLVERSE CANDIDATO ES 1 − (1 − Sʳ)ᵇ, UNA CURVA EN S</text>
+<line x1="90" y1="390" x2="580" y2="390" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="394" class="t t-xs" text-anchor="end" style="fill:var(--muted)">0,00</text>
+<text x="90" y="408" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0,00</text>
+<line x1="90" y1="307.5" x2="580" y2="307.5" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="311.5" class="t t-xs" text-anchor="end" style="fill:var(--muted)">0,25</text>
+<text x="212.5" y="408" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0,25</text>
+<line x1="90" y1="225" x2="580" y2="225" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="229" class="t t-xs" text-anchor="end" style="fill:var(--muted)">0,50</text>
+<text x="335" y="408" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0,50</text>
+<line x1="90" y1="142.5" x2="580" y2="142.5" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="146.5" class="t t-xs" text-anchor="end" style="fill:var(--muted)">0,75</text>
+<text x="457.5" y="408" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">0,75</text>
+<line x1="90" y1="60" x2="580" y2="60" style="stroke:var(--line);stroke-width:1"/>
+<text x="82" y="64" class="t t-xs" text-anchor="end" style="fill:var(--muted)">1,00</text>
+<text x="580" y="408" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1,00</text>
+<text x="335" y="430" class="t t-s t-b" text-anchor="middle" style="fill:var(--muted)">similitud de Jaccard s del par</text>
+<text x="32" y="225" class="t t-xs t-b" text-anchor="middle" style="fill:var(--muted)" transform="rotate(-90 32 225)">probabilidad de ser candidato</text>
+<path d="M 90.0 390.0 L 94.9 390.0 L 99.8 390.0 L 104.7 390.0 L 109.6 390.0 L 114.5 390.0 L 119.4 390.0 L 124.3 390.0 L 129.2 390.0 L 134.1 390.0 L 139.0 390.0 L 143.9 390.0 L 148.8 390.0 L 153.7 390.0 L 158.6 390.0 L 163.5 390.0 L 168.4 390.0 L 173.3 390.0 L 178.2 390.0 L 183.1 390.0 L 188.0 390.0 L 192.9 390.0 L 197.8 390.0 L 202.7 390.0 L 207.6 389.9 L 212.5 389.9 L 217.4 389.9 L 222.3 389.9 L 227.2 389.8 L 232.1 389.7 L 237.0 389.7 L 241.9 389.5 L 246.8 389.4 L 251.7 389.3 L 256.6 389.1 L 261.5 388.8 L 266.4 388.5 L 271.3 388.2 L 276.2 387.7 L 281.1 387.2 L 286.0 386.6 L 290.9 385.8 L 295.8 384.9 L 300.7 383.9 L 305.6 382.7 L 310.5 381.2 L 315.4 379.6 L 320.3 377.6 L 325.2 375.4 L 330.1 372.9 L 335.0 370.0 L 339.9 366.6 L 344.8 362.9 L 349.7 358.6 L 354.6 353.8 L 359.5 348.5 L 364.4 342.5 L 369.3 335.8 L 374.2 328.5 L 379.1 320.5 L 384.0 311.7 L 388.9 302.1 L 393.8 291.8 L 398.7 280.8 L 403.6 269.0 L 408.5 256.6 L 413.4 243.5 L 418.3 230.0 L 423.2 216.1 L 428.1 201.9 L 433.0 187.6 L 437.9 173.4 L 442.8 159.5 L 447.7 145.9 L 452.6 133.1 L 457.5 121.0 L 462.4 110.0 L 467.3 100.0 L 472.2 91.2 L 477.1 83.7 L 482.0 77.5 L 486.9 72.4 L 491.8 68.5 L 496.7 65.6 L 501.6 63.5 L 506.5 62.0 L 511.4 61.1 L 516.3 60.6 L 521.2 60.3 L 526.1 60.1 L 531.0 60.0 L 535.9 60.0 L 540.8 60.0 L 545.7 60.0 L 550.6 60.0 L 555.5 60.0 L 560.4 60.0 L 565.3 60.0 L 570.2 60.0 L 575.1 60.0 L 580.0 60.0" style="fill:none;stroke:var(--accent);stroke-width:2.6"/>
+<path d="M 90.0 390.0 L 94.9 390.0 L 99.8 390.0 L 104.7 390.0 L 109.6 390.0 L 114.5 389.9 L 119.4 389.9 L 124.3 389.7 L 129.2 389.6 L 134.1 389.3 L 139.0 388.9 L 143.9 388.5 L 148.8 387.8 L 153.7 387.0 L 158.6 386.0 L 163.5 384.7 L 168.4 383.1 L 173.3 381.3 L 178.2 379.1 L 183.1 376.5 L 188.0 373.5 L 192.9 370.1 L 197.8 366.1 L 202.7 361.7 L 207.6 356.7 L 212.5 351.2 L 217.4 345.0 L 222.3 338.3 L 227.2 330.9 L 232.1 322.9 L 237.0 314.4 L 241.9 305.2 L 246.8 295.5 L 251.7 285.3 L 256.6 274.6 L 261.5 263.4 L 266.4 251.9 L 271.3 240.1 L 276.2 228.1 L 281.1 216.0 L 286.0 203.9 L 290.9 191.9 L 295.8 180.0 L 300.7 168.4 L 305.6 157.2 L 310.5 146.4 L 315.4 136.2 L 320.3 126.6 L 325.2 117.6 L 330.1 109.4 L 335.0 101.8 L 339.9 95.1 L 344.8 89.1 L 349.7 83.8 L 354.6 79.2 L 359.5 75.3 L 364.4 72.0 L 369.3 69.3 L 374.2 67.1 L 379.1 65.3 L 384.0 63.9 L 388.9 62.8 L 393.8 62.0 L 398.7 61.4 L 403.6 60.9 L 408.5 60.6 L 413.4 60.4 L 418.3 60.2 L 423.2 60.1 L 428.1 60.1 L 433.0 60.1 L 437.9 60.0 L 442.8 60.0 L 447.7 60.0 L 452.6 60.0 L 457.5 60.0 L 462.4 60.0 L 467.3 60.0 L 472.2 60.0 L 477.1 60.0 L 482.0 60.0 L 486.9 60.0 L 491.8 60.0 L 496.7 60.0 L 501.6 60.0 L 506.5 60.0 L 511.4 60.0 L 516.3 60.0 L 521.2 60.0 L 526.1 60.0 L 531.0 60.0 L 535.9 60.0 L 540.8 60.0 L 545.7 60.0 L 550.6 60.0 L 555.5 60.0 L 560.4 60.0 L 565.3 60.0 L 570.2 60.0 L 575.1 60.0 L 580.0 60.0" style="fill:none;stroke:var(--warm);stroke-width:2.6"/>
+<path d="M 90.0 390.0 L 94.9 390.0 L 99.8 390.0 L 104.7 390.0 L 109.6 390.0 L 114.5 390.0 L 119.4 390.0 L 124.3 390.0 L 129.2 390.0 L 134.1 390.0 L 139.0 390.0 L 143.9 390.0 L 148.8 390.0 L 153.7 390.0 L 158.6 390.0 L 163.5 390.0 L 168.4 390.0 L 173.3 390.0 L 178.2 390.0 L 183.1 390.0 L 188.0 390.0 L 192.9 390.0 L 197.8 390.0 L 202.7 390.0 L 207.6 390.0 L 212.5 390.0 L 217.4 390.0 L 222.3 390.0 L 227.2 390.0 L 232.1 390.0 L 237.0 390.0 L 241.9 390.0 L 246.8 390.0 L 251.7 390.0 L 256.6 390.0 L 261.5 390.0 L 266.4 390.0 L 271.3 390.0 L 276.2 390.0 L 281.1 390.0 L 286.0 390.0 L 290.9 390.0 L 295.8 390.0 L 300.7 390.0 L 305.6 390.0 L 310.5 390.0 L 315.4 390.0 L 320.3 390.0 L 325.2 390.0 L 330.1 390.0 L 335.0 390.0 L 339.9 389.9 L 344.8 389.9 L 349.7 389.9 L 354.6 389.9 L 359.5 389.8 L 364.4 389.8 L 369.3 389.7 L 374.2 389.6 L 379.1 389.4 L 384.0 389.3 L 388.9 389.0 L 393.8 388.7 L 398.7 388.4 L 403.6 387.9 L 408.5 387.3 L 413.4 386.6 L 418.3 385.7 L 423.2 384.5 L 428.1 383.1 L 433.0 381.3 L 437.9 379.2 L 442.8 376.5 L 447.7 373.2 L 452.6 369.2 L 457.5 364.5 L 462.4 358.7 L 467.3 351.8 L 472.2 343.6 L 477.1 333.9 L 482.0 322.6 L 486.9 309.5 L 491.8 294.5 L 496.7 277.6 L 501.6 258.7 L 506.5 238.0 L 511.4 215.8 L 516.3 192.6 L 521.2 169.0 L 526.1 145.8 L 531.0 124.0 L 535.9 104.7 L 540.8 88.6 L 545.7 76.3 L 550.6 68.0 L 555.5 63.2 L 560.4 60.9 L 565.3 60.2 L 570.2 60.0 L 575.1 60.0 L 580.0 60.0" style="fill:none;stroke:var(--good);stroke-width:2.6"/>
+<line x1="436.48" y1="390" x2="436.48" y2="60" style="stroke:var(--accent);stroke-width:1.4;stroke-dasharray:5 4"/>
+<text x="430.48" y="119.4" class="t t-xs t-b" text-anchor="end" style="fill:var(--accent)">umbral ≈ (1/b)^(1/r) = 0,71</text>
+<circle cx="493.76" cy="67.22" r="6" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:3"/>
+<rect x="610" y="60" width="270" height="300" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="745" y="82" class="t t-s t-b" text-anchor="middle">K = 128 funciones, tres cortes</text>
+<line x1="626" y1="110" x2="656" y2="110" style="stroke:var(--accent);stroke-width:3"/>
+<text x="666" y="114" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">16 bandas × 8 filas</text>
+<text x="626" y="132" class="t t-xs" text-anchor="start">s = 0,5 → 0,061</text>
+<text x="626" y="148" class="t t-xs" text-anchor="start">s = 0,7 → 0,613</text>
+<text x="626" y="164" class="t t-xs" text-anchor="start" style="fill:var(--muted)">umbral ≈ 0,71</text>
+<line x1="626" y1="188" x2="656" y2="188" style="stroke:var(--warm);stroke-width:3"/>
+<text x="666" y="192" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">32 bandas × 4 filas</text>
+<text x="626" y="210" class="t t-xs" text-anchor="start">s = 0,5 → 0,873</text>
+<text x="626" y="226" class="t t-xs" text-anchor="start">s = 0,7 → 1,000</text>
+<text x="626" y="242" class="t t-xs" text-anchor="start" style="fill:var(--muted)">umbral ≈ 0,42</text>
+<line x1="626" y1="266" x2="656" y2="266" style="stroke:var(--good);stroke-width:3"/>
+<text x="666" y="270" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">8 bandas × 16 filas</text>
+<text x="626" y="288" class="t t-xs" text-anchor="start">s = 0,5 → 0,000</text>
+<text x="626" y="304" class="t t-xs" text-anchor="start">s = 0,7 → 0,026</text>
+<text x="626" y="320" class="t t-xs" text-anchor="start" style="fill:var(--muted)">umbral ≈ 0,88</text>
+<circle cx="630" cy="338" r="5" class="caja" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+<text x="642" y="342" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">s = 0,824 (Quijote): 0,978 con 16 × 8</text>
+<rect x="20" y="420" width="860" height="36" rx="8" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.2"/>
+<text x="450" y="443" class="t t-s" text-anchor="middle">Dos firmas son candidatas si coinciden entera alguna banda. Más filas por banda: menos falsos candidatos; más bandas: menos pares parecidos perdidos.</text>
+</svg></div><figcaption><b>La curva en S de LSH.</b> Con 128 funciones, tres maneras de partir la firma. Más filas por banda (8 bandas de 16) mueve el umbral a la derecha y exige textos casi idénticos; más bandas con menos filas (32 de 4) lo mueve a la izquierda y deja pasar más candidatos falsos. El punto marca a las dos ediciones del Quijote.</figcaption></figure><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Compara la similitud de Jaccard con su estimación MinHash y calcula la curva de LSH</h3></div><p>Usa la carpeta <code>avanzados</code>, con <code>biblioteca.py</code> y el entorno virtual activado. Solo usa la biblioteca estándar. Guarda este programa como <code>minhash.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""minhash.py: detectar dos ediciones casi iguales del comienzo del Quijote (capítulo 3).</span>
+<span class="ln"></span>
+<span class="ln">Parte cada texto en tejas (grupos de 3 palabras), calcula la similitud de Jaccard exacta y la</span>
+<span class="ln">estima con firmas de MinHash de K funciones. Al final, la curva en S de LSH por bandas.</span>
+<span class="ln">Uso: python minhash.py</span>
+<span class="ln">"""</span>
+<span class="ln">import math</span>
+<span class="ln">import re</span>
+<span class="ln"></span>
+<span class="ln">from biblioteca import fnv1a, hash32</span>
+<span class="ln"></span>
+<span class="ln">EDICION_A = ("En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía "</span>
+<span class="ln">             "un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor.")</span>
+<span class="ln">EDICION_B = ("En un lugar de La Mancha, de cuyo nombre no quiero acordarme, no hace mucho tiempo que vivía "</span>
+<span class="ln">             "un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor.")</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def tejas(texto, k=3):</span>
+<span class="ln">    """Tejas (shingles) de k palabras: minúsculas y sin puntuación."""</span>
+<span class="ln">    palabras = re.sub(r"[.,;:]", "", texto.lower()).split()</span>
+<span class="ln">    return {" ".join(palabras[i:i + k]) for i in range(len(palabras) - k + 1)}</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def jaccard(a, b):</span>
+<span class="ln">    return len(a &amp; b) / len(a | b)</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def firma(conjunto, K):</span>
+<span class="ln">    """La firma: el mínimo de cada una de las K funciones hash sobre las tejas."""</span>
+<span class="ln">    return [min(hash32(fnv1a(t), j) for t in conjunto) for j in range(1, K + 1)]</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def estimar(fa, fb):</span>
+<span class="ln">    """Fracción de posiciones en que las dos firmas coinciden: estima J."""</span>
+<span class="ln">    return sum(x == y for x, y in zip(fa, fb)) / len(fa)</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def prob_candidato(s, b, r):</span>
+<span class="ln">    """LSH por bandas: probabilidad de que un par con similitud s comparta alguna banda."""</span>
+<span class="ln">    return 1 - (1 - s ** r) ** b</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">if __name__ == "__main__":</span>
+<span class="ln">    A, B = tejas(EDICION_A), tejas(EDICION_B)</span>
+<span class="ln">    J = jaccard(A, B)</span>
+<span class="ln">    print(f"Tejas: {len(A)} y {len(B)}; en común {len(A &amp; B)}, en la unión {len(A | B)}")</span>
+<span class="ln">    print(f"Jaccard real = {J:.3f}")</span>
+<span class="ln">    print(f"Solo en A: {sorted(A - B)}")</span>
+<span class="ln">    print(f"Solo en B: {sorted(B - A)}")</span>
+<span class="ln">    print(f"\n{'K':&gt;4} {'estimación':&gt;11} {'error típico':&gt;13}")</span>
+<span class="ln">    for K in (16, 64, 128, 256):</span>
+<span class="ln">        est = estimar(firma(A, K), firma(B, K))</span>
+<span class="ln">        print(f"{K:&gt;4} {est:&gt;11.4f} {math.sqrt(J * (1 - J) / K):&gt;13.3f}")</span>
+<span class="ln"></span>
+<span class="ln">    b, r = 16, 8                                  # K = 128 = 16 bandas de 8 filas</span>
+<span class="ln">    print(f"\nLSH con {b} bandas de {r} filas: umbral ≈ (1/b)^(1/r) = {(1 / b) ** (1 / r):.3f}")</span>
+<span class="ln">    for s in (0.3, 0.5, 0.7, round(J, 3), 0.9):</span>
+<span class="ln">        print(f"  similitud {s}: se vuelven candidatos con probabilidad {prob_candidato(s, b, r):.4f}")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 58 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Y ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>py minhash.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 minhash.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> cada texto tiene 31 tejas, comparten 28 y la unión es 34: <span class="math">J = 0{,}824</span>. Las tejas solo de A son «acordarme no ha», «ha mucho tiempo» y «no ha mucho»; las de B, «acordarme no hace», «hace mucho tiempo» y «no hace mucho». Las estimaciones con 16, 64, 128 y 256 funciones son 0,6875, 0,8125, 0,8047 y 0,8242, con errores típicos de 0,095, 0,048, 0,034 y 0,024 (la de 16 queda a 1,4 errores típicos). Para <span class="math">b = 16</span>, <span class="math">r = 8</span>, la probabilidad de ser candidato es 0,001, 0,061, 0,613, 0,978 y 0,9999 para similitudes 0,3, 0,5, 0,7, 0,824 y 0,9.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p><b>Elegir la función hash al azar de una familia con propiedades demostrables convierte el peor caso en un caso improbable.</b> Universal: la colisión tiene probabilidad <span class="math">\le 1/m</span> para cualquier par de llaves, y de ahí salen FKS (dos lecturas en el peor caso, espacio lineal, por Markov) y el análisis de las tablas encadenadas. Cuckoo da dos lecturas con inserciones rápidas mientras la carga no pase de <span class="math">1/2</span>. El filtro de Bloom cambia exactitud por espacio, con <span class="math">\approx 1{,}44\log_2(1/\varepsilon)</span> bits por elemento. El hashing consistente mueve solo <span class="math">\approx 1/(N+1)</span> de las llaves al cambiar el número de servidores, y MinHash más LSH resumen cada texto en pocos números cuya coincidencia estima exactamente la similitud de Jaccard.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Con <span class="math">p = 101</span> y <span class="math">m = 8</span>, calcula <span class="math">h_{3,7}(25)</span> y <span class="math">h_{3,7}(71)</span>. ¿Colisionan?</summary><p><span class="math">(3 \cdot 25 + 7) = 82</span>, <span class="math">82 \bmod 8 = 2</span>; <span class="math">(3 \cdot 71 + 7) = 220</span>, <span class="math">220 \bmod 101 = 18</span>, <span class="math">18 \bmod 8 = 2</span>. Sí colisionan, en la casilla 2: por eso la cubeta 2 del ejemplo de FKS tiene dos llaves.</p></details><details><summary>En FKS con <span class="math">n = 1.000</span> llaves, ¿cuántas casillas del segundo nivel se esperan, como máximo, y por qué una cubeta con 5 llaves lleva una tabla de 25 casillas?</summary><p><span class="math">E[\sum b_i^2] &lt; 2n = 2.000</span> casillas (más las 1.000 del primer nivel). Con <span class="math">b = 5</span> llaves hay <span class="math">\binom{5}{2} = 10</span> pares y la probabilidad de colisión de cada uno es <span class="math">\le 1/25</span>: se esperan <span class="math">\le 0{,}4</span> colisiones y, por Markov, la probabilidad de alguna es menor que <span class="math">1/2</span>.</p></details><details><summary>¿Por qué el hashing cuckoo no soporta más de la mitad de carga, aunque cada llave tenga dos lugares?</summary><p>En el grafo de las casillas, cada componente debe tener a lo más un ciclo; con <span class="math">n \ge m</span> aristas sobre <span class="math">2m</span> nodos aparece una componente gigante con muchos ciclos y las llaves no caben.</p></details><details><summary>Un filtro de Bloom con <span class="math">n = 10^6</span> y <span class="math">\varepsilon = 10^{-3}</span>: ¿cuántos bits en total y cuántas funciones?</summary><p><span class="math">\approx 14{,}4</span> bits por título, o sea <span class="math">14{,}4 \times 10^6</span> bits (1,8 MB), con <span class="math">k = 10</span>.</p></details><details><summary>Con <span class="math">n = 1.000</span>, <span class="math">m = 10.000</span> y <span class="math">k = 7</span>, ¿qué fracción de los bits queda en 1?</summary><p><span class="math">1 - e^{-7000/10000} = 1 - e^{-0{,}7} \approx 0{,}503</span> (medido, 0,507).</p></details><details><summary>Si hay 5 servidores en un anillo y entra el sexto, ¿qué fracción de las llaves se mueve en promedio, y con «hash módulo <span class="math">N</span>»?</summary><p>En promedio <span class="math">1/6</span> en el anillo; con módulo, <span class="math">1 - 1/6</span> en el mejor caso (cerca de <span class="math">5/6</span>).</p></details><details><summary>Dos textos con <span class="math">J = 0{,}5</span> y firmas de 128 posiciones. ¿Cuántas posiciones coinciden en promedio y con qué desviación?</summary><p><span class="math">128 \cdot 0{,}5 = 64</span>, con desviación <span class="math">\sqrt{128 \cdot 0{,}5 \cdot 0{,}5} \approx 5{,}7</span>.</p></details><details><summary>Con 16 bandas de 8 filas, ¿qué pasa con un par de similitud 0,5? ¿Y con 32 bandas de 4?</summary><p>Con <span class="math">16 \times 8</span>: <span class="math">1 - (1 - 0{,}5^8)^{16} \approx 0{,}061</span>, casi nunca es candidato. Con <span class="math">32 \times 4</span>: <span class="math">1 - (1 - 0{,}5^4)^{32} \approx 0{,}873</span>, casi siempre.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>Pătraşcu y Thorup mostraron que el hashing por <b>tabulación</b> (tablas de números aleatorios, una por byte de la llave) tiene garantías mucho mejores de lo que su independencia de 3 vías sugiere. ¿Qué garantías, y por qué es tan rápido?<small>Pista: busca «simple tabulation hashing Patrascu Thorup power of simple tabulation».</small></li><li>El filtro de <b>cuco</b> (<i>cuckoo filter</i>, Fan et al., 2014) permite borrar y usa menos espacio que Bloom para tasas bajas. ¿Qué guarda en lugar de la llave y cómo se las arregla para desalojar?<small>Pista: busca «cuckoo filter practically better than Bloom partial-key cuckoo hashing».</small></li><li>El <b>hashing por encuentro</b> (<i>rendezvous hashing</i>, o HRW) resuelve el mismo problema que el anillo sin anillo. ¿Cómo asigna una llave y qué costo tiene?<small>Pista: busca «rendezvous hashing highest random weight Thaler Ravishankar».</small></li><li>El <b>filtro xor</b> (Graf y Lemire, 2020) es estático, como el hashing perfecto. ¿Cómo se construye y por qué gasta menos espacio que un filtro de Bloom para la misma tasa de falsos positivos?<small>Pista: busca «xor filters faster and smaller than Bloom and cuckoo filters».</small></li><li>¿Qué es el <b>hashing sensible a la localidad</b> para distancias distintas de Jaccard (coseno, euclidiana)?<small>Pista: busca «locality sensitive hashing random hyperplane cosine similarity SimHash».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="http://www.mmds.org/" target="_blank" rel="noopener">Leskovec, Rajaraman y Ullman, <i>Mining of Massive Datasets</i>, capítulo 3 <small>tejas, MinHash y LSH con ejemplos, gratis, en inglés</small></a><a class="vid" href="https://web.stanford.edu/class/cs166/lectures/" target="_blank" rel="noopener">Stanford CS166 (<i>Computer Science 166</i>), notas de clase <small>hashing perfecto, cuckoo, filtros de Bloom y hashing universal, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Cuckoo_hashing" target="_blank" rel="noopener">Cuckoo hashing (Wikipedia) <small>el algoritmo, el análisis y las variantes, en inglés</small></a><a class="vid" href="https://www.cs.princeton.edu/courses/archive/fall09/cos518/papers/chash.pdf" target="_blank" rel="noopener">Karger et al., «Consistent hashing and random trees» (1997) <small>el artículo original sobre el anillo, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Bloom_filter" target="_blank" rel="noopener">Bloom filter (Wikipedia) <small>variantes, fórmulas y aplicaciones, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/MinHash" target="_blank" rel="noopener">MinHash (Wikipedia) <small>el algoritmo y su historia, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="03-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function fmix32(h){h>>>=0;h^=h>>>16;h=Math.imul(h,0x85EBCA6B)>>>0;h^=h>>>13;h=Math.imul(h,0xC2B2AE35)>>>0;h^=h>>>16;return h>>>0;}
+function hash32(x,i){return fmix32((x+Math.imul(i,0x9E3779B9))>>>0);}
+var est;
+function nuevo(){var m=+$('#a3l2-m').value;est={m:m,claves:[],T:[new Array(m).fill(null),new Array(m).fill(null)],r:est?est.r0:0,r0:est?est.r0:0,rehechas:0,dt:0,dult:0,movidas:[],msg:'',sem:est?est.sem:42,maxloop:4*Math.ceil(Math.log(2*m)/Math.LN2-1e-9)};est.r=est.r0;}
+function pos(t,x){return hash32(x,2*est.r+1+t)%est.m;}
+function insertar(T,x){ // devuelve {ok,cadena}
+  var cur=x,t=0,cad=[],it;
+  for(it=0;it<est.maxloop;it++){var p=pos(t,cur);var prev=T[t][p];T[t][p]=cur;cad.push([t,p]);if(prev===null)return {ok:true,cadena:cad};cur=prev;t^=1;}
+  return {ok:false,cadena:cad};
+}
+function agregar(x){
+  var intentos=0,ult=null,rehacia=0;
+  est.claves.push(x);
+  var res=insertar(est.T,x);
+  if(res.ok){est.dult=res.cadena.length-1;est.dt+=est.dult;est.movidas=res.cadena;est.msg='La llave '+x+' entró con '+est.dult+' desalojo'+(est.dult===1?'':'s')+'.';return;}
+  // rehacer
+  while(true){
+    est.rehechas++;rehacia++;est.r++;
+    est.T=[new Array(est.m).fill(null),new Array(est.m).fill(null)];
+    var ok=true,desal=0,cs=est.claves,i;
+    for(i=0;i<cs.length;i++){var q=insertar(est.T,cs[i]);if(!q.ok){ok=false;break;}desal+=q.cadena.length-1;}
+    if(ok){est.dult=desal;est.dt+=desal;est.movidas=[];est.msg='Al insertar '+x+' la cadena pasó de '+est.maxloop+' pasos: se eligió otro par de funciones (r = '+est.r+') y se reinsertaron las '+cs.length+' llaves'+(rehacia>1?' (hizo falta rehacer '+rehacia+' veces)':'')+'.';return;}
+    if(rehacia>60){est.msg='No se logró colocar todas las llaves: la carga es demasiado alta.';return;}
+  }
+}
+function pinta(){
+  var m=est.m,svg=$('#a3l2-svg');svg.textContent='';
+  var cw=Math.min(44,Math.floor(660/m)),ox=(720-cw*m)/2+0,H=230,filas=[54,150];
+  var movSet={};est.movidas.forEach(function(c){movSet[c[0]+'_'+c[1]]=1;});
+  function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;svg.appendChild(e);return e;}
+  for(var t=0;t<2;t++){
+    el('text',{x:ox,y:filas[t]-8,'font-size':12,'font-weight':700,fill:'var(--ink)'},'T'+(t+1)+'  (casilla = hash(x, '+(2*est.r+1+t)+') mod '+m+')');
+    for(var p=0;p<m;p++){
+      var v=est.T[t][p],mov=movSet[t+'_'+p];
+      el('rect',{x:ox+p*cw,y:filas[t],width:cw-2,height:34,rx:4,fill:v===null?'var(--paper)':(mov?'var(--warm-soft)':'var(--accent-soft)'),stroke:v===null?'var(--line)':(mov?'var(--warm)':'var(--accent)'),'stroke-width':v===null?1:1.6});
+      if(v!==null&&cw>=20)el('text',{x:ox+p*cw+(cw-2)/2,y:filas[t]+22,'text-anchor':'middle','font-size':cw<20?9:12,'font-weight':700,fill:'var(--ink)'},String(v));
+      if(m<=16||p%4===0)el('text',{x:ox+p*cw+(cw-2)/2,y:filas[t]+48,'text-anchor':'middle','font-size':9.5,fill:'var(--muted)'},String(p));
+    }
+  }
+  el('text',{x:ox,y:H-4,'font-size':11,fill:'var(--muted)'},'Cada número bajo una casilla es su posición; las llaves se ven en azul, y en naranja las que la última inserción movió.');
+  $('#a3l2-n').textContent=est.claves.length;
+  $('#a3l2-c').textContent=f(est.claves.length/(2*m),2);
+  $('#a3l2-d').textContent=est.dult;$('#a3l2-dt').textContent=est.dt;$('#a3l2-r').textContent=est.rehechas;
+  var out=$('#a3l2-out');out.textContent='';var sp=document.createElement('span');
+  var carga=est.claves.length/(2*m);
+  var extra=carga>0.5?' La carga ya pasó de 1/2: por encima de ese umbral, con tablas grandes, las cadenas dejan de terminar y las rehechas se vuelven la norma.':(carga>0.4?' La carga se acerca a 1/2, el límite teórico: las cadenas de desalojos se alargan.':' Con carga baja casi todas las llaves entran sin desalojar a nadie.');
+  sp.textContent=(est.msg||'Tabla vacía. Inserta llaves y mira los desalojos.')+' Buscar una llave cuesta como máximo dos lecturas (T1[h1(x)] y T2[h2(x)]).'+extra;
+  out.appendChild(sp);
+}
+function insertarN(k){for(var i=0;i<k;i++)agregar(est.claves.length+1);pinta();}
+$('#a3l2-uno').addEventListener('click',function(){insertarN(1);});
+$('#a3l2-cinco').addEventListener('click',function(){insertarN(4);});
+$('#a3l2-lleno').addEventListener('click',function(){var k=est.m-est.claves.length;if(k>0)insertarN(k);else pinta();});
+$('#a3l2-pasar').addEventListener('click',function(){var k=Math.round(1.2*est.m)-est.claves.length;if(k>0)insertarN(k);else pinta();});
+$('#a3l2-reset').addEventListener('click',function(){var s=est?est.r0:0;nuevo();est.r0=s;est.r=s;pinta();});
+$('#a3l2-sem').addEventListener('click',function(){var s=(est.r0||0)+11;nuevo();est.r0=s;est.r=s;pinta();});
+$('#a3l2-m').addEventListener('change',function(){var s=est.r0;nuevo();est.r0=s;est.r=s;pinta();});
+nuevo();est.r0=0;est.r=0;pinta();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="03-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function entero(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function fmix32(h){h>>>=0;h^=h>>>16;h=Math.imul(h,0x85EBCA6B)>>>0;h^=h>>>13;h=Math.imul(h,0xC2B2AE35)>>>0;h^=h>>>16;return h>>>0;}
+function hash32(x,i){return fmix32((x+Math.imul(i,0x9E3779B9))>>>0);}
+var bloomFP=function(n,m,k){return Math.pow(1-Math.exp(-k*n/m),k);};
+function el(n,a,t,pad){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;pad.appendChild(e);return e;}
+function color(v){return getComputedStyle(raiz).getPropertyValue(v).trim()||'#888';}
+function leer(){return {n:+$('#a3l1-n').value,m:+$('#a3l1-m').value,k:+$('#a3l1-k').value};}
+function medir(n,m,k){
+  var bits=new Uint8Array(m),i,j,uno=0;
+  for(i=1;i<=n;i++)for(j=1;j<=k;j++)bits[hash32(i,j)%m]=1;
+  for(i=0;i<m;i++)uno+=bits[i];
+  var T=20000,fp=0,ok;
+  for(i=n+1;i<=n+T;i++){ok=true;for(j=1;j<=k;j++)if(!bits[hash32(i,j)%m]){ok=false;break;}if(ok)fp++;}
+  return {bits:bits,uno:uno,fp:fp,T:T};
+}
+function pinta(){
+  var p=leer(),n=p.n,m=p.m,k=p.k;
+  $('#a3l1-no').textContent=entero(n);$('#a3l1-mo').textContent=entero(m);$('#a3l1-ko').textContent=k;
+  var r=medir(n,m,k),teo=bloomFP(n,m,k),kopt=m/n*Math.LN2;
+  // mapa de bits
+  var cv=$('#a3l1-cv'),ctx=cv.getContext('2d'),cols=Math.ceil(Math.sqrt(m*1.6)),filas=Math.ceil(m/cols),cel=Math.max(2,Math.floor(420/cols)),W=cols*cel,H=filas*cel;
+  cv.width=W;cv.height=H;
+  ctx.fillStyle=color('--paper');ctx.fillRect(0,0,W,H);
+  var on=color('--accent'),off=color('--accent-soft');
+  for(var i=0;i<m;i++){ctx.fillStyle=r.bits[i]?on:off;var cx=(i%cols)*cel,cy=Math.floor(i/cols)*cel;ctx.fillRect(cx,cy,cel>3?cel-1:cel,cel>3?cel-1:cel);}
+  // curva de falsos positivos contra k
+  var svg=$('#a3l1-svg');svg.textContent='';
+  var X0=52,X1=500,Y0=250,Y1=22,tope=0,kk;
+  for(kk=1;kk<=16;kk++)tope=Math.max(tope,bloomFP(n,m,kk));
+  tope=Math.min(1,tope*1.05);
+  var xs=function(v){return X0+(v-1)/15*(X1-X0);},ys=function(v){return Y0-v/tope*(Y0-Y1);};
+  el('line',{x1:X0,y1:Y0,x2:X1,y2:Y0,stroke:'var(--ink)'},undefined,svg);
+  [0,.5,1].forEach(function(q){var v=q*tope;el('line',{x1:X0,y1:ys(v),x2:X1,y2:ys(v),stroke:'var(--line)'},undefined,svg);el('text',{x:X0-6,y:ys(v)+4,'text-anchor':'end','font-size':10.5,fill:'var(--muted)'},f(v,v<0.1?3:2),svg);});
+  [1,4,8,12,16].forEach(function(v){el('text',{x:xs(v),y:Y0+16,'text-anchor':'middle','font-size':10.5,fill:'var(--muted)'},String(v),svg);});
+  el('text',{x:(X0+X1)/2,y:Y0+34,'text-anchor':'middle','font-size':11,fill:'var(--muted)'},'k, número de funciones hash',svg);
+  var d='';for(kk=1;kk<=16;kk++)d+=(kk>1?' L':'M')+xs(kk).toFixed(1)+' '+ys(bloomFP(n,m,kk)).toFixed(1);
+  el('path',{d:d,fill:'none',stroke:'var(--accent)','stroke-width':2.6},undefined,svg);
+  if(kopt>=1&&kopt<=16){el('line',{x1:xs(kopt),y1:Y1,x2:xs(kopt),y2:Y0,stroke:'var(--good)','stroke-width':2,'stroke-dasharray':'5 4'},undefined,svg);el('text',{x:xs(kopt)+4,y:Y1+8,'font-size':11,fill:'var(--good)','font-weight':700},'k óptimo '+f(kopt,2),svg);}
+  var med=r.fp/r.T;
+  el('circle',{cx:xs(k),cy:ys(Math.min(tope,teo)),r:6,fill:'var(--accent)',stroke:'var(--paper)','stroke-width':2},undefined,svg);
+  el('circle',{cx:xs(k),cy:ys(Math.min(tope,med)),r:6,fill:'none',stroke:'var(--warm)','stroke-width':2.4},undefined,svg);
+  el('circle',{cx:X0+4,cy:Y0+52,r:5,fill:'var(--accent)'},undefined,svg);el('text',{x:X0+14,y:Y0+56,'font-size':11,fill:'var(--accent)','font-weight':700},'fórmula',svg);
+  el('circle',{cx:X0+100,cy:Y0+52,r:5,fill:'none',stroke:'var(--warm)','stroke-width':2.4},undefined,svg);el('text',{x:X0+110,y:Y0+56,'font-size':11,fill:'var(--warm)','font-weight':700},'medido con tu k',svg);
+  $('#a3l1-fo').textContent=f(teo,teo<0.01?5:4);
+  $('#a3l1-me').textContent=f(med,teo<0.01?5:4);
+  $('#a3l1-un').textContent=f(100*r.uno/m,1)+' %';
+  $('#a3l1-ko2').textContent=f(kopt,2);
+  var out=$('#a3l1-out');out.textContent='';var sp=document.createElement('span');
+  var bpk=m/n;
+  var msg='Con '+entero(n)+' títulos en '+entero(m)+' bits ('+f(bpk,1)+' bits por título) y k = '+k+', la fórmula da '+f(teo*100,3)+' % de falsos positivos y el filtro midió '+f(med*100,3)+' % ('+entero(r.fp)+' de '+entero(r.T)+'). ';
+  if(Math.abs(k-kopt)<=0.6)msg+='Este k está pegado al óptimo ('+f(kopt,2)+'): en el óptimo la mitad de los bits está en 1 ('+f(100*r.uno/m,1)+' % medido) y la tasa es 2^−k = '+f(Math.pow(2,-k)*100,3)+' %. ';
+  else if(k<kopt)msg+='Con k menor que el óptimo ('+f(kopt,2)+') queda espacio sin aprovechar: cada título marca pocos bits, pero se necesitan menos coincidencias para equivocarse. ';
+  else msg+='Con k mayor que el óptimo ('+f(kopt,2)+') el filtro se llena demasiado ('+f(100*r.uno/m,1)+' % de bits en 1) y los falsos positivos suben otra vez. ';
+  msg+='Para una tasa de 1 % hacen falta unos 9,6 bits por título, sin importar cuántos títulos sean: 1,44·log₂(100).';
+  sp.textContent=msg;out.appendChild(sp);
+}
+['#a3l1-n','#a3l1-m','#a3l1-k'].forEach(function(id){$(id).addEventListener('input',pinta);$(id).addEventListener('change',pinta);});
+$('#a3l1-opt').addEventListener('click',function(){var p=leer();$('#a3l1-k').value=Math.max(1,Math.min(16,Math.round(p.m/p.n*Math.LN2)));pinta();});
+$('#a3l1-peq').addEventListener('click',function(){$('#a3l1-n').value=1000;$('#a3l1-m').value=5000;$('#a3l1-k').value=3;pinta();});
+$('#a3l1-cap').addEventListener('click',function(){$('#a3l1-n').value=1000;$('#a3l1-m').value=10000;$('#a3l1-k').value=7;pinta();});
+pinta();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="03-lab-3"]');
+function $(s){return raiz.querySelector(s);}
+var NS='http://www.w3.org/2000/svg';
+function f(x,d){return x.toFixed(d).replace('.',',');}
+function fmix32(h){h>>>=0;h^=h>>>16;h=Math.imul(h,0x85EBCA6B)>>>0;h^=h>>>13;h=Math.imul(h,0xC2B2AE35)>>>0;h^=h>>>16;return h>>>0;}
+function hash32(x,i){return fmix32((x+Math.imul(i,0x9E3779B9))>>>0);}
+function fnv1a(s){var h=0x811C9DC5;var by=new TextEncoder().encode(s);for(var i=0;i<by.length;i++){h^=by[i];h=Math.imul(h,0x01000193)>>>0;}return h>>>0;}
+var A='En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor.';
+var B='En un lugar de La Mancha, de cuyo nombre no quiero acordarme, no hace mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor.';
+function tejas(t){var w=t.toLowerCase().replace(/[.,;:]/g,'').split(/\s+/),s=new Set(),i;for(i=0;i+3<=w.length;i++)s.add(w.slice(i,i+3).join(' '));return s;}
+var TA=tejas(A),TB=tejas(B),inter=0,t;
+TA.forEach(function(x){if(TB.has(x))inter++;});
+var J=inter/(TA.size+TB.size-inter);
+var offset=0,coin=null;
+function recalcular(){
+  // coin[j-1] = 1 si el minimo de A y de B coinciden con la funcion hash(.,j+offset)
+  coin=[];var fa=[],fb=[];
+  for(var j=1;j<=256;j++){
+    var ma=0xFFFFFFFF,mb=0xFFFFFFFF;
+    TA.forEach(function(x){var h=hash32(fnv1a(x),j+offset);if(h<ma)ma=h;});
+    TB.forEach(function(x){var h=hash32(fnv1a(x),j+offset);if(h<mb)mb=h;});
+    fa.push(ma);fb.push(mb);coin.push(ma===mb?1:0);
+  }
+  recalcular.fa=fa;recalcular.fb=fb;
+}
+function marca(texto,otros){ // resalta las palabras de tejas que no estan en el otro
+  var pal=texto.replace(/[.,;:]/g,'').split(/\s+/),malas=new Array(pal.length).fill(false),i,k;
+  for(i=0;i+3<=pal.length;i++){var te=pal.slice(i,i+3).join(' ').toLowerCase();if(!otros.has(te)){for(k=i;k<i+3;k++)malas[k]=true;}}
+  var raw=texto.split(/\s+/),res=document.createDocumentFragment();
+  raw.forEach(function(w,idx){var span;if(malas[idx]){span=document.createElement('mark');}else span=document.createElement('span');span.textContent=w+(idx<raw.length-1?' ':'');res.appendChild(span);});
+  return res;
+}
+function pinta(){
+  var K=+$('#a3l3-k').value;$('#a3l3-ko').textContent=K;
+  var i,c=0;for(i=0;i<K;i++)c+=coin[i];
+  var est=c/K,sig=Math.sqrt(J*(1-J)/K);
+  $('#a3l3-nt').textContent=TA.size+' / '+TB.size;
+  $('#a3l3-j').textContent=f(J,3);$('#a3l3-e').textContent=f(est,4);$('#a3l3-s').textContent=f(sig,3);
+  // tabla
+  var tab=$('#a3l3-tab');tab.textContent='';
+  var fila=function(ets,vals,ig){var tr=document.createElement('tr');var th=document.createElement('th');th.textContent=ets;tr.appendChild(th);for(var j=0;j<8;j++){var td=document.createElement('td');td.textContent=vals[j]===undefined?'':(vals[j]>>>0).toString(16).padStart(8,'0').toUpperCase();if(ig&&coin[j]&&j<K)td.className='a3l3-ig';tr.appendChild(td);}tab.appendChild(tr);};
+  var th=document.createElement('tr');['j','1','2','3','4','5','6','7','8'].forEach(function(x){var e=document.createElement('th');e.textContent=x;th.appendChild(e);});tab.appendChild(th);
+  fila('A',recalcular.fa,true);fila('B',recalcular.fb,true);
+  // grafica
+  var svg=$('#a3l3-svg');svg.textContent='';
+  function el(n,a,tx){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;svg.appendChild(e);return e;}
+  var X0=50,X1=540,Y0=232,Y1=18,ymin=0,ymax=1;
+  var xs=function(k){return X0+(Math.log(k)/Math.log(256))*(X1-X0);},ys=function(v){return Y0-(v-ymin)/(ymax-ymin)*(Y0-Y1);};
+  el('line',{x1:X0,y1:Y0,x2:X1,y2:Y0,stroke:'var(--ink)'});
+  [0,.25,.5,.75,1].forEach(function(v){el('line',{x1:X0,y1:ys(v),x2:X1,y2:ys(v),stroke:'var(--line)'});el('text',{x:X0-6,y:ys(v)+4,'text-anchor':'end','font-size':10.5,fill:'var(--muted)'},f(v,2));});
+  [1,4,16,64,256].forEach(function(k){el('text',{x:xs(k),y:Y0+16,'text-anchor':'middle','font-size':10.5,fill:'var(--muted)'},String(k));});
+  el('text',{x:(X0+X1)/2,y:Y0+34,'text-anchor':'middle','font-size':11,fill:'var(--muted)'},'K (escala logarítmica)');
+  var up='',lo='',k,cc=0;
+  for(k=1;k<=256;k++){var s=Math.sqrt(J*(1-J)/k);up+=(k>1?' L':'M')+xs(k).toFixed(1)+' '+ys(Math.min(1,J+s)).toFixed(1);}
+  for(k=256;k>=1;k--){var s2=Math.sqrt(J*(1-J)/k);lo+=' L'+xs(k).toFixed(1)+' '+ys(Math.max(0,J-s2)).toFixed(1);}
+  el('path',{d:up+lo+' Z',fill:'var(--accent-soft)',stroke:'none',opacity:'0.8'});
+  el('line',{x1:X0,y1:ys(J),x2:X1,y2:ys(J),stroke:'var(--good)','stroke-width':2,'stroke-dasharray':'6 4'});
+  el('text',{x:X1-4,y:ys(J)-6,'text-anchor':'end','font-size':11,fill:'var(--good)','font-weight':700},'J real = '+f(J,3));
+  var d='';cc=0;for(k=1;k<=256;k++){cc+=coin[k-1];d+=(k>1?' L':'M')+xs(k).toFixed(1)+' '+ys(cc/k).toFixed(1);}
+  el('path',{d:d,fill:'none',stroke:'var(--accent)','stroke-width':2});
+  el('circle',{cx:xs(K),cy:ys(est),r:6,fill:'var(--warm)',stroke:'var(--paper)','stroke-width':2});
+  var out=$('#a3l3-out');out.textContent='';var sp=document.createElement('span');
+  var z=Math.abs(est-J)/sig;
+  sp.textContent='Con K = '+K+' funciones, '+c+' de las '+K+' posiciones de las firmas coinciden: la estimación es '+f(est,4)+' contra el valor real '+f(J,4)+' (28 tejas comunes de 34 en la unión). El error típico es '+f(sig,3)+' y la diferencia es de '+f(z,1)+' errores típicos. El error baja como 1/√K: para ganar un decimal de precisión hay que usar 100 veces más funciones, y para comparar millones de textos la firma de 128 números ocupa 512 bytes en lugar del texto entero.';
+  out.appendChild(sp);
+}
+function textos(){var a=$('#a3l3-ta'),b=$('#a3l3-tb');a.textContent='';b.textContent='';var x=document.createElement('b');x.textContent='A: ';a.appendChild(x);a.appendChild(marca(A,TB));x=document.createElement('b');x.textContent='B: ';b.appendChild(x);b.appendChild(marca(B,TA));}
+$('#a3l3-k').addEventListener('input',pinta);
+[['16',16],['64',64],['256',256]].forEach(function(p){$('#a3l3-'+p[0]).addEventListener('click',function(){$('#a3l3-k').value=p[1];pinta();});});
+$('#a3l3-sem').addEventListener('click',function(){offset+=1000;recalcular();pinta();});
+textos();recalcular();pinta();
+})();
+</script>
+</body>
+</html>

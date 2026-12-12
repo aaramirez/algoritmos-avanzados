@@ -183,19 +183,227 @@ Cada letra del patrón cuesta dos consultas de $\text{Occ}$: contar las aparicio
 
 > **Laboratorio interactivo: La transformada de Burrows-Wheeler: rota, ordena, toma la última columna y deshaz la transformación paso a paso**
 >
-> Escribe una palabra (empieza con `banana`). El primer paso lista las rotaciones de la palabra con `$`; el segundo las ordena y colorea la primera columna ($F$) y la última ($L$, la BWT: `annb$aa`), con el arreglo de sufijos al lado. Los siguientes pasos deshacen la BWT: se pega la columna $L$ a la izquierda de lo que se tiene y se reordena, columna por columna, hasta recuperar la matriz y, en verde, la fila que termina en `$`: el texto. Con la matriz lista, escribe un patrón y mueve el deslizador de la derecha para ver la búsqueda hacia atrás, letra por letra, con los rangos de filas (`ana` da $[1, 4)$, $[5, 7)$, $[2 :::practica donde="terminal" Calcula el arreglo de sufijos, el LCP, la BWT y el índice FM de la frase, y búscala con Aho-Corasick Usa la carpeta `avanzados` del capítulo 1 y su `biblioteca.py`. Activa el entorno si hace falta:
->
-> Guarda este programa como `sufijos.py` en esa carpeta. Solo usa la biblioteca estándar de Python:
->
-> Y ejecútalo:
->
-> **Qué observar:** Aho-Corasick usa 14 estados y anuncia `[(13, 'tigres'), (15, 'gres'), (31, 'igo')]` leyendo la frase una vez. Para `banana` (sin `$`) el arreglo de sufijos es `5 3 1 0 4 2`, el LCP `0 1 3 0 0 2`, la subcadena repetida más larga `'ana'` (largo 3) y hay 15 subcadenas distintas; su BWT (con `$`) es `annb$aa` y la inversa recupera el texto. Para la frase el LCP máximo es 6 y la subcadena repetida más larga, `'n trig'`; hay 1.048 subcadenas distintas. El índice FM encuentra `'tr'` 5 veces (posiciones 0, 5, 20, 29 y 41), `'tri'` 3 veces, `'tigre'`, `'trigo'` y `'gres'` una vez cada una y `'xyz'` ninguna, y la búsqueda binaria sobre el arreglo de sufijos da **las mismas posiciones**: dos estructuras distintas, una respuesta.
+> Escribe una palabra (empieza con `banana`). El primer paso lista las rotaciones de la palabra con `$`; el segundo las ordena y colorea la primera columna ($F$) y la última ($L$, la BWT: `annb$aa`), con el arreglo de sufijos al lado. Los siguientes pasos deshacen la BWT: se pega la columna $L$ a la izquierda de lo que se tiene y se reordena, columna por columna, hasta recuperar la matriz y, en verde, la fila que termina en `$`: el texto. Con la matriz lista, escribe un patrón y mueve el deslizador de la derecha para ver la búsqueda hacia atrás, letra por letra, con los rangos de filas (`ana` da $[1, 4)$, $[5, 7)$, $[2
 >
 > Se le agrega «$», un símbolo menor que todos que marca el final. La BWT es la última columna (naranja) de la matriz de rotaciones ordenada; la primera columna (azul) es el texto ordenado. Para deshacerla solo se necesita esa última columna: se pega a la izquierda de lo que ya se tiene y se vuelve a ordenar, una vez por cada letra. La búsqueda hacia atrás usa solo las dos columnas (F y L): cada letra del patrón, leída de derecha a izquierda, reduce el rango de filas con la fórmula *C*[*c*] + Occ(*c*, fila).
 >
 > Se usa en la página: https://aaramirez.github.io/algoritmos-avanzados/05-algoritmos-de-cadenas.html#05-lab-2
 
-, 4)$). :::
+### Práctica (en la terminal): Calcula el arreglo de sufijos, el LCP, la BWT y el índice FM de la frase, y búscala con Aho-Corasick
+
+Usa la carpeta `avanzados` del capítulo 1 y su `biblioteca.py`. Activa el entorno si hace falta:
+
+```
+# Windows
+cd $HOME\avanzados
+.venv\Scripts\activate
+
+# macOS y Linux
+cd ~/avanzados
+source .venv/bin/activate
+```
+
+Guarda este programa como `sufijos.py` en esa carpeta. Solo usa la biblioteca estándar de Python:
+
+```
+"""sufijos.py: Aho-Corasick, arreglo de sufijos, LCP de Kasai, transformada de Burrows-Wheeler e índice FM.
+
+Uso: python sufijos.py
+"""
+from biblioteca import FRASE, PALABRA
+
+class AhoCorasick:
+    """Autómata de Aho-Corasick: un árbol de prefijos con enlaces de fallo y de salida."""
+
+    def __init__(self, patrones):
+        self.ir = [{}]          # ir[s][c] = estado siguiente (el árbol de prefijos)
+        self.fallo = [0]        # fallo[s] = estado del sufijo propio más largo que es prefijo de algún patrón
+        self.fin = [None]       # fin[s] = patrón que termina en s, si hay uno
+        self.salida = [0]       # salida[s] = el fallo más cercano que cierra un patrón (enlace de salida), o 0
+        for p in patrones:
+            s = 0
+            for c in p:
+                if c not in self.ir[s]:
+                    self.ir.append({})
+                    self.fallo.append(0)
+                    self.fin.append(None)
+                    self.salida.append(0)
+                    self.ir[s][c] = len(self.ir) - 1
+                s = self.ir[s][c]
+            self.fin[s] = p
+        cola = list(self.ir[0].values())            # recorrido por niveles
+        while cola:
+            r = cola.pop(0)
+            for c, s in self.ir[r].items():
+                f = self.fallo[r]
+                while f and c not in self.ir[f]:
+                    f = self.fallo[f]
+                self.fallo[s] = self.ir[f].get(c, 0) if self.ir[f].get(c, 0) != s else 0
+                g = self.fallo[s]
+                self.salida[s] = g if self.fin[g] else self.salida[g]
+                cola.append(s)
+
+    def buscar(self, texto):
+        """Devuelve [(posición inicial, patrón)] de todas las apariciones, leyendo el texto una vez."""
+        s, hallados = 0, []
+        for i, c in enumerate(texto):
+            while s and c not in self.ir[s]:
+                s = self.fallo[s]                    # no se empieza de cero: se retrocede lo justo
+            s = self.ir[s].get(c, 0)
+            t = s if self.fin[s] else self.salida[s]
+            while t:                                 # solo los estados que cierran un patrón: costo O(z)
+                hallados.append((i - len(self.fin[t]) + 1, self.fin[t]))
+                t = self.salida[t]
+        return sorted(hallados)
+
+def menor_primero(c):
+    """Clave de orden de los caracteres: el centinela '$' es menor que todos."""
+    return (c != "$", c)
+
+def arreglo_sufijos(s):
+    """Arreglo de sufijos por duplicación de prefijos (Manber y Myers): O(n log^2 n) con sort."""
+    n = len(s)
+    rango = [0 if c == "$" else ord(c) for c in s]      # '$' es el menor de todos
+    sa = list(range(n))
+    k = 1
+    while True:
+        clave = lambda i: (rango[i], rango[i + k] if i + k < n else -1)
+        sa.sort(key=clave)
+        nuevo = [0] * n
+        for j in range(1, n):
+            nuevo[sa[j]] = nuevo[sa[j - 1]] + (clave(sa[j]) != clave(sa[j - 1]))
+        rango = nuevo
+        if rango[sa[-1]] == n - 1:      # todos los rangos distintos: ya está ordenado
+            return sa
+        k *= 2
+
+def lcp_kasai(s, sa):
+    """lcp[j] = largo del prefijo común entre los sufijos sa[j-1] y sa[j] (lcp[0] = 0). O(n)."""
+    n = len(s)
+    rango = [0] * n
+    for j, p in enumerate(sa):
+        rango[p] = j
+    lcp, h = [0] * n, 0
+    for i in range(n):
+        if rango[i] > 0:
+            j = sa[rango[i] - 1]
+            while i + h < n and j + h < n and s[i + h] == s[j + h]:
+                h += 1
+            lcp[rango[i]] = h
+            if h > 0:
+                h -= 1
+        else:
+            h = 0
+    return lcp
+
+def buscar(s, sa, patron):
+    """Posiciones donde aparece el patrón: dos búsquedas binarias sobre el arreglo de sufijos."""
+    m = len(patron)
+
+    def prefijo(j):                       # los m primeros caracteres del sufijo de la fila j
+        return s[sa[j]:sa[j] + m]
+
+    lo, hi = 0, len(sa)                   # primera fila cuyo prefijo es >= patron
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if prefijo(mid) < patron:
+            lo = mid + 1
+        else:
+            hi = mid
+    primera, hi = lo, len(sa)             # primera fila cuyo prefijo es > patron
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if prefijo(mid) <= patron:
+            lo = mid + 1
+        else:
+            hi = mid
+    return sorted(sa[primera:lo])
+
+def bwt(s):
+    """Transformada de Burrows-Wheeler de s + '$' a partir del arreglo de sufijos."""
+    t = s + "$"
+    sa = arreglo_sufijos(t)
+    return "".join(t[p - 1] for p in sa), sa      # t[-1] = '$' cuando p = 0
+
+def bwt_inversa(L):
+    """Deshace la BWT con el mapa LF: O(n)."""
+    n = len(L)
+    primeras = sorted(range(n), key=lambda i: (menor_primero(L[i]), i))   # fila de F -> fila de L del mismo carácter
+    lf = [0] * n
+    for fila_f, fila_l in enumerate(primeras):
+        lf[fila_l] = fila_f
+    fila, salida = 0, []                                      # la fila 0 empieza con '$'
+    for _ in range(n):
+        salida.append(L[fila])
+        fila = lf[fila]
+    return "".join(reversed(salida))[1:]                      # sin el '$' del principio
+
+class IndiceFM:
+    def __init__(self, s):
+        self.L, self.sa = bwt(s)
+        n = len(self.L)
+        alfabeto = sorted(set(self.L), key=menor_primero)
+        self.C = {}                                  # C[c] = cuántos caracteres de L son menores que c
+        total = 0
+        for c in alfabeto:
+            self.C[c] = total
+            total += self.L.count(c)
+        self.occ = {c: [0] * (n + 1) for c in alfabeto}   # occ[c][i] = veces que c aparece en L[:i]
+        for i, ch in enumerate(self.L):
+            for c in alfabeto:
+                self.occ[c][i + 1] = self.occ[c][i] + (ch == c)
+
+    def contar(self, patron):
+        """Búsqueda hacia atrás: devuelve las filas [lo, hi) del arreglo de sufijos que empiezan con el patrón."""
+        lo, hi = 0, len(self.L)
+        for c in reversed(patron):
+            if c not in self.C:
+                return 0, 0
+            lo = self.C[c] + self.occ[c][lo]
+            hi = self.C[c] + self.occ[c][hi]
+            if lo >= hi:
+                return 0, 0
+        return lo, hi
+
+    def posiciones(self, patron):
+        lo, hi = self.contar(patron)
+        return sorted(self.sa[lo:hi])
+
+if __name__ == "__main__":
+    ac = AhoCorasick(["tigres", "gres", "igo"])
+    print("Aho-Corasick: estados", len(ac.ir), " apariciones en la frase:", ac.buscar(FRASE))
+    for texto in (PALABRA, FRASE):
+        t = texto
+        sa = arreglo_sufijos(t)
+        lcp = lcp_kasai(t, sa)
+        print(f"\nTexto: {texto!r} ({len(texto)} caracteres)")
+        print("Arreglo de sufijos:", " ".join(map(str, sa)))
+        print("LCP:               ", " ".join(map(str, lcp)))
+        j = max(range(len(lcp)), key=lambda x: lcp[x])
+        print(f"Subcadena repetida más larga: {t[sa[j]:sa[j] + lcp[j]]!r} (largo {lcp[j]})")
+        n = len(t)
+        print("Subcadenas distintas:", n * (n + 1) // 2 - sum(lcp))
+        L, _ = bwt(texto)
+        print("BWT:", L, " inversa:", bwt_inversa(L) == texto)
+
+    fm = IndiceFM(FRASE)
+    for patron in ("tr", "tri", "tigre", "trigo", "gres", "xyz"):
+        lo, hi = fm.contar(patron)
+        print(f"{patron!r}: {hi - lo} veces, filas [{lo}, {hi}), posiciones {fm.posiciones(patron)}",
+              "| arreglo de sufijos:", buscar(FRASE, arreglo_sufijos(FRASE), patron))
+```
+
+Y ejecútalo:
+
+```
+# Windows
+py sufijos.py
+
+# macOS y Linux
+python3 sufijos.py
+```
+
+**Qué observar:** Aho-Corasick usa 14 estados y anuncia `[(13, 'tigres'), (15, 'gres'), (31, 'igo')]` leyendo la frase una vez. Para `banana` (sin `$`) el arreglo de sufijos es `5 3 1 0 4 2`, el LCP `0 1 3 0 0 2`, la subcadena repetida más larga `'ana'` (largo 3) y hay 15 subcadenas distintas; su BWT (con `$`) es `annb$aa` y la inversa recupera el texto. Para la frase el LCP máximo es 6 y la subcadena repetida más larga, `'n trig'`; hay 1.048 subcadenas distintas. El índice FM encuentra `'tr'` 5 veces (posiciones 0, 5, 20, 29 y 41), `'tri'` 3 veces, `'tigre'`, `'trigo'` y `'gres'` una vez cada una y `'xyz'` ninguna, y la búsqueda binaria sobre el arreglo de sufijos da **las mismas posiciones**: dos estructuras distintas, una respuesta.
 
 > **En la práctica.** El FM-index es el motor de los **alineadores de genomas**: Bowtie (Langmead y otros, 2009) y BWA (Li y Durbin, 2009) buscan millones de fragmentos de ADN (*DNA*, ácido desoxirribonucleico) en un genoma de unos $3 \cdot 10^9$ letras con un índice de pocos gigabytes. Los arreglos de sufijos con LCP son la herramienta estándar para hallar repeticiones en colecciones de texto, de código o de secuencias, y Aho-Corasick sigue siendo la respuesta para una **lista** fija de patrones (antivirus, detección de intrusos, filtros). Para Biblioteca Ejemplo, una arquitectura realista sería un índice FM por colección para buscar frases sobre los 75.000 libros, una tabla de LCP para señalar las copias largas entre ediciones, Aho-Corasick para etiquetar nombres propios en los libros nuevos y MinHash ([capítulo 3](https://aaramirez.github.io/algoritmos-avanzados/03-hashing-avanzado.html)) para decidir si dos libros son casi la misma obra.
 

@@ -311,11 +311,9 @@ Con solo la unión por rango, los árboles tienen altura a lo más $\log_2 n$ y 
 
 **Teorema 1.2** (unión-búsqueda con las dos heurísticas, cota con log*). Con unión por rango y compresión de caminos, una secuencia de $m$ operaciones `buscar` y `unir` sobre $n$ elementos cuesta $O((m + n)\log^* n)$ en total.
 
+*Diagrama: **Los rangos en grupos y a quién se cobra cada arista.** Los rangos de 0 a 65.536 en cinco grupos, cada uno la torre $B(g)$ anterior más uno hasta $B(g)$. En el grupo $g$ hay a lo más $n/B(g)$ nodos y cada uno se cobra a lo más $B(g)$ veces, es decir, a lo más $n$ cobros por grupo. Una arista que cambia de grupo se cobra a la búsqueda; una que se queda en su grupo se cobra al nodo.* ([ver el diagrama](https://aaramirez.github.io/algoritmos-avanzados/01-analisis-amortizado.html#01-diagrama-5))
+
 **Demostración · [Teorema 1.2](https://aaramirez.github.io/algoritmos-avanzados/01-analisis-amortizado.html#c1-logestrella).** Una `unir` es dos `buscar` más $O(1)$, así que basta contar el costo de las búsquedas, que es el número de aristas que recorren. Se reparten los rangos en **grupos**: el grupo $g$ contiene los rangos mayores que $B(g-1)$ y menores o iguales que $B(g)$ (el grupo 0 tiene los rangos 0 y 1). Como todo rango es a lo más $\log_2 n$, hay a lo más $\log^* n$ grupos (figura 5).
-
-:::diagrama id="01-diagrama-5" tipo="esquema" **Los rangos en grupos y a quién se cobra cada arista.** Los rangos de 0 a 65.536 en cinco grupos, cada uno la torre $B(g)$ anterior más uno hasta $B(g)$. En el grupo $g$ hay a lo más $n/B(g)$ nodos y cada uno se cobra a lo más $B(g)$ veces, es decir, a lo más $n$ cobros por grupo. Una arista que cambia de grupo se cobra a la búsqueda; una que se queda en su grupo se cobra al nodo.
-
-∎
 
 *Cuántos nodos hay en un grupo.* Por el lema 2, el grupo $g$ tiene a lo más $\sum_{r > B(g-1)} n/2^r = n/2^{B(g-1)} = n/B(g)$ nodos.
 
@@ -328,7 +326,9 @@ Las búsquedas reciben entonces a lo más $\log^* n + 1$ cobros cada una: en tot
 
 *Cuántas veces se cobra a un nodo.* Cuando se cobra a $x_i$ del grupo $g$, la compresión le da como nuevo padre a la raíz $x_\ell$, cuyo rango es **mayor** que el de su antiguo padre $x_{i+1}$ (porque $x_{i+1}$ no era la raíz). Por el lema 1 el rango del padre de $x_i$ solo puede crecer, y estrictamente en cada cobro. Los rangos del grupo $g$ están entre $B(g-1) + 1$ y $B(g)$, así que tras a lo más $B(g)$ cobros el padre de $x_i$ queda en un grupo mayor, y desde entonces nunca más se le cobra a $x_i$ por este motivo.
 
-*Total de cobros a los nodos.* El grupo $g$ aporta a lo más $\dfrac{n}{B(g)} \cdot B(g) = n$ cobros. Con a lo más $\log^* n$ grupos, los cobros a los nodos suman $O(n \log^* n)$. Sumando ambos cobros, el costo total es $O((m + n)\log^* n)$. $\blacksquare$ :::
+*Total de cobros a los nodos.* El grupo $g$ aporta a lo más $\dfrac{n}{B(g)} \cdot B(g) = n$ cobros. Con a lo más $\log^* n$ grupos, los cobros a los nodos suman $O(n \log^* n)$. Sumando ambos cobros, el costo total es $O((m + n)\log^* n)$. $\blacksquare$
+
+∎
 
 La cota de $\log^* n$ ya es casi lineal, pero no es la mejor. **Tarjan (1975)** demostró, en «Efficiency of a good but not linear set union algorithm» (*Journal of the ACM*), que las mismas dos heurísticas dan $O(m\,\alpha(m, n))$, donde $\alpha$ es una **inversa de la función de Ackermann**. La función de Ackermann crece más rápido que cualquier función recursiva primitiva (una torre de torres), y su inversa crece tan despacio que $\alpha(n) \le 4$ para todo $n$ menor que $A_4(1)$, un número mayor que la cantidad de átomos del universo observable ($A_3(1) = 2.047$, y $A_4(1)$ es una torre de potencias que no cabe escribir). Por eso en la práctica se dice «constante».
 
